@@ -20,9 +20,12 @@ export interface WalletInstance {
  * State of the session with respect to its device:
  * - `bound`: the session is bound to the active device this Wallet App remembers.
  * - `unregistered`: this Wallet App remembers no active device of the account; the user registers one.
- * - `unavailable`: the binding failed for a temporary reason (offline, 5xx); retried on `instance_required`.
+ * - `unavailable`: the binding failed for a temporary reason (offline, 5xx, 408, 429); retried in the background
+ *   and on `instance_required`.
+ * - `failed`: the binding was refused for a reason a retry would not fix (any other 4xx); the attestation actions
+ *   stay disabled and it is not retried until the next session.
  */
-export type DeviceState = 'bound' | 'unregistered' | 'unavailable';
+export type DeviceState = 'bound' | 'unregistered' | 'unavailable' | 'failed';
 
 export const INSTANCE_REQUIRED = 'instance_required';
 const INSTANCE_NOT_FOUND = 'instance_not_found';
@@ -39,6 +42,17 @@ interface StoredInstance {
 
 interface WebLocks {
   request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+}
+
+/**
+ * Whether a failed request may succeed if repeated (design §2.2, «fallo temporal (sin red, 5xx)»): no network
+ * (status 0), a server error, a timeout (408) or too many requests (429). Any other answer is final.
+ */
+export function isTemporaryFailure(err: unknown): boolean {
+  if (!(err instanceof HttpErrorResponse)) {
+    return true;
+  }
+  return err.status === 0 || err.status >= 500 || err.status === 408 || err.status === 429;
 }
 
 /** Whether an error is the 403 `instance_required` of the Wallet Unit Service (EUD-15 AD-3). */
@@ -78,7 +92,7 @@ export class WalletInstanceService {
         return 'unregistered';
       }
       console.warn('[WalletInstanceService] Could not bind the session to its device', err);
-      return 'unavailable';
+      return isTemporaryFailure(err) ? 'unavailable' : 'failed';
     }
   }
 
@@ -116,19 +130,6 @@ export class WalletInstanceService {
     return this.http.delete<void>(`${this.base}/${encodeURIComponent(id)}`);
   }
 
-  /** Binds the session to the remembered device and returns it, or `null` if there is none or it cannot be bound. */
-  private async bindRememberedInstance(accountId: string): Promise<WalletInstance | null> {
-    const instanceId = await this.rememberedInstance(accountId);
-    if (!instanceId) {
-      return null;
-    }
-    try {
-      return await firstValueFrom(this.http.put<WalletInstance>(`${this.base}/current`, { instanceId }));
-    } catch {
-      return null;
-    }
-  }
-
   /** Forgets the instance of the account (revoked, unknown, or this device revoked by the user). */
   public async forget(accountId: string): Promise<void> {
     try {
@@ -145,6 +146,19 @@ export class WalletInstanceService {
       return stored?.instanceId ?? null;
     } catch (err) {
       console.warn('[WalletInstanceService] Could not read the device', err);
+      return null;
+    }
+  }
+
+  /** Binds the session to the remembered device and returns it, or `null` if there is none or it cannot be bound. */
+  private async bindRememberedInstance(accountId: string): Promise<WalletInstance | null> {
+    const instanceId = await this.rememberedInstance(accountId);
+    if (!instanceId) {
+      return null;
+    }
+    try {
+      return await firstValueFrom(this.http.put<WalletInstance>(`${this.base}/current`, { instanceId }));
+    } catch {
       return null;
     }
   }

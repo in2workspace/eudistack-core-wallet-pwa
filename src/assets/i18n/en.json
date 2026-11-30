@@ -597,6 +597,7 @@
     "revoke-current-header": "Revoke this device?",
     "revoke-current-message": "Your session will end now. To use the wallet here again, you will have to sign in again with your passkey. Your attestations and your passkeys do not change.",
     "revoke-current-confirm": "Revoke and sign out",
+    "revoking": "Revoking…",
     "revoke-failed": "The device could not be revoked."
   },
   "verification": {

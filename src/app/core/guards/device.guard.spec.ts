@@ -77,6 +77,13 @@ describe('device guards (EUD-15 FR-06)', () => {
     expect(sessionStorage.getItem(PENDING_DEEP_LINK_KEY)).toBe(url);
   });
 
+  it('after a final binding refusal shows the wallet but keeps an offer out of it', async () => {
+    auth.deviceReady.mockResolvedValue('failed');
+
+    expect(await runDeviceGuard('/tabs/credentials')).toBe(true);
+    expect(await runDeviceGuard('/tabs/scan')).toEqual({ url: '/tabs/credentials' });
+  });
+
   it('leaves a user without session to authGuard', async () => {
     auth.isLoggedIn.mockReturnValue(false);
 

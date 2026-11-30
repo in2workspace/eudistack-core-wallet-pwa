@@ -28,9 +28,9 @@ export const deviceRegistrationGuard: CanActivateFn = async (_route, state: Rout
   if (device === 'bound') {
     return true;
   }
-  if (device === 'unavailable') {
-    // Temporary failure, retried in the background (design §2.2): the wallet is shown, but an offer or a
-    // presentation request waits until the session is bound, and then resumes.
+  if (device === 'unavailable' || device === 'failed') {
+    // The binding failed (design §2.2): the wallet is shown, but an offer or a presentation request waits until
+    // the session is bound, and then resumes. A temporary failure is retried in the background.
     if (!state?.url || !startsAttestationFlow(state.url)) {
       return true;
     }

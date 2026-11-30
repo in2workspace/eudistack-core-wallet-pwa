@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { ActionSheetController, AlertController } from '@ionic/angular';
 import { LangChangeEvent, TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NEVER, of, throwError } from 'rxjs';
-import { DEVICE_LIST_TIMEOUT_MS, DevicesPage } from './devices.page';
+import { DEVICE_LIST_TIMEOUT_MS, DevicesPage, bindNameCounter, nameCounter, showRevoking } from './devices.page';
 import { RemoteAuthService } from 'src/app/core/services/auth.service';
 import { WalletInstance, WalletInstanceService } from 'src/app/core/services/wallet-instance.service';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
@@ -42,7 +42,7 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
   let auth: { accountId: jest.Mock; forceLogout: jest.Mock };
   let alerts: { create: jest.Mock };
   let sheets: { create: jest.Mock };
-  let lastAlert: { present: jest.Mock; message?: string; buttons: { text: string; handler?: (data?: unknown) => unknown }[] };
+  let lastAlert: { present: jest.Mock; message?: string; buttons: { text: string; id?: string; handler?: (data?: unknown) => unknown }[] };
 
   async function create(mode: 'server' | 'browser' = 'server'): Promise<void> {
     await TestBed.configureTestingModule({
@@ -167,6 +167,45 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       expect(text()).toContain('Portátil');
     });
 
+    it('opens with the counter of the current name and Guardar enabled (wireframe)', async () => {
+      await create();
+      await page.rename(MAC);
+
+      expect(alerts.create.mock.calls[0][0].message).toBe('12/50');
+      expect(lastAlert.buttons.find(b => b.text === 'devices.save')?.id).toBe('devices-rename-save');
+    });
+
+    it('updates the counter as the user types and disables Guardar for an empty or too long name', () => {
+      const dialog = document.createElement('div') as unknown as HTMLIonAlertElement;
+      dialog.innerHTML = '<input value="Mac"><button id="devices-rename-save">Guardar</button>';
+      const input = dialog.querySelector('input') as HTMLInputElement;
+      const save = dialog.querySelector('button') as HTMLButtonElement;
+
+      bindNameCounter(dialog);
+      expect(dialog.message).toBe('3/50');
+      expect(save.disabled).toBe(false);
+
+      input.value = '   ';
+      input.dispatchEvent(new Event('input'));
+      expect(dialog.message).toBe('0/50');
+      expect(save.disabled).toBe(true);
+
+      input.value = '📱'.repeat(51);
+      input.dispatchEvent(new Event('input'));
+      expect(dialog.message).toBe('51/50');
+      expect(save.disabled).toBe(true);
+
+      input.value = '📱'.repeat(50);
+      input.dispatchEvent(new Event('input'));
+      expect(dialog.message).toBe('50/50');
+      expect(save.disabled).toBe(false);
+    });
+
+    it('counts characters as the user sees them', () => {
+      expect(nameCounter('  Mac · Chrome ')).toBe('12/50');
+      expect(nameCounter('📱📱')).toBe('2/50');
+    });
+
     it('keeps the dialog open when the name cannot be saved', async () => {
       instances.rename.mockReturnValue(throwError(() => new Error('down')));
       await create();
@@ -199,6 +238,22 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       expect(await button('devices.revoke-current-confirm')()).toBe(true);
       expect(instances.forget).toHaveBeenCalledWith('sub-1');
       expect(auth.forceLogout).toHaveBeenCalled();
+    });
+
+    it('shows "Revocando" on the confirm button while it runs, and puts it back if it fails (wireframe)', () => {
+      const dialog = document.createElement('div') as unknown as HTMLIonAlertElement;
+      dialog.innerHTML = '<button id="devices-revoke-confirm"><span>Revocar</span></button>';
+      const confirm = dialog.querySelector('button') as HTMLButtonElement;
+
+      const restore = showRevoking(dialog, 'Revocando…');
+      expect(confirm.disabled).toBe(true);
+      expect(confirm.getAttribute('aria-busy')).toBe('true');
+      expect(confirm.querySelector('ion-spinner')).not.toBeNull();
+      expect(confirm.textContent).toBe('Revocando…');
+
+      restore();
+      expect(confirm.disabled).toBe(false);
+      expect(confirm.textContent).toBe('Revocar');
     });
 
     it('keeps the dialog open when the revocation fails and never logs out', async () => {

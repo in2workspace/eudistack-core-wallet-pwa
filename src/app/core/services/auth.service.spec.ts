@@ -546,8 +546,45 @@ describe('RemoteAuthService (EUD-8)', () => {
     });
 
     describe('temporary failure of the binding (design §2.2)', () => {
-      beforeEach(() => jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] }));
-      afterEach(() => jest.useRealTimers());
+      // The whole backoff delay, unless a test says otherwise: the jitter is tested on its own.
+      let random: jest.SpyInstance<number, []>;
+      beforeEach(() => {
+        jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+        random = jest.spyOn(Math, 'random').mockReturnValue(1);
+      });
+      afterEach(() => {
+        jest.useRealTimers();
+        random.mockRestore();
+      });
+
+      it('retries after between half and all of the backoff delay (jitter)', async () => {
+        random.mockReturnValue(0);
+        harness.walletInstance.bindRemembered.mockResolvedValueOnce('unavailable').mockResolvedValue('bound');
+        harness.ceremony.signIn.mockResolvedValue(passkeySession());
+        await service.signInWithPasskey();
+        await service.deviceReady();
+
+        jest.advanceTimersByTime(2_499);
+        await settle();
+        expect(harness.walletInstance.bindRemembered).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(1);
+        await settle();
+        expect(harness.walletInstance.bindRemembered).toHaveBeenCalledTimes(2);
+      });
+
+      it('a final refusal disables the attestation actions and is not retried', async () => {
+        harness.walletInstance.bindRemembered.mockResolvedValue('failed');
+        harness.ceremony.signIn.mockResolvedValue(passkeySession());
+        await service.signInWithPasskey();
+
+        expect(await service.deviceReady()).toBe('failed');
+        expect(service.deviceUnavailable()).toBe(true);
+        jest.advanceTimersByTime(10 * 60_000);
+        await settle();
+
+        expect(harness.walletInstance.bindRemembered).toHaveBeenCalledTimes(1);
+        expect(harness.sessionData.sessionStarted).not.toHaveBeenCalled();
+      });
 
       it('marks the device unavailable and binds again in the background, then loads the attestations', async () => {
         harness.walletInstance.bindRemembered.mockResolvedValueOnce('unavailable').mockResolvedValue('bound');

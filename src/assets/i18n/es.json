@@ -597,6 +597,7 @@
     "revoke-current-header": "¿Revocar este dispositivo?",
     "revoke-current-message": "Se cerrará tu sesión ahora. Para volver a usar el wallet aquí, tendrás que entrar de nuevo con tu passkey. Tus atestaciones y tus passkeys no cambian.",
     "revoke-current-confirm": "Revocar y salir",
+    "revoking": "Revocando…",
     "revoke-failed": "No se ha podido revocar el dispositivo."
   },
   "verification": {

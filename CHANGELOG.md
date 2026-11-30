@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No attestation loads while the binding is unavailable (the failed sync used to drop the local copy); they load as soon as the session is bound, by the background retry or by an `instance_required` recovery, and an offer or presentation request opened meanwhile (scan, protocol callback, offer and request links) waits on the wallet home and resumes then.
 - A session opened by another tab for an account without a device here drops the previous account's attestations and goes to "Registrar este dispositivo".
 - `instance_required` on a device route never starts a recovery (it would wait on its own binding); a token without `sub` never loops between the registration and the access screen.
+- Only a temporary failure of the binding (no network, 5xx, 408, 429) is retried; any other 4xx is final for the session: the attestation actions stay disabled and it is not retried every minute. The backoff has jitter (between half and all of the delay).
+- "Renombrar dispositivo" shows the character counter (`12/50`) and keeps Guardar disabled while the name is empty or too long; "Revocar" shows "Revocando" with a wait indicator on its button while it runs (EUD-15 wireframes).
+- Lint: explicit `public` and member order of the new device members of `RemoteAuthService`, `WalletInstanceService` and the Credentials page.
 
 ### Changed (EUD-334)
 

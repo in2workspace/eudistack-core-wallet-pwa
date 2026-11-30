@@ -61,6 +61,8 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   public bannerDismissed = false;
   readonly prefs = inject(UserPreferencesService);
   public selectedCredentialId: string | null = null;
+  /** EUD-15 design §2.2: no new attestation while the session is not bound to its device (retried meanwhile). */
+  public readonly scanDisabled = computed(() => this.authService?.deviceUnavailable() ?? false);
 
   private readonly authorizationRequestService = inject(AuthorizationRequestService);
   private readonly cameraLogsService = inject(CameraLogsService);
@@ -148,11 +150,6 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
 
   public dismissInstallBanner(): void {
     this.bannerDismissed = true;
-  }
-
-  /** EUD-15 design §2.2: no new attestation while the session is not bound to its device (retried meanwhile). */
-  public scanDisabled(): boolean {
-    return this.authService?.deviceUnavailable() ?? false;
   }
 
   public startScan(): void {

@@ -125,6 +125,32 @@ describe('WalletInstanceService (EUD-15 design §2.2)', () => {
     expect(stored.get('sub-1')).toEqual({ instanceId: 'wi-1' });
   });
 
+  it.each([
+    [0, 'Unknown Error'], [500, 'Server Error'], [408, 'Request Timeout'], [429, 'Too Many Requests'],
+  ])('treats a %s as temporary and keeps the device', async (status, statusText) => {
+    stored.set('sub-1', { instanceId: 'wi-1' });
+
+    const result = service.bindRemembered('sub-1');
+    await settle();
+    http.expectOne(`${BASE}/current`).flush(null, { status, statusText });
+
+    expect(await result).toBe('unavailable');
+    expect(stored.get('sub-1')).toEqual({ instanceId: 'wi-1' });
+  });
+
+  it.each([
+    [400, 'invalid_request'], [403, 'forbidden'], [409, 'conflict'],
+  ])('treats a %s as final, not retried, and keeps the device', async (status, type) => {
+    stored.set('sub-1', { instanceId: 'wi-1' });
+
+    const result = service.bindRemembered('sub-1');
+    await settle();
+    http.expectOne(`${BASE}/current`).flush({ type, status }, { status, statusText: 'Refused' });
+
+    expect(await result).toBe('failed');
+    expect(stored.get('sub-1')).toEqual({ instanceId: 'wi-1' });
+  });
+
   it('registers the device with its trimmed name and type, and remembers it by sub, never by email (FR-03)', async () => {
     const result = service.register('sub-1', '  Mac · Chrome ', 'desktop');
     await settle();

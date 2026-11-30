@@ -49,6 +49,14 @@ export const REGISTER_DEVICE_ROUTE = '/registrar-dispositivo';
 export const DEVICE_RETRY_BASE_MS = 5_000;
 export const DEVICE_RETRY_MAX_MS = 60_000;
 
+/**
+ * Between half and all of the backoff delay, at random ("equal jitter"): the tabs and devices that lost the
+ * binding at the same time, for example during an outage, do not all retry at the same instant.
+ */
+export function withJitter(delayMs: number): number {
+  return Math.round(delayMs / 2 + Math.random() * (delayMs / 2));
+}
+
 /** Renewal margin before the access token expires (design §2.4). */
 export const RENEW_BEFORE_EXPIRY_MS = 30_000;
 
@@ -116,6 +124,21 @@ export class SessionChangedError extends Error {
  * Concrete implementations: RemoteAuthService (server mode) and LocalAuthService (browser/PRF mode).
  */
 export abstract class AuthService {
+  /**
+   * After a 403 `instance_required` (EUD-15 design §2.2): binds the session to its device once more. Emits
+   * `true` when the call can be retried. Browser mode has no devices.
+   */
+  public recoverDevice(): Observable<boolean> {
+    return of(false);
+  }
+  /**
+   * The session could not be bound to its device (EUD-15 design §2.2): for a temporary reason (offline, 5xx),
+   * and the binding is being retried, or refused for good until the next session. The wallet is shown with the
+   * attestation actions disabled. Browser mode: never.
+   */
+  public deviceUnavailable(): boolean {
+    return false;
+  }
   abstract isLoggedIn$(): Observable<boolean>;
   abstract isInitialized$(): Observable<boolean>;
   abstract isLoggedIn(): boolean;
@@ -131,20 +154,6 @@ export abstract class AuthService {
   /** Completes once a session that let its access token expire has a fresh one (or cannot get it now). */
   whenAccessTokenReady(): Observable<void> {
     return of(undefined);
-  }
-  /**
-   * After a 403 `instance_required` (EUD-15 design §2.2): binds the session to its device once more. Emits
-   * `true` when the call can be retried. Browser mode has no devices.
-   */
-  recoverDevice(): Observable<boolean> {
-    return of(false);
-  }
-  /**
-   * The session could not be bound to its device for a temporary reason (offline, 5xx) and the binding is being
-   * retried (EUD-15 design §2.2): the wallet is shown with the attestation actions disabled. Browser mode: never.
-   */
-  deviceUnavailable(): boolean {
-    return false;
   }
   dispose(): void {}
 }
@@ -285,7 +294,7 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
   }
 
   /** Registers a new passkey for the ticket's account and opens a session with it. */
-  async registerPasskey(): Promise<void> {
+  public async registerPasskey(): Promise<void> {
     this.openSession(await this.ceremony.register());
   }
 
@@ -307,7 +316,7 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
   // --- Device of the session (EUD-15) ---
 
   /** `sub` of the account of the session, or `null` without a session. */
-  accountId(): string | null {
+  public accountId(): string | null {
     return this.isLoggedIn() ? this.accountSub : null;
   }
 
@@ -316,7 +325,7 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
    * (EUD-15 FR-05, FR-06): `unregistered` means "Registrar este dispositivo" comes next. A reload of the Wallet
    * App binds the same session to the same device again, with no step for the user.
    */
-  deviceReady(): Promise<DeviceState> {
+  public deviceReady(): Promise<DeviceState> {
     // A renewal in flight may bring the session of another account (another tab signed in): wait for it.
     if (!this.accessToken && this.refreshInFlight?.epoch === this.epoch) {
       return firstValueFrom(this.refreshInFlight.renewal$)
@@ -338,75 +347,15 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
     return this.deviceState.state;
   }
 
-  override deviceUnavailable(): boolean {
+  public override deviceUnavailable(): boolean {
     return this._deviceUnavailable();
-  }
-
-  /**
-   * A temporary failure (offline, 5xx) leaves the wallet visible with the attestation actions disabled and binds
-   * again in the background, with exponential backoff (design §2.2). Once bound, the attestations load; if the
-   * device is gone, "Registrar este dispositivo" comes next.
-   */
-  private onDeviceState(state: DeviceState, epoch: number, account: string): DeviceState {
-    if (epoch !== this.epoch || account !== this.accountSub) {
-      return state;
-    }
-    const wasUnavailable = this._deviceUnavailable();
-    this.clearDeviceRetry();
-    this._deviceUnavailable.set(state === 'unavailable');
-    if (state !== 'unavailable') {
-      this.deviceRetryAttempt = 0;
-      if (state === 'bound' && wasUnavailable) {
-        // Bound at last, by the background retry or by an `instance_required` recovery: the attestations of the
-        // session load now, and an offer or request postponed meanwhile is resumed.
-        this.sessionData = this.serverSessionData.sessionStarted();
-        this.resumePostponedFlow();
-      }
-      return state;
-    }
-    const delay = Math.min(DEVICE_RETRY_BASE_MS * 2 ** this.deviceRetryAttempt, DEVICE_RETRY_MAX_MS);
-    this.deviceRetryAttempt++;
-    this.deviceRetryTimer = setTimeout(() => {
-      this.deviceRetryTimer = null;
-      if (this.disposed || epoch !== this.epoch || !this.isLoggedIn()) return;
-      this.deviceState = null;
-      void this.deviceReady().then(retried => {
-        // 'bound' is handled by onDeviceState itself.
-        if (epoch === this.epoch && retried === 'unregistered') {
-          this.goToDeviceRegistration();
-        }
-      });
-    }, delay);
-    return state;
-  }
-
-  /** An offer or presentation request kept while the device could not be bound (device guard) is opened now. */
-  private resumePostponedFlow(): void {
-    if (!this.router.url?.startsWith('/tabs/')) return;
-    const pending = sessionStorage.getItem(PENDING_DEEP_LINK_KEY);
-    if (pending) {
-      void this.router.navigateByUrl(takePendingDeepLink() || WALLET_HOME);
-    }
-  }
-
-  private resetDeviceRetry(): void {
-    this.clearDeviceRetry();
-    this.deviceRetryAttempt = 0;
-    this._deviceUnavailable.set(false);
-  }
-
-  private clearDeviceRetry(): void {
-    if (this.deviceRetryTimer) {
-      clearTimeout(this.deviceRetryTimer);
-      this.deviceRetryTimer = null;
-    }
   }
 
   /**
    * The device was just registered and the session bound to it: the attestations of the session can be loaded
    * now (FR-06). Resolves once they are in the local store.
    */
-  deviceRegistered(): Promise<void> {
+  public deviceRegistered(): Promise<void> {
     const account = this.accountId();
     if (account) {
       this.deviceState = { epoch: this.epoch, account, state: Promise.resolve('bound') };
@@ -422,7 +371,7 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
    * A 403 `instance_required` (design §2.2): binds the session once more. If this Wallet App has no active
    * device of the account any more, it goes to "Registrar este dispositivo" and the call is not retried.
    */
-  override recoverDevice(): Observable<boolean> {
+  public override recoverDevice(): Observable<boolean> {
     if (!this.isLoggedIn()) {
       return of(false);
     }
@@ -438,32 +387,6 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
         .finally(() => { this.deviceRecovery = null; });
     }
     return from(this.deviceRecovery);
-  }
-
-  /** "Registrar este dispositivo", keeping the screen the user was on to come back to it afterwards. */
-  private goToDeviceRegistration(): void {
-    const current = this.router.url;
-    if (current?.startsWith(REGISTER_DEVICE_ROUTE)) return;
-    if (current && current !== '/') {
-      sessionStorage.setItem(PENDING_DEEP_LINK_KEY, current);
-    }
-    void this.router.navigateByUrl(REGISTER_DEVICE_ROUTE);
-  }
-
-  /** Attestations of the session, once it is bound to its device: never before (FR-06). */
-  private loadSessionData(fromOtherTab = false): Promise<void> {
-    return this.deviceReady().then(state => {
-      if (state === 'bound') {
-        return this.serverSessionData.sessionStarted();
-      }
-      if (state === 'unregistered' && fromOtherTab) {
-        // This tab was in the wallet: the new session has no device here yet.
-        this.goToDeviceRegistration();
-      }
-      // Nothing loads before the device is bound (FR-06); on 'unavailable' it loads once the retry binds it. A
-      // session opened by another tab may be of another account: the copy of the previous one is never shown.
-      return state === 'unregistered' || fromOtherTab ? this.serverSessionData.sessionEnded() : undefined;
-    });
   }
 
   /** True once after the session ended on its own: the access screen shows the notice and clears it. */
@@ -612,6 +535,97 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
   }
 
   // --- Start-up resume ---
+
+  /**
+   * A temporary failure (offline, 5xx, 408, 429) leaves the wallet visible with the attestation actions disabled
+   * and binds again in the background, with exponential backoff and jitter (design §2.2). Once bound, the
+   * attestations load; if the device is gone, "Registrar este dispositivo" comes next. A final refusal (`failed`)
+   * leaves the actions disabled too, but is not retried: repeating it would get the same answer.
+   */
+  private onDeviceState(state: DeviceState, epoch: number, account: string): DeviceState {
+    if (epoch !== this.epoch || account !== this.accountSub) {
+      return state;
+    }
+    const wasUnavailable = this._deviceUnavailable();
+    this.clearDeviceRetry();
+    this._deviceUnavailable.set(state === 'unavailable' || state === 'failed');
+    if (state === 'failed') {
+      this.deviceRetryAttempt = 0;
+      return state;
+    }
+    if (state !== 'unavailable') {
+      this.deviceRetryAttempt = 0;
+      if (state === 'bound' && wasUnavailable) {
+        // Bound at last, by the background retry or by an `instance_required` recovery: the attestations of the
+        // session load now, and an offer or request postponed meanwhile is resumed.
+        this.sessionData = this.serverSessionData.sessionStarted();
+        this.resumePostponedFlow();
+      }
+      return state;
+    }
+    const delay = withJitter(Math.min(DEVICE_RETRY_BASE_MS * 2 ** this.deviceRetryAttempt, DEVICE_RETRY_MAX_MS));
+    this.deviceRetryAttempt++;
+    this.deviceRetryTimer = setTimeout(() => {
+      this.deviceRetryTimer = null;
+      if (this.disposed || epoch !== this.epoch || !this.isLoggedIn()) return;
+      this.deviceState = null;
+      void this.deviceReady().then(retried => {
+        // 'bound' is handled by onDeviceState itself.
+        if (epoch === this.epoch && retried === 'unregistered') {
+          this.goToDeviceRegistration();
+        }
+      });
+    }, delay);
+    return state;
+  }
+
+  /** An offer or presentation request kept while the device could not be bound (device guard) is opened now. */
+  private resumePostponedFlow(): void {
+    if (!this.router.url?.startsWith('/tabs/')) return;
+    const pending = sessionStorage.getItem(PENDING_DEEP_LINK_KEY);
+    if (pending) {
+      void this.router.navigateByUrl(takePendingDeepLink() || WALLET_HOME);
+    }
+  }
+
+  private resetDeviceRetry(): void {
+    this.clearDeviceRetry();
+    this.deviceRetryAttempt = 0;
+    this._deviceUnavailable.set(false);
+  }
+
+  private clearDeviceRetry(): void {
+    if (this.deviceRetryTimer) {
+      clearTimeout(this.deviceRetryTimer);
+      this.deviceRetryTimer = null;
+    }
+  }
+
+  /** "Registrar este dispositivo", keeping the screen the user was on to come back to it afterwards. */
+  private goToDeviceRegistration(): void {
+    const current = this.router.url;
+    if (current?.startsWith(REGISTER_DEVICE_ROUTE)) return;
+    if (current && current !== '/') {
+      sessionStorage.setItem(PENDING_DEEP_LINK_KEY, current);
+    }
+    void this.router.navigateByUrl(REGISTER_DEVICE_ROUTE);
+  }
+
+  /** Attestations of the session, once it is bound to its device: never before (FR-06). */
+  private loadSessionData(fromOtherTab = false): Promise<void> {
+    return this.deviceReady().then(state => {
+      if (state === 'bound') {
+        return this.serverSessionData.sessionStarted();
+      }
+      if (state === 'unregistered' && fromOtherTab) {
+        // This tab was in the wallet: the new session has no device here yet.
+        this.goToDeviceRegistration();
+      }
+      // Nothing loads before the device is bound (FR-06); on 'unavailable' it loads once the retry binds it. A
+      // session opened by another tab may be of another account: the copy of the previous one is never shown.
+      return state === 'unregistered' || fromOtherTab ? this.serverSessionData.sessionEnded() : undefined;
+    });
+  }
 
   private async runResume(): Promise<boolean> {
     if (this._serverLogoutPending()) {

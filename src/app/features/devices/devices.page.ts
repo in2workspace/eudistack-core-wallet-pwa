@@ -13,6 +13,8 @@ import { DEVICE_NAME_MAX_LENGTH, isValidDeviceName } from 'src/app/core/utils/de
 import { deviceTypeIcon } from './device-type-icon';
 
 export const DEVICE_LIST_TIMEOUT_MS = 10_000;
+const RENAME_SAVE_ID = 'devices-rename-save';
+const REVOKE_CONFIRM_ID = 'devices-revoke-confirm';
 
 /**
  * "Dispositivos" (EUD-15 wireframes, FR-09 to FR-17): the active devices of the account, the current one first
@@ -105,10 +107,15 @@ export class DevicesPage implements OnInit {
     await sheet.present();
   }
 
-  /** "Renombrar dispositivo": not empty, 50 characters at most; on failure the dialog stays open (FR-12). */
+  /**
+   * "Renombrar dispositivo": not empty, 50 characters at most, with the character counter under the field and
+   * Guardar disabled while the name is not valid; on failure the dialog stays open (FR-12, wireframe).
+   */
   public async rename(device: WalletInstance): Promise<void> {
     const alert = await this.alertController.create({
       header: this.translate.instant('devices.rename-header'),
+      cssClass: 'devices-rename-alert',
+      message: nameCounter(device.displayName),
       inputs: [{
         name: 'displayName',
         type: 'text',
@@ -119,6 +126,7 @@ export class DevicesPage implements OnInit {
         { text: this.translate.instant('devices.cancel'), role: 'cancel' },
         {
           text: this.translate.instant('devices.save'),
+          id: RENAME_SAVE_ID,
           handler: async (data: { displayName?: string }) => {
             if (this.busy) return false;
             const name = data?.displayName ?? '';
@@ -142,6 +150,7 @@ export class DevicesPage implements OnInit {
       ],
     });
     await alert.present();
+    bindNameCounter(alert);
   }
 
   /**
@@ -160,12 +169,15 @@ export class DevicesPage implements OnInit {
         {
           text: this.translate.instant(current ? 'devices.revoke-current-confirm' : 'devices.revoke-confirm'),
           role: 'destructive',
+          id: REVOKE_CONFIRM_ID,
           handler: async () => {
             if (this.busy) return false;
             this.busy = true;
+            const restore = showRevoking(alert, this.translate.instant('devices.revoking'));
             try {
               await firstValueFrom(this.walletInstances.revoke(device.id), { defaultValue: undefined });
             } catch {
+              restore();
               alert.message = this.translate.instant('devices.revoke-failed');
               return false;
             } finally {
@@ -197,4 +209,45 @@ export class DevicesPage implements OnInit {
 
 function lastUse(device: WalletInstance): string {
   return device.lastUsedAt ?? device.createdAt;
+}
+
+/** "12/50": characters of the name, as the user sees them (an emoji is one), against the maximum. */
+export function nameCounter(name: string): string {
+  return `${[...(name ?? '').trim()].length}/${DEVICE_NAME_MAX_LENGTH}`;
+}
+
+/** Keeps the counter of "Renombrar dispositivo" and its Guardar button in step with what the user types. */
+export function bindNameCounter(alert: HTMLIonAlertElement): void {
+  const input = alert.querySelector?.('input');
+  if (!input) return;
+  const save = alert.querySelector<HTMLButtonElement>(`#${RENAME_SAVE_ID}`);
+  const update = (): void => {
+    alert.message = nameCounter(input.value);
+    if (save) save.disabled = !isValidDeviceName(input.value);
+  };
+  input.addEventListener('input', update);
+  update();
+}
+
+/**
+ * "Revocando": the confirm button disabled, with a wait indicator and its label, while the revocation runs
+ * (wireframe). Returns how to put the button back if it fails.
+ */
+export function showRevoking(alert: HTMLIonAlertElement, label: string): () => void {
+  const button = alert.querySelector?.<HTMLButtonElement>(`#${REVOKE_CONFIRM_ID}`);
+  if (!button) return () => undefined;
+  const original = button.innerHTML;
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  const spinner = document.createElement('ion-spinner');
+  spinner.setAttribute('name', 'crescent');
+  spinner.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.textContent = label;
+  button.replaceChildren(spinner, text);
+  return () => {
+    button.innerHTML = original;
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  };
 }

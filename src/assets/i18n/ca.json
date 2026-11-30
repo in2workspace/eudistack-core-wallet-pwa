@@ -593,6 +593,7 @@
     "revoke-current-header": "Vols revocar aquest dispositiu?",
     "revoke-current-message": "Es tancarà la teva sessió ara. Per tornar a fer servir el wallet aquí, hauràs d'entrar de nou amb la teva passkey. Les teves atestacions i les teves passkeys no canvien.",
     "revoke-current-confirm": "Revoca i surt",
+    "revoking": "Revocant…",
     "revoke-failed": "No s'ha pogut revocar el dispositiu."
   },
   "verification": {
