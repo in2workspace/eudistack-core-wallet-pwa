@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.21.1] - 2026-12-01
+
+### Fixed
+
+- **The credentials watermark stays behind every block**: `.page-watermark` moves to `z-index: -1`, so the "No credential matches the filters." text is no longer hidden under it and new blocks no longer need their own `z-index` to stay above it.
+- **Links use the app's action color instead of the tenant's brand color**: Ionic gave every link `--ion-color-primary`, which is the tenant's header color, so on tenants with a white brand (cgcom) the "support team" link of the error alerts, the one of the credentials load error and the links of the legal documents were white. On the dark error alert, links keep the message color.
+
+## [Unreleased]
+
 ### Added
 
 - **Onboarding with a ticket (EUD-315)**: a system authorised by the tenant can hand a user an onboarding address `<wallet URL>/t#<ticket>` (the routes `/t` and `/not-me` under the base path where the Wallet App is served, `/wallet/` on the tenant hosts) (usually as a QR). The ticket and the "it was not me" token go in the fragment, which never reaches the server, and the wallet sends no `Referer` (`<meta name="referrer" content="no-referrer">`).
@@ -21,11 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - In restricted mode Acceso changes the email prompt to "¿Ya tienes wallet y no tienes tu passkey aquí?" and adds the notice "¿Aún no tienes wallet?" with "Obtener mi wallet" to `signup_url` (no button without it).
   - A 403 `no_account` from `POST /auth/verify-email` shows the new Sin wallet screen with the masked email and the button to the signup address; the saved offer is discarded (and the screen says so) and the email forgotten.
 - Texts in Spanish, English and Catalan (`wallet-access.ticket.*`, `invalid-ticket.*`, `no-wallet.*`, `not-me.*`, `access.ticket-has-wallet`, `access.restricted-*`).
-
-### Fixed
-
-- **The credentials watermark stays behind every block**: `.page-watermark` moves to `z-index: -1`, so the "No credential matches the filters." text is no longer hidden under it and new blocks no longer need their own `z-index` to stay above it.
-- **Links use the app's action color instead of the tenant's brand color**: Ionic gave every link `--ion-color-primary`, which is the tenant's header color, so on tenants with a white brand (cgcom) the "support team" link of the error alerts, the one of the credentials load error and the links of the legal documents were white. On the dark error alert, links keep the message color.
 
 ### Tests
 
