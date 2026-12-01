@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.22.0] - 2026-12-01
+
 ### Added
 
 - **DOME DEV2 tenant (EUD-392)**: `dome-dev2` is a known tenant (`KNOWN_TENANTS`), so the wallet resolves it from `dome-dev2.stg.eudistack.net` and from the `wallet.dome-marketplace-dev2.org` entry of `custom-domain.json`.
