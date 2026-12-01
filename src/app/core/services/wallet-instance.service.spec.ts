@@ -201,6 +201,37 @@ describe('WalletInstanceService (EUD-15 design §2.2)', () => {
     http.expectNone(req => req.method === 'POST');
   });
 
+  it.each([
+    ['a server error', 503, 'Service Unavailable'],
+    ['too many requests', 429, 'Too Many Requests'],
+    ['no network', 0, 'Unknown Error'],
+  ])('does not register a second device when binding the remembered one fails with %s', async (_case, status, statusText) => {
+    stored.set('sub-1', { instanceId: 'wi-1' });
+
+    const result = service.register('sub-1', 'Mac · Chrome', 'desktop');
+    const outcome = result.then(() => 'registered', (err: HttpErrorResponse) => err.status);
+    await settle();
+    http.expectOne(`${BASE}/current`).flush(null, { status, statusText });
+
+    expect(await outcome).toBe(status);
+    await settle();
+    http.expectNone(req => req.method === 'POST');
+    expect(stored.get('sub-1')).toEqual({ instanceId: 'wi-1' });
+  });
+
+  it.each(['instance_revoked', 'instance_not_found'])('registers a new device when the remembered one is answered %s, and forgets it', async type => {
+    stored.set('sub-1', { instanceId: 'wi-1' });
+
+    const result = service.register('sub-1', 'Mac · Chrome', 'desktop');
+    await settle();
+    http.expectOne(`${BASE}/current`).flush({ type, status: 410 }, { status: 410, statusText: 'Gone' });
+    await settle();
+    http.expectOne(BASE).flush(instance({ id: 'wi-2' }), { status: 201, statusText: 'Created' });
+
+    expect((await result).id).toBe('wi-2');
+    expect(stored.get('sub-1')).toEqual({ instanceId: 'wi-2' });
+  });
+
   it('lists, renames and revokes the devices of the account', () => {
     service.list().subscribe();
     expect(http.expectOne(BASE).request.method).toBe('GET');

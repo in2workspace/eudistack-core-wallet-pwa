@@ -152,7 +152,12 @@ export class WalletInstanceService {
     }
   }
 
-  /** Binds the session to the remembered device and returns it, or `null` if there is none or it cannot be bound. */
+  /**
+   * Binds the session to the remembered device and returns it, or `null` if there is none or the server no longer
+   * knows it as active (`instance_not_found` / `instance_revoked`, forgotten as in `bindRemembered`). Any other
+   * failure (no network, 5xx, 429...) is thrown: registering a second device then would orphan the one another tab
+   * has just registered, overwrite its remembered identifier and send another new-device email.
+   */
   private async bindRememberedInstance(accountId: string): Promise<WalletInstance | null> {
     const instanceId = await this.rememberedInstance(accountId);
     if (!instanceId) {
@@ -160,8 +165,13 @@ export class WalletInstanceService {
     }
     try {
       return await firstValueFrom(this.http.put<WalletInstance>(`${this.base}/current`, { instanceId }));
-    } catch {
-      return null;
+    } catch (err) {
+      const type = authProblemType(err);
+      if (type === INSTANCE_NOT_FOUND || type === INSTANCE_REVOKED) {
+        await this.forget(accountId);
+        return null;
+      }
+      throw err;
     }
   }
 
