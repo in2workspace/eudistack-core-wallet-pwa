@@ -58,4 +58,25 @@ describe('isValidDeviceName (FR-04, FR-12)', () => {
   ])('%s is valid: %s', (name, valid) => {
     expect(isValidDeviceName(name)).toBe(valid);
   });
+
+  // The rule of the Wallet Unit Service (WalletInstance.normalizeDisplayName), on the name the app sends (trimmed).
+  it.each([
+    ['right-to-left override U+202E', 'Mac\u202Eiruf'],
+    ['zero-width space U+200B', 'Mac\u200B· Chrome'],
+    ['byte order mark U+FEFF inside', 'Mac\uFEFF· Chrome'],
+    ['first strong isolate U+2068', 'Mac \u2068Chrome'],
+    ['line separator U+2028', 'Mac\u2028Chrome'],
+    ['paragraph separator U+2029', 'Mac\u2029Chrome'],
+    ['control character', 'Mac\u0007Chrome'],
+    ['tab inside', 'Mac\tChrome'],
+  ])('rejects a name with a %s, as the service does', (_label, name) => {
+    expect(isValidDeviceName(name)).toBe(false);
+  });
+
+  it.each([
+    ['accents and emoji', 'Portátil de Núria 💻'],
+    ['spaces and a tab around it, which are trimmed', '\t Mac · Chrome  '],
+  ])('accepts a name with %s', (_label, name) => {
+    expect(isValidDeviceName(name)).toBe(true);
+  });
 });

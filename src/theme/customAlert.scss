@@ -350,3 +350,14 @@ ion-alert .alert-button[disabled] {
 ion-alert .alert-button[aria-busy='true'] {
   opacity: 0.8;
 }
+/* "Revocando": the wait indicator the size of the text and centred with it, so the button keeps its height. */
+ion-alert .alert-button[aria-busy='true'] .alert-button-inner {
+  align-items: center;
+  gap: 0.5em;
+}
+ion-alert .alert-button[aria-busy='true'] .alert-button-inner ion-spinner {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  color: currentColor;
+}

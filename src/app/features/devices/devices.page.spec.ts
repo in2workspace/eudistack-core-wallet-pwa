@@ -3,7 +3,7 @@ import { EventEmitter, NO_ERRORS_SCHEMA } from '@angular/core';
 import { Router } from '@angular/router';
 import { ActionSheetController, AlertController } from '@ionic/angular';
 import { LangChangeEvent, TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { DEVICE_LIST_TIMEOUT_MS, DevicesPage, bindNameCounter, nameCounter, showRevoking } from './devices.page';
 import { RemoteAuthService } from 'src/app/core/services/auth.service';
 import { WalletInstance, WalletInstanceService } from 'src/app/core/services/wallet-instance.service';
@@ -66,6 +66,29 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
   function text(): string {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  /**
+   * The next alert is a real element: `present()` writes into it the markup Ionic renders for it (input and buttons
+   * with their ids, `.alert-button-inner` and the ripple), so the page code that runs after `present()` meets the
+   * same DOM as in the app, and nothing of it exists before.
+   */
+  function nextAlertWithDom(markup: string): HTMLIonAlertElement {
+    const element = document.createElement('div') as unknown as HTMLIonAlertElement;
+    alerts.create.mockImplementationOnce(async options => {
+      Object.assign(element, options, {
+        present: jest.fn(async () => { (element as unknown as HTMLElement).innerHTML = markup; }),
+      });
+      lastAlert = element as unknown as typeof lastAlert;
+      return element;
+    });
+    return element;
+  }
+
+  /** Markup of an alert button as Ionic renders it. */
+  function ionicButton(id: string, label: string): string {
+    return `<button id="${id}" class="alert-button"><span class="alert-button-inner">${label}</span>`
+      + '<ion-ripple-effect></ion-ripple-effect></button>';
   }
 
   /** The handler of the alert button with that text. */
@@ -201,6 +224,29 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       expect(save.disabled).toBe(false);
     });
 
+    it('wires the counter and Guardar of the presented dialog once it is shown', async () => {
+      await create();
+      const dialog = nextAlertWithDom(
+        `<input value="Mac · Chrome">${ionicButton('devices-cancel', 'Cancelar')}${ionicButton('devices-rename-save', 'Guardar')}`,
+      );
+
+      await page.rename(MAC);
+      const input = dialog.querySelector('input') as HTMLInputElement;
+      const save = dialog.querySelector('#devices-rename-save') as HTMLButtonElement;
+      expect(dialog.present).toHaveBeenCalled();
+      expect(dialog.message).toBe('12/50');
+      expect(save.disabled).toBe(false);
+
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      expect(dialog.message).toBe('0/50');
+      expect(save.disabled).toBe(true);
+
+      input.value = 'Mac‮iruf';
+      input.dispatchEvent(new Event('input'));
+      expect(save.disabled).toBe(true);
+    });
+
     it('counts characters as the user sees them', () => {
       expect(nameCounter('  Mac · Chrome ')).toBe('12/50');
       expect(nameCounter('📱📱')).toBe('2/50');
@@ -240,20 +286,53 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       expect(auth.forceLogout).toHaveBeenCalled();
     });
 
-    it('shows "Revocando" on the confirm button while it runs, and puts it back if it fails (wireframe)', () => {
+    it('shows "Revocando" inside the Ionic button content, keeping its layout and ripple, and puts it back (wireframe)', () => {
       const dialog = document.createElement('div') as unknown as HTMLIonAlertElement;
-      dialog.innerHTML = '<button id="devices-revoke-confirm"><span>Revocar</span></button>';
+      (dialog as unknown as HTMLElement).innerHTML = ionicButton('devices-revoke-confirm', 'Revocar');
       const confirm = dialog.querySelector('button') as HTMLButtonElement;
+      const inner = confirm.querySelector('.alert-button-inner') as HTMLElement;
+      const ripple = confirm.querySelector('ion-ripple-effect');
+      const label = inner.firstChild;
 
       const restore = showRevoking(dialog, 'Revocando…');
       expect(confirm.disabled).toBe(true);
       expect(confirm.getAttribute('aria-busy')).toBe('true');
-      expect(confirm.querySelector('ion-spinner')).not.toBeNull();
-      expect(confirm.textContent).toBe('Revocando…');
+      expect(confirm.querySelector('.alert-button-inner')).toBe(inner);
+      expect(confirm.querySelector('ion-ripple-effect')).toBe(ripple);
+      expect(inner.querySelector('ion-spinner')).not.toBeNull();
+      expect(inner.textContent).toBe('Revocando…');
 
       restore();
       expect(confirm.disabled).toBe(false);
-      expect(confirm.textContent).toBe('Revocar');
+      expect(confirm.hasAttribute('aria-busy')).toBe(false);
+      expect(inner.firstChild).toBe(label);
+      expect(inner.textContent).toBe('Revocar');
+      expect(inner.querySelector('ion-spinner')).toBeNull();
+    });
+
+    it('shows "Revocando" on the presented dialog while it runs and enables the button again when it fails', async () => {
+      const outcome = new Subject<void>();
+      instances.revoke.mockReturnValue(outcome);
+      await create();
+      const dialog = nextAlertWithDom(
+        `${ionicButton('devices-cancel', 'Cancelar')}${ionicButton('devices-revoke-confirm', 'Revocar')}`,
+      );
+      await page.revoke(MAC);
+      const confirm = dialog.querySelector('#devices-revoke-confirm') as HTMLButtonElement;
+      const inner = confirm.querySelector('.alert-button-inner') as HTMLElement;
+
+      const result = button('devices.revoke-confirm')() as Promise<boolean>;
+      expect(confirm.disabled).toBe(true);
+      expect(inner.textContent).toBe('devices.revoking');
+      expect(inner.querySelector('ion-spinner')).not.toBeNull();
+
+      outcome.error(new Error('down'));
+      expect(await result).toBe(false);
+      expect(confirm.disabled).toBe(false);
+      expect(confirm.hasAttribute('aria-busy')).toBe(false);
+      expect(inner.textContent).toBe('Revocar');
+      expect(confirm.querySelector('ion-ripple-effect')).not.toBeNull();
+      expect(dialog.message).toBe('devices.revoke-failed');
     });
 
     it('keeps the dialog open when the revocation fails and never logs out', async () => {

@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { isInstanceRequired, WalletInstance, WalletInstanceService } from './wallet-instance.service';
+import { throwError } from 'rxjs';
+import { isInstanceRequired, isTemporaryFailure, WalletInstance, WalletInstanceService } from './wallet-instance.service';
 import { UrlResolverService } from './url-resolver.service';
 
 const SERVER = 'https://wallet.example.com/business-wallet';
@@ -151,6 +152,14 @@ describe('WalletInstanceService (EUD-15 design §2.2)', () => {
     expect(stored.get('sub-1')).toEqual({ instanceId: 'wi-1' });
   });
 
+  it('treats an error that is not an HTTP answer as final: not retried, and keeps the device', async () => {
+    stored.set('sub-1', { instanceId: 'wi-1' });
+    jest.spyOn(TestBed.inject(HttpClient), 'put').mockReturnValue(throwError(() => new TypeError('mapping bug')));
+
+    expect(await service.bindRemembered('sub-1')).toBe('failed');
+    expect(stored.get('sub-1')).toEqual({ instanceId: 'wi-1' });
+  });
+
   it('registers the device with its trimmed name and type, and remembers it by sub, never by email (FR-03)', async () => {
     const result = service.register('sub-1', '  Mac · Chrome ', 'desktop');
     await settle();
@@ -210,5 +219,13 @@ describe('WalletInstanceService (EUD-15 design §2.2)', () => {
       .toBe(true);
     expect(isInstanceRequired(new HttpErrorResponse({ status: 403, error: { type: 'forbidden', status: 403 } })))
       .toBe(false);
+  });
+
+  it('counts as temporary only HTTP answers that may change: no network, 5xx, 408 and 429', () => {
+    expect(isTemporaryFailure(new HttpErrorResponse({ status: 0 }))).toBe(true);
+    expect(isTemporaryFailure(new HttpErrorResponse({ status: 502 }))).toBe(true);
+    expect(isTemporaryFailure(new HttpErrorResponse({ status: 404 }))).toBe(false);
+    expect(isTemporaryFailure(new TypeError('mapping bug'))).toBe(false);
+    expect(isTemporaryFailure(undefined)).toBe(false);
   });
 });

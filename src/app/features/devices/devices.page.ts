@@ -231,12 +231,14 @@ export function bindNameCounter(alert: HTMLIonAlertElement): void {
 
 /**
  * "Revocando": the confirm button disabled, with a wait indicator and its label, while the revocation runs
- * (wireframe). Returns how to put the button back if it fails.
+ * (wireframe). Only the content of Ionic's `.alert-button-inner` changes, so the button keeps its layout and its
+ * ripple; the original nodes are kept and put back as they were if it fails.
  */
 export function showRevoking(alert: HTMLIonAlertElement, label: string): () => void {
   const button = alert.querySelector?.<HTMLButtonElement>(`#${REVOKE_CONFIRM_ID}`);
   if (!button) return () => undefined;
-  const original = button.innerHTML;
+  const inner = button.querySelector<HTMLElement>('.alert-button-inner') ?? button;
+  const original = Array.from(inner.childNodes);
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
   const spinner = document.createElement('ion-spinner');
@@ -244,9 +246,9 @@ export function showRevoking(alert: HTMLIonAlertElement, label: string): () => v
   spinner.setAttribute('aria-hidden', 'true');
   const text = document.createElement('span');
   text.textContent = label;
-  button.replaceChildren(spinner, text);
+  inner.replaceChildren(spinner, text);
   return () => {
-    button.innerHTML = original;
+    inner.replaceChildren(...original);
     button.disabled = false;
     button.removeAttribute('aria-busy');
   };

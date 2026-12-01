@@ -59,10 +59,19 @@ export function deviceName(proposal: DeviceProposal, installedAppLabel: string):
   return `${proposal.equipment} · ${proposal.browser ?? installedAppLabel}`.slice(0, DEVICE_NAME_MAX_LENGTH);
 }
 
-/** Valid name: not empty after trimming and at most {@link DEVICE_NAME_MAX_LENGTH} characters. */
+/**
+ * Control (Cc), format (Cf: bidirectional overrides and isolates, zero-width characters, BOM) and line or paragraph
+ * separator (Zl, Zp) characters: the Wallet Unit Service rejects a name with any of them (SEC-11).
+ */
+const HIDDEN_OR_CONTROL = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+
+/**
+ * Valid name, with the rule of the Wallet Unit Service applied to what the app sends (the name trimmed): not empty,
+ * at most {@link DEVICE_NAME_MAX_LENGTH} characters and no control, format or separator characters.
+ */
 export function isValidDeviceName(name: string): boolean {
   const trimmed = name.trim();
-  return trimmed.length > 0 && [...trimmed].length <= DEVICE_NAME_MAX_LENGTH;
+  return trimmed.length > 0 && [...trimmed].length <= DEVICE_NAME_MAX_LENGTH && !HIDDEN_OR_CONTROL.test(trimmed);
 }
 
 function equipmentOf(env: DeviceEnvironment): string {

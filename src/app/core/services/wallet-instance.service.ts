@@ -46,11 +46,13 @@ interface WebLocks {
 
 /**
  * Whether a failed request may succeed if repeated (design §2.2, «fallo temporal (sin red, 5xx)»): no network
- * (status 0), a server error, a timeout (408) or too many requests (429). Any other answer is final.
+ * (status 0), a server error, a timeout (408) or too many requests (429). Any other answer is final, and so is an
+ * error that is not an HTTP answer (a bug in the app, such as a TypeError): repeating it every minute would leave
+ * the wallet with the attestation actions disabled for the whole session.
  */
 export function isTemporaryFailure(err: unknown): boolean {
   if (!(err instanceof HttpErrorResponse)) {
-    return true;
+    return false;
   }
   return err.status === 0 || err.status >= 500 || err.status === 408 || err.status === 429;
 }
