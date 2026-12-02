@@ -566,7 +566,7 @@
     "detail-shared-attributes-empty": "No s'han registrat atributs compartits per a aquesta presentació."
   },
   "devices": {
-    "back-to-wallet": "Torna al wallet",
+    "back-to-settings": "Torna a Configuració",
     "settings-link": "Dispositius",
     "title": "Dispositius",
     "subtitle": "Dispositius des dels quals fas servir el teu wallet.",

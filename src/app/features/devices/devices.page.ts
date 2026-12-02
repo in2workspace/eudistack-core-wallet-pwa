@@ -63,8 +63,9 @@ export class DevicesPage implements OnInit {
     this.load();
   }
 
-  public backToWallet(): void {
-    void this.router.navigate(['/tabs/credentials']);
+  /** "Volver" goes back to Ajustes (EUD-15 wireframe "Dispositivos"). */
+  public backToSettings(): void {
+    void this.router.navigate(['/tabs/settings']);
   }
 
   public icon(device: WalletInstance): string {
@@ -120,7 +121,7 @@ export class DevicesPage implements OnInit {
         name: 'displayName',
         type: 'text',
         value: device.displayName,
-        attributes: { maxlength: DEVICE_NAME_MAX_LENGTH, 'aria-label': this.translate.instant('devices.rename-label') },
+        attributes: { 'aria-label': this.translate.instant('devices.rename-label') },
       }],
       buttons: [
         { text: this.translate.instant('devices.cancel'), role: 'cancel' },

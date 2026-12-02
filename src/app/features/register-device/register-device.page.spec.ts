@@ -68,6 +68,15 @@ describe('RegisterDevicePage (EUD-15 "Registrar este dispositivo")', () => {
     expect(page.canContinue()).toBe(true);
   });
 
+  it('does not cut the field in UTF-16 units: 50 characters outside the BMP are a valid name', () => {
+    const input = (fixture.nativeElement as HTMLElement).querySelector('#register-device-name');
+    expect(input?.hasAttribute('maxlength')).toBe(false);
+
+    page.form.controls.name.setValue('📱'.repeat(50));
+    expect(page.length()).toBe(50);
+    expect(page.canContinue()).toBe(true);
+  });
+
   it('registers the device with the chosen name, loads the session and resumes the saved offer (AC-07, AC-09)', async () => {
     sessionStorage.setItem(PENDING_DEEP_LINK_KEY, '/tabs/credentials?credential_offer_uri=x');
     page.form.controls.name.setValue('Mi iPhone');

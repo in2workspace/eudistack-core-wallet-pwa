@@ -46,6 +46,14 @@ describe('proposeDevice (EUD-15 FR-04)', () => {
     expect(proposal.type).toBe('desktop');
     expect(deviceName(proposal, 'App instalada')).toBe('Windows · Edge');
   });
+
+  it('cuts a long proposal at 50 characters without splitting a character outside the BMP', () => {
+    const name = deviceName({ type: 'desktop', equipment: '💻'.repeat(30), browser: '🌐'.repeat(30) }, 'App instalada');
+
+    expect([...name]).toHaveLength(50);
+    expect(isValidDeviceName(name)).toBe(true);
+    expect(name.endsWith('🌐')).toBe(true);
+  });
 });
 
 describe('isValidDeviceName (FR-04, FR-12)', () => {

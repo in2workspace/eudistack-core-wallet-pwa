@@ -1,8 +1,8 @@
 <ion-content [fullscreen]="true" class="devices-page">
   <div class="devices-container">
-    <button type="button" class="back-link" (click)="backToWallet()">
+    <button type="button" class="back-link" (click)="backToSettings()">
       <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon>
-      <span>{{ 'devices.back-to-wallet' | translate }}</span>
+      <span>{{ 'devices.back-to-settings' | translate }}</span>
     </button>
 
     <header class="devices-header">
@@ -14,8 +14,8 @@
       <div class="unavailable-state">
         <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
         <p>{{ 'devices.unavailable' | translate }}</p>
-        <ion-button fill="outline" (click)="backToWallet()">
-          {{ 'devices.back-to-wallet' | translate }}
+        <ion-button fill="outline" (click)="backToSettings()">
+          {{ 'devices.back-to-settings' | translate }}
         </ion-button>
       </div>
     } @else if (loading()) {

@@ -160,6 +160,14 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
     expect(instances.list).not.toHaveBeenCalled();
   });
 
+  it('goes back to Ajustes with Volver (wireframe "Dispositivos")', async () => {
+    await create();
+
+    page.backToSettings();
+
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/tabs/settings']);
+  });
+
   it('offers Rename and Revoke in the menu of a device', async () => {
     await create();
 
@@ -188,6 +196,15 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       expect(await button('devices.save')({ displayName: 'Portátil' })).toBe(true);
       expect(instances.rename).toHaveBeenCalledWith('wi-2', 'Portátil');
       expect(text()).toContain('Portátil');
+    });
+
+    it('does not cap the field in UTF-16 units: the counter and Guardar apply the 50 characters', async () => {
+      await create();
+      await page.rename(MAC);
+
+      const input = alerts.create.mock.calls[0][0].inputs[0];
+      expect(input.attributes).not.toHaveProperty('maxlength');
+      expect(await button('devices.save')({ displayName: '📱'.repeat(51) })).toBe(false);
     });
 
     it('opens with the counter of the current name and Guardar enabled (wireframe)', async () => {

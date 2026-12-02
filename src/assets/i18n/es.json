@@ -570,7 +570,7 @@
     "detail-shared-attributes-empty": "No se registraron atributos compartidos para esta presentación."
   },
   "devices": {
-    "back-to-wallet": "Volver a la wallet",
+    "back-to-settings": "Volver a Ajustes",
     "settings-link": "Dispositivos",
     "title": "Dispositivos",
     "subtitle": "Dispositivos desde los que usas tu wallet.",

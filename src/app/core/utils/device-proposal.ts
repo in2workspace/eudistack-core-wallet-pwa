@@ -56,7 +56,8 @@ export function proposeDevice(env: DeviceEnvironment = currentDeviceEnvironment(
 
 /** The proposed name, with the text the Wallet App shows for the installed app (translated by the caller). */
 export function deviceName(proposal: DeviceProposal, installedAppLabel: string): string {
-  return `${proposal.equipment} · ${proposal.browser ?? installedAppLabel}`.slice(0, DEVICE_NAME_MAX_LENGTH);
+  // By code points, as the validation and the Wallet Unit Service count: a UTF-16 cut could split a surrogate pair.
+  return [...`${proposal.equipment} · ${proposal.browser ?? installedAppLabel}`].slice(0, DEVICE_NAME_MAX_LENGTH).join('');
 }
 
 /**

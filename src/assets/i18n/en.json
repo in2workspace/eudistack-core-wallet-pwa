@@ -570,7 +570,7 @@
     "detail-shared-attributes-empty": "No shared attributes were recorded for this presentation."
   },
   "devices": {
-    "back-to-wallet": "Back to the wallet",
+    "back-to-settings": "Back to Settings",
     "settings-link": "Devices",
     "title": "Devices",
     "subtitle": "Devices you use your wallet from.",
