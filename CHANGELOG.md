@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.22.0] - 2026-12-01
+## [3.22.0] - 2026-12-02
 
 ### Added
 
 - **DOME DEV2 tenant (EUD-392)**: `dome-dev2` is a known tenant (`KNOWN_TENANTS`), so the wallet resolves it from `dome-dev2.stg.eudistack.net` and from the `wallet.dome-marketplace-dev2.org` entry of `custom-domain.json`.
+
+## [Unreleased]
+
+### Added
+
 - **Onboarding with a ticket (EUD-315)**: a system authorised by the tenant can hand a user an onboarding address `<wallet URL>/t#<ticket>` (the routes `/t` and `/not-me` under the base path where the Wallet App is served, `/wallet/` on the tenant hosts) (usually as a QR). The ticket and the "it was not me" token go in the fragment, which never reaches the server, and the wallet sends no `Referer` (`<meta name="referrer" content="no-referrer">`).
   - New public route `/t` (`OnboardingTicketPage`): reads the ticket from the fragment, removes it from the address bar and the history, checks passkey support (Requisitos no cumplidos otherwise, without redeeming), redeems it with `POST /auth/onboarding-tickets/redeem` and goes to Crear passkey without email, code or step texts (email without account or without passkeys), to Acceso with the notice "Ya tienes un wallet…" (account with passkeys), straight to the wallet (a session of the ticket's account is open) or to the new Ticket no válido screen (`invalid_ticket`). A session of another account is closed first. Temporary failures keep the ticket in memory and offer a retry.
   - Ticket no válido in a tab with a session: the access screen, where it lives, is out of reach of a signed-in tab, so the ticket page shows it itself, with "Back to wallet".
