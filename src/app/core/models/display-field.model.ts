@@ -15,6 +15,8 @@ export interface DisplayFieldItem {
 export interface DisplayField {
   label: string;
   value: string;
+  /** The claim has no data: `value` is blank and the view shows a translated text instead. */
+  empty?: boolean;
   /** For array-of-objects claims (e.g. powers), each item rendered as label/value. */
   structured?: DisplayFieldItem[];
 }

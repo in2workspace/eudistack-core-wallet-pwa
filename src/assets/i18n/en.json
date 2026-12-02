@@ -445,7 +445,8 @@
       "system": "System",
       "administration": "Administration"
     },
-    "issued-by": "Issued by"
+    "issued-by": "Issued by",
+    "emptyValue": "Not provided"
   },
   "errors": {
     "default": "Something went wrong. If it keeps happening, please contact {{supportLink}}.",

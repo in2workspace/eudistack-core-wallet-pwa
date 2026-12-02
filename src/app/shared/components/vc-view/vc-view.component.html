@@ -210,7 +210,7 @@
                       </button>
                     </div>
                   } @else {
-                    <span class="field-box" [attr.translate]="'no'" [title]="field.value">{{ field.value }}</span>
+                    <span class="field-box" [class.field-box--empty]="field.empty" [attr.translate]="'no'" [title]="field.value">{{ field.empty ? ('vc-fields.emptyValue' | translate) : field.value }}</span>
                   }
                 </div>
               }
