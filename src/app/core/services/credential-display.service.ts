@@ -45,7 +45,7 @@ export class CredentialDisplayService {
     const fields: DisplayField[] = [];
     for (const claim of meta.claims) {
       const value = resolveByPath(subject, claim.path);
-      if (value == null || value === '') continue;
+      if (isEmptyValue(value)) continue;
 
       const label = this.resolveDisplayName(claim.display, claim.path[claim.path.length - 1]);
 
@@ -138,16 +138,16 @@ export class CredentialDisplayService {
 
   // ── Section builder ─────────────────────────────────
 
+  /** Every claim of the metadata gets a field, flagged as `empty` when it has no data. */
   createSectionsFromClaims(subject: any, meta: CredentialMetadata): DisplaySection[] {
     const arraySections: DisplaySection[] = [];
     const groups = new Map<string, { claim: ClaimDefinition; value: unknown }[]>();
 
     for (const claim of meta.claims) {
       const value = resolveByPath(subject, claim.path);
-      if (value == null || value === '') continue;
 
-      // Array of objects → dedicated section
-      if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'object') {
+      // Array of objects → dedicated section. An empty one stays with its sibling claims.
+      if (!isEmptyValue(value) && Array.isArray(value) && typeof value[0] === 'object') {
         const title = this.resolveDisplayName(claim.display, claim.path[claim.path.length - 1]);
         arraySections.push({
           section: title,
@@ -170,10 +170,12 @@ export class CredentialDisplayService {
 
     const scalarSections = Array.from(groups.entries()).map(([key, items]) => ({
       section: humanizeKey(key.split('.').pop() ?? key),
-      fields: items.map(({ claim, value }) => ({
-        label: this.resolveDisplayName(claim.display, claim.path[claim.path.length - 1]),
-        value: stringifyValue(value),
-      })),
+      fields: items.map(({ claim, value }): DisplayField => {
+        const label = this.resolveDisplayName(claim.display, claim.path[claim.path.length - 1]);
+        return isEmptyValue(value)
+          ? { label, value: '', empty: true }
+          : { label, value: stringifyValue(value) };
+      }),
     }));
 
     return [...scalarSections, ...arraySections];
@@ -205,6 +207,17 @@ function walkPath(obj: any, path: string[]): unknown {
     current = current[key];
   }
   return current === undefined ? undefined : current;
+}
+
+/**
+ * A claim has no data when it is absent, a blank string, an object without properties
+ * or a list made only of such values. `false` and `0` are data.
+ */
+function isEmptyValue(value: unknown): boolean {
+  if (value == null) return true;
+  if (typeof value === 'string') return value.trim() === '';
+  if (Array.isArray(value)) return value.every(isEmptyValue);
+  return typeof value === 'object' && Object.keys(value).length === 0;
 }
 
 function stringifyValue(value: unknown): string {
