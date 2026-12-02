@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added (EUD-334, version 3.22.0)
+### Added (EUD-334, version 3.23.0)
 
 - **Device registration after the session (EUD-15)**: once a session is opened (passkey, email recovery or onboarding ticket), the Wallet App binds it to the device it remembers for the account (`PUT /wallet-instances/current`, IndexedDB store `wallet-instance` keyed by the account `sub`, never the email) with no step for the user. Without a remembered device, or with a revoked or unknown one (forgotten then), it shows the new route `/registrar-dispositivo` ("Registrar este dispositivo") with a proposed name (equipment and browser, or "App instalada" for the installed PWA; editable, 1 to 50 characters without control, format or separator characters, the rule of the Wallet Unit Service, with counter) and registers it on Continue, then asks once for persistent storage (`navigator.storage.persist()`).
   - Nothing of the wallet runs before: the attestations of the session are loaded only once it is bound, and a guard on `/tabs`, `/protocol/callback` and `/passkey-prf-onboarding` sends a session without device to the registration first, keeping the saved offer or presentation request to resume it afterwards. Leaving the screen keeps the session without a device: the screen comes back on the next entry.
@@ -27,8 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Unit tests for `WalletInstanceService`, the device proposal, the device guards, `RegisterDevicePage`, the new `DevicesPage`, the device state of `RemoteAuthService` and the interceptor (`instance_required` retry, `Accept-Language`).
 
+## [3.22.0] - 2026-12-01
+
 ### Added
 
+- **DOME DEV2 tenant (EUD-392)**: `dome-dev2` is a known tenant (`KNOWN_TENANTS`), so the wallet resolves it from `dome-dev2.stg.eudistack.net` and from the `wallet.dome-marketplace-dev2.org` entry of `custom-domain.json`.
 - **Onboarding with a ticket (EUD-315)**: a system authorised by the tenant can hand a user an onboarding address `<wallet URL>/t#<ticket>` (the routes `/t` and `/not-me` under the base path where the Wallet App is served, `/wallet/` on the tenant hosts) (usually as a QR). The ticket and the "it was not me" token go in the fragment, which never reaches the server, and the wallet sends no `Referer` (`<meta name="referrer" content="no-referrer">`).
   - New public route `/t` (`OnboardingTicketPage`): reads the ticket from the fragment, removes it from the address bar and the history, checks passkey support (Requisitos no cumplidos otherwise, without redeeming), redeems it with `POST /auth/onboarding-tickets/redeem` and goes to Crear passkey without email, code or step texts (email without account or without passkeys), to Acceso with the notice "Ya tienes un wallet…" (account with passkeys), straight to the wallet (a session of the ticket's account is open) or to the new Ticket no válido screen (`invalid_ticket`). A session of another account is closed first. Temporary failures keep the ticket in memory and offer a retry.
   - Ticket no válido in a tab with a session: the access screen, where it lives, is out of reach of a signed-in tab, so the ticket page shows it itself, with "Back to wallet".
