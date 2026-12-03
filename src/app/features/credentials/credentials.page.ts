@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { IonicModule, ViewWillEnter } from '@ionic/angular';
 import { StorageService } from 'src/app/shared/services/storage.service';
 import { WalletService } from 'src/app/core/services/wallet.service';
+import { AuthService } from 'src/app/core/services/auth.service';
 import { VcViewComponent } from '../../shared/components/vc-view/vc-view.component';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -60,6 +61,8 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   public bannerDismissed = false;
   readonly prefs = inject(UserPreferencesService);
   public selectedCredentialId: string | null = null;
+  /** EUD-15 design §2.2: no new attestation while the session is not bound to its device (retried meanwhile). */
+  public readonly scanDisabled = computed(() => this.authService?.deviceUnavailable() ?? false);
 
   private readonly authorizationRequestService = inject(AuthorizationRequestService);
   private readonly cameraLogsService = inject(CameraLogsService);
@@ -85,6 +88,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   private readonly displayService = inject(CredentialDisplayService);
   private readonly translate = inject(TranslateService);
   private readonly pwaInstallService = inject(PwaInstallService);
+  private readonly authService = inject(AuthService, { optional: true });
 
   public readonly canInstall$ = this.pwaInstallService.installable$;
 
@@ -149,6 +153,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   }
 
   public startScan(): void {
+    if (this.scanDisabled()) return;
     void this.hapticService.impact();
     this.router.navigate(['/tabs/scan'])
       .catch(() => this.toastServiceHandler.showErrorAlertByTranslateLabel('errors.navigation').subscribe());
