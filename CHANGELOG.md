@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (EUD-334, version 3.23.0)
+
+- **Device registration after the session (EUD-15)**: once a session is opened (passkey, email recovery or onboarding ticket), the Wallet App binds it to the device it remembers for the account (`PUT /wallet-instances/current`, IndexedDB store `wallet-instance` keyed by the account `sub`, never the email) with no step for the user. Without a remembered device, or with a revoked or unknown one (forgotten then), it shows the new route `/registrar-dispositivo` ("Registrar este dispositivo") with a proposed name (equipment and browser, or "App instalada" for the installed PWA; editable, 1 to 50 characters without control, format or separator characters, the rule of the Wallet Unit Service, counted in characters (code points) like the service; the field does not cut by UTF-16 units, the counter and Continue apply the limit) and registers it on Continue, then asks once for persistent storage (`navigator.storage.persist()`).
+  - Nothing of the wallet runs before: the attestations of the session are loaded only once it is bound, and a guard on `/tabs`, `/protocol/callback` and `/passkey-prf-onboarding` sends a session without device to the registration first, keeping the saved offer or presentation request to resume it afterwards. Leaving the screen keeps the session without a device: the screen comes back on the next entry.
+  - A 403 `instance_required` on any call binds the session again once and retries it; without an active device it goes to the registration. Never on the device routes themselves, and a token without `sub` never loops between the registration and the access screen.
+  - A temporary failure of the binding (no network, 5xx, 408, 429) shows the wallet with scanning disabled (Scan tab and the empty-list button) and binds again in the background with exponential backoff and jitter (5 s up to 60 s); once bound, the attestations load and an offer or presentation request opened meanwhile (scan, protocol callback, offer and request links) resumes (EUD-15 design §2.2). The local copy of the attestations is kept meanwhile. Any other answer, or an error that is not an HTTP answer, is final for the session: the attestation actions stay disabled and it is not retried.
+  - A session opened by another tab for an account without a device here drops the previous account's attestations and goes to "Registrar este dispositivo".
+  - Registrations of the same account are serialized across tabs: the tab that waited first binds to the device the other tab has just registered. If that binding fails for any reason other than `instance_not_found` / `instance_revoked` (no network, 5xx, 429...), "Registrar este dispositivo" shows the error and registers nothing, instead of registering a second device that would orphan the first and send another new-device email.
+- **"Dispositivos" over the Wallet Instances (EUD-15)**: the active devices of the account with their type icon, name, registration date and last use ("ahora" for this one), the current one first and marked "Este dispositivo", then by last use; loading placeholders and an error with Retry. The [...] menu renames (dialog with the character counter, Guardar disabled while the name is not valid, open on a failure) and revokes after a confirmation that says the attestations and passkeys do not change, with "Revocando" and a wait indicator on its button while it runs (EUD-15 wireframes); revoking this device warns that the session ends, forgets it and goes to the access screen. "Volver" goes back to Ajustes (`/tabs/settings`, wireframe "Dispositivos").
+- **Language of the emails (EUD-8 AD-10)**: every call to the Wallet Unit Service carries `Accept-Language` with the active language of the Wallet App (es, ca or en).
+- Texts in Spanish, Catalan and English (`device-registration.*`, `devices.*`).
+
+### Changed (EUD-334)
+
+- **Crear passkey no longer asks for the device name** (EUD-8 prd 1.4.0): the name is the device's, in its own step. `PasskeyApiService` only lists the passkeys (Signal API): renaming, deleting a passkey and ending its sessions are gone with their routes (EUD-15 AD-4).
+
+### Tests (EUD-334)
+
+- Unit tests for `WalletInstanceService`, the device proposal, the device guards, `RegisterDevicePage`, the new `DevicesPage`, the device state of `RemoteAuthService` and the interceptor (`instance_required` retry, `Accept-Language`).
+
 ## [3.22.0] - 2026-12-01
 
 ### Added
