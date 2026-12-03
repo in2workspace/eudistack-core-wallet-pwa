@@ -53,7 +53,7 @@ jobs:
       spa_prefix: /wallet/
       staging_environment: stg
       production_environment: pro
-      production_smoke_url: https://sandbox.eudistack.net/wallet/
+      production_smoke_url: https://cgcom.eudistack.net/wallet/
       runtime_required_variables: LOGS_ENABLED,WALLET_MODE,PREFERRED_GRANT,WIA,WIA_INSTANCE_KEY_JWK
       allow_downgrade: ${{ inputs.allow_downgrade }}
       downgrade_reason: ${{ inputs.downgrade_reason }}
