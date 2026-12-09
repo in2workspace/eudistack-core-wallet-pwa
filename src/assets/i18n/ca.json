@@ -515,7 +515,8 @@
       "system": "Sistema",
       "administration": "Administració"
     },
-    "issued-by": "Emesa per"
+    "issued-by": "Emesa per",
+    "emptyValue": "No consta"
   },
   "activity": {
     "title": "Activitat",

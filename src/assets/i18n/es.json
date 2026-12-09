@@ -443,7 +443,8 @@
       "system": "Sistema",
       "administration": "Administración"
     },
-    "issued-by": "Emitida por"
+    "issued-by": "Emitida por",
+    "emptyValue": "No consta"
   },
   "errors": {
     "default": "Algo ha salido mal. Si vuelve a ocurrir, contacta con {{supportLink}}.",

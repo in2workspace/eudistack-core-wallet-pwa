@@ -463,6 +463,10 @@
   white-space: nowrap;
 }
 
+.field-box--empty {
+  font-style: italic;
+}
+
 .copy-row {
   display: flex;
   align-items: center;

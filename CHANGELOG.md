@@ -27,6 +27,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Unit tests for `WalletInstanceService`, the device proposal, the device guards, `RegisterDevicePage`, the new `DevicesPage`, the device state of `RemoteAuthService` and the interceptor (`instance_required` retry, `Accept-Language`).
 
+### Changed (EUD-394, version 3.24.0)
+
+- **Empty data reads "No consta" (EUD-394)**: the review of an attestation and its detail show every datum the issuer describes, and one with no value reads "No consta" (Spanish and Catalan) or "Not provided" (English), muted and in italics. Before, a missing, null or blank datum was hidden and an empty list left a blank box.
+- **One rule decides what is empty**: absent or null, blank text, an empty list or one whose elements are all empty, and an object without properties. `false` and `0` are data.
+- **The cards of the list are unchanged**: they still leave out the empty data, and the holder's name is never "No consta".
+
+### Added (EUD-394)
+
+- Text `vc-fields.emptyValue` in Spanish, Catalan and English.
+
+### Tests (EUD-394)
+
+- Unit tests for the empty rule, the claim sections, the card fields, the review of the attestation and its detail.
+
 ## [3.22.0] - 2026-12-01
 
 ### Added
