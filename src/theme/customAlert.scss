@@ -332,3 +332,32 @@ ion-modal.activity-detail-modal {
   from { opacity: 1; transform: translateX(-50%) translateY(0); }
   to   { opacity: 0; transform: translateX(-50%) translateY(-100%); }
 }
+
+/* "Renombrar dispositivo" (EUD-15 wireframe): the character counter goes under the field, right-aligned. */
+ion-alert.devices-rename-alert {
+  .alert-wrapper { display: flex; flex-direction: column; }
+  .alert-head { order: 0; }
+  .alert-input-group { order: 1; padding-bottom: 0; }
+  .alert-message { order: 2; padding-top: 4px; text-align: end; font-size: 0.8125rem; }
+  .alert-button-group { order: 3; }
+}
+
+/* A disabled alert button (Guardar of "Renombrar", "Revocando") must look disabled. */
+ion-alert .alert-button[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+ion-alert .alert-button[aria-busy='true'] {
+  opacity: 0.8;
+}
+/* "Revocando": the wait indicator the size of the text and centred with it, so the button keeps its height. */
+ion-alert .alert-button[aria-busy='true'] .alert-button-inner {
+  align-items: center;
+  gap: 0.5em;
+}
+ion-alert .alert-button[aria-busy='true'] .alert-button-inner ion-spinner {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  color: currentColor;
+}
