@@ -122,8 +122,8 @@ h2 {
 }
 
 .btn-primary {
-  background: var(--cta-color, var(--primary-color));
-  color: var(--cta-contrast-color, var(--primary-contrast-color));
+  background: var(--primary-color);
+  color: var(--primary-contrast-color);
   box-shadow: var(--shadow-md);
 
   &:disabled {

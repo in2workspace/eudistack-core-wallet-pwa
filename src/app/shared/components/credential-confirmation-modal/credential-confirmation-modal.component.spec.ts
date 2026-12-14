@@ -125,7 +125,7 @@ describe('CredentialConfirmationModalComponent', () => {
       component.askReject();
       fixture.detectChanges();
       expect(component.confirmingReject).toBe(true);
-      expect(fixture.nativeElement.querySelector('.drawer-footer--confirm')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).not.toBeNull();
       expect(mockModalController.dismiss).not.toHaveBeenCalled();
 
       component.cancelReject();

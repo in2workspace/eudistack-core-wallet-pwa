@@ -159,16 +159,6 @@ describe('ThemeService', () => {
       (service as any).applyContextTokens(theme, root);
 
       expect(root.style.getPropertyValue('--card-background')).toBe('');
-      expect(root.style.getPropertyValue('--cta-color')).toBe('');
-    });
-
-    it('sets the action colour of the main buttons when the tenant gives one (UX CGCOM, punto 4)', () => {
-      const theme = buildTheme({ action: { background: '#F9B000', text: '#46484C' } });
-
-      (service as any).applyContextTokens(theme, root);
-
-      expect(root.style.getPropertyValue('--cta-color')).toBe('#F9B000');
-      expect(root.style.getPropertyValue('--cta-contrast-color')).toBe('#46484C');
     });
   });
 

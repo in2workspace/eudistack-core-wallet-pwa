@@ -258,8 +258,8 @@
   padding: 8px 16px;
   border: 0;
   border-radius: var(--radius-sm);
-  background: var(--cta-color, var(--primary-color));
-  color: var(--cta-contrast-color, var(--primary-contrast-color));
+  background: var(--primary-color);
+  color: var(--primary-contrast-color);
   box-shadow: var(--shadow-md);
   font: inherit;
   font-size: 14px;
@@ -267,7 +267,7 @@
   transition: background 0.15s ease;
 
   &:hover:not([disabled]) {
-    background: var(--cta-color, var(--primary-color-shade, var(--primary-color)));
+    background: var(--primary-color-shade, var(--primary-color));
   }
 
   &:focus-visible {

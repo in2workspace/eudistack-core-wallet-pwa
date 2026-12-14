@@ -76,20 +76,16 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
         {{ 'confirmation.offer.save' | translate }}
       </button>
     </ion-footer>
-    <ion-footer class="drawer-footer drawer-footer--confirm" *ngIf="confirmingReject" role="alertdialog"
+    <ion-footer class="drawer-footer" *ngIf="confirmingReject" role="alertdialog"
       aria-labelledby="reject-title" aria-describedby="reject-body">
-      <div class="reject-text">
-        <strong id="reject-title">{{ 'confirmation.offer.reject-title' | translate: { name: preview.displayName } }}</strong>
-        <span id="reject-body">{{ 'confirmation.offer.reject-body' | translate }}</span>
-      </div>
-      <div class="reject-actions">
-        <button type="button" class="btn btn-secondary" (click)="cancelReject()">
-          {{ 'confirmation.offer.back' | translate }}
-        </button>
-        <button type="button" class="btn btn-danger" (click)="onReject()">
-          {{ 'confirmation.offer.reject-confirm' | translate }}
-        </button>
-      </div>
+      <strong id="reject-title">{{ 'confirmation.offer.reject-title' | translate: { name: preview.displayName } }}</strong>
+      <span id="reject-body">{{ 'confirmation.offer.reject-body' | translate }}</span>
+      <button type="button" class="btn btn-link" (click)="onReject()">
+        {{ 'confirmation.offer.reject-confirm' | translate }}
+      </button>
+      <button type="button" class="btn btn-primary" (click)="cancelReject()">
+        {{ 'confirmation.offer.back' | translate }}
+      </button>
     </ion-footer>
   `,
   styles: [`
@@ -224,22 +220,9 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
       color: var(--status-error, #DC2626);
     }
     .btn-primary {
-      background: var(--cta-color, var(--primary-color));
-      color: var(--cta-contrast-color, var(--primary-contrast-color));
-    }
-    /* Same as .btn-outline and .btn-danger of confirm-modal: no new colours (tenant branding). */
-    .btn-secondary {
-      background: var(--surface-card, #FFF);
-      color: var(--text-primary, #374151);
-      border: 1px solid var(--border-default, #D1D5DB);
-    }
-    .btn-danger {
-      background: var(--status-error);
+      background: var(--primary-color);
       color: var(--primary-contrast-color);
     }
-    .drawer-footer--confirm { flex-direction: column; align-items: stretch; }
-    .reject-text { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--text-primary, #1A1A2E); }
-    .reject-actions { display: flex; gap: 12px; }
 
     @media (max-width: 767px) {
       .drawer-footer { flex-direction: column; }

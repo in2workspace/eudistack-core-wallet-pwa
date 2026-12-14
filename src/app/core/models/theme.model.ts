@@ -21,14 +21,6 @@ export interface Theme {
       background?: string;
       gradientEnd?: string;
     };
-    /**
-     * Optional colour of the main actions (buttons), when the primary colour does not work as one: a tenant
-     * whose primary colour is white draws white buttons on a white page (UX CGCOM, punto 4). Falls back to primary.
-     */
-    action?: {
-      background?: string;
-      text?: string;
-    };
   };
   content: {
     links: { label: string; url: string }[];
