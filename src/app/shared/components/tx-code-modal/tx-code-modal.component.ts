@@ -114,7 +114,7 @@ import { OtpInputComponent } from '../otp-input/otp-input.component';
     }
 
     .tx-code-btn-confirm {
-      background: var(--primary-color);
+      background: var(--cta-color, var(--primary-color));
       color: var(--primary-contrast-color);
       border: 0;
     }

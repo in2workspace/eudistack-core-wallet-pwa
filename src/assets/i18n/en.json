@@ -720,15 +720,15 @@
     "step1-detail": "Look for them next to the address bar to open the options menu"
   },
   "passkey-prf-onboarding": {
-    "title": "Signing from multiple devices",
-    "subtitle": "This tenant uses a passkey+prf key manager. Credentials are signed with a passkey bound to this device. Signing from another device will fail.",
-    "warning-icon-aria": "Multi-device limitation warning",
-    "bullet-1": "The signing key is bound to this device",
-    "bullet-2": "You will not be able to present credentials from another device",
-    "bullet-3": "If you change devices, contact support",
+    "title": "Your attestation is tied to your passkey",
+    "subtitle": "To protect it, it can only be used with the passkey you have just created.",
+    "warning-icon-aria": "Notice",
+    "bullet-1": "It works on every device where you have this passkey, for example if it is saved in your Apple or Google account.",
+    "bullet-2": "If you use another passkey, for example on a new device, you will have to obtain it again.",
+    "bullet-3": "If in doubt, contact support.",
     "accept": "Got it, continue",
-    "learn-more": "Why this limitation?",
-    "learn-more-body": "This tenant uses passkeys with the PRF extension to protect the holder's private key. The passkey only exists on this device and cannot be transferred to another for security reasons.",
+    "learn-more": "Why?",
+    "learn-more-body": "The key that signs your presentations is protected by your passkey and never leaves it. That is why it cannot be moved to a different passkey.",
     "learn-more-close": "Got it"
   },
   "passkey-prf-errors": {

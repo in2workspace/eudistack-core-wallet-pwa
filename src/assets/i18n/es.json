@@ -720,15 +720,15 @@
     "step1-detail": "Búscalos al lado de la barra de navegación para abrir el menú de opciones"
   },
   "passkey-prf-onboarding": {
-    "title": "Firma desde múltiples dispositivos",
-    "subtitle": "Este tenant usa un gestor de claves passkey+prf. Las credenciales se firman con una passkey vinculada a este dispositivo. Si intentas firmar desde otro dispositivo, la operación fallará.",
-    "warning-icon-aria": "Advertencia de limitación multi-dispositivo",
-    "bullet-1": "La clave de firma queda vinculada a este dispositivo",
-    "bullet-2": "No podrás presentar credenciales desde otro dispositivo",
-    "bullet-3": "Si cambias de dispositivo, contacta con soporte",
+    "title": "Tu atestación queda ligada a tu passkey",
+    "subtitle": "Para protegerla, solo se puede usar con la passkey que acabas de crear.",
+    "warning-icon-aria": "Aviso",
+    "bullet-1": "Funciona en todos los dispositivos donde tengas esta passkey, por ejemplo si se guarda en tu cuenta de Apple o Google.",
+    "bullet-2": "Si usas otra passkey, por ejemplo en un dispositivo nuevo, tendrás que obtenerla de nuevo.",
+    "bullet-3": "Si tienes dudas, contacta con el soporte.",
     "accept": "Entendido, continuar",
-    "learn-more": "¿Por qué esta limitación?",
-    "learn-more-body": "Este tenant usa passkeys con extensión PRF para proteger la clave privada del titular. La passkey solo existe en este dispositivo; por seguridad, no se puede transferir a otro.",
+    "learn-more": "¿Por qué?",
+    "learn-more-body": "La clave que firma tus presentaciones se protege con tu passkey y nunca sale de ella. Por eso no se puede pasar a una passkey distinta.",
     "learn-more-close": "Entendido"
   },
   "passkey-prf-errors": {

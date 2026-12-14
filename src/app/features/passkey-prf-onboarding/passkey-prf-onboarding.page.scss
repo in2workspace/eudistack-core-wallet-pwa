@@ -84,8 +84,8 @@
   padding: 14px;
   border: none;
   border-radius: 10px;
-  background: var(--ion-color-primary);
-  color: var(--ion-color-primary-contrast, #fff);
+  background: var(--cta-color, var(--primary-color, var(--ion-color-primary)));
+  color: var(--cta-contrast-color, var(--primary-contrast-color, var(--ion-color-primary-contrast, #fff)));
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -107,3 +107,5 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+.passkey-prf-bullet-dot { font-size: 8px; margin-top: 7px; flex-shrink: 0; color: var(--text-secondary, #6B7280); }

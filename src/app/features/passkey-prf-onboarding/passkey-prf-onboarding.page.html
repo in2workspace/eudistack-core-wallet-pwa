@@ -4,7 +4,7 @@
 
       <div class="passkey-prf-onboarding-header">
         <div class="passkey-prf-onboarding-icon-circle">
-          <ion-icon name="warning-outline" [attr.aria-label]="'passkey-prf-onboarding.warning-icon-aria' | translate"></ion-icon>
+          <ion-icon name="information-circle-outline" [attr.aria-label]="'passkey-prf-onboarding.warning-icon-aria' | translate"></ion-icon>
         </div>
 
         <h1 class="passkey-prf-onboarding-title">
@@ -19,7 +19,7 @@
       <ul class="passkey-prf-onboarding-bullets" [attr.aria-label]="'passkey-prf-onboarding.title' | translate">
         @for (key of bullets; track key) {
           <li class="passkey-prf-onboarding-bullet">
-            <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+            <ion-icon name="ellipse" class="passkey-prf-bullet-dot" aria-hidden="true"></ion-icon>
             <span>{{ key | translate }}</span>
           </li>
         }

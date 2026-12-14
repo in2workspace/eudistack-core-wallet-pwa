@@ -224,8 +224,8 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
       color: var(--status-error, #DC2626);
     }
     .btn-primary {
-      background: var(--primary-color);
-      color: var(--primary-contrast-color);
+      background: var(--cta-color, var(--primary-color));
+      color: var(--cta-contrast-color, var(--primary-contrast-color));
     }
     .btn-secondary {
       background: var(--surface-card, #FFF);

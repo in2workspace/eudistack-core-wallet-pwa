@@ -716,16 +716,16 @@
     "step1-detail": "Cerca'ls al costat de la barra d'adreces per obrir el menú d'opcions"
   },
   "passkey-prf-onboarding": {
-    "title": "Signatura des de múltiples dispositius",
-    "subtitle": "Aquest tenant fa servir un gestor de claus passkey+prf. Les credencials es signen amb una passkey vinculada a aquest dispositiu. Si intentes signar des d'un altre dispositiu, l'operació fallarà.",
-    "warning-icon-aria": "Advertència de limitació multi-dispositiu",
-    "bullet-1": "La clau de signatura queda vinculada a aquest dispositiu",
-    "bullet-2": "No podràs presentar credencials des d'un altre dispositiu",
-    "bullet-3": "Si canvies de dispositiu, contacta amb el suport",
-    "accept": "Entès, continuar",
-    "learn-more": "Per què aquesta limitació?",
-    "learn-more-body": "Aquest tenant fa servir passkeys amb l'extensió PRF per protegir la clau privada del titular. La passkey només existeix en aquest dispositiu i no es pot transferir per raons de seguretat.",
-    "learn-more-close": "Entès"
+    "title": "La teva atestació queda lligada a la teva passkey",
+    "subtitle": "Per protegir-la, només es pot fer servir amb la passkey que acabes de crear.",
+    "warning-icon-aria": "Avís",
+    "bullet-1": "Funciona a tots els dispositius on tinguis aquesta passkey, per exemple si es desa al teu compte d'Apple o de Google.",
+    "bullet-2": "Si fas servir una altra passkey, per exemple en un dispositiu nou, l'hauràs d'obtenir de nou.",
+    "bullet-3": "Si tens dubtes, contacta amb el suport.",
+    "accept": "Entesos, continuar",
+    "learn-more": "Per què?",
+    "learn-more-body": "La clau que signa les teves presentacions es protegeix amb la teva passkey i mai no en surt. Per això no es pot passar a una passkey diferent.",
+    "learn-more-close": "Entesos"
   },
   "passkey-prf-errors": {
     "wrap-unavailable-title": "No es pot signar en aquest dispositiu",

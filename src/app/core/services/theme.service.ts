@@ -215,6 +215,9 @@ export class ThemeService {
       // Auth screens
       '--auth-background': b.auth?.background,
       '--auth-gradient-end': b.auth?.gradientEnd ?? b.auth?.background,
+      // Main actions (buttons); fall back to the primary colour in the styles
+      '--cta-color': b.action?.background,
+      '--cta-contrast-color': b.action?.text,
     };
 
     for (const [token, value] of Object.entries(contextMap)) {
