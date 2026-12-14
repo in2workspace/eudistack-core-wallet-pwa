@@ -52,8 +52,12 @@ h2 {
   font-size: 0.9rem; font-weight: 600;
   cursor: pointer; border: none; outline: none;
   transition: background 0.2s, transform 0.1s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
 
   &:active { transform: scale(0.97); }
+  &:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+  ion-spinner { flex: none; width: 1.1em; height: 1.1em; color: currentColor; }
 }
 
 .btn-outline {
@@ -76,14 +80,6 @@ h2 {
   color: #FFF;
 }
 
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
-
-  &:disabled { opacity: 0.6; cursor: default; transform: none; }
-
-  ion-spinner { flex: none; width: 1.1em; height: 1.1em; color: currentColor; }
-}
-
 .close-btn:disabled { opacity: 0.4; cursor: default; }
 
 .icon-wrapper--danger {
@@ -104,7 +100,8 @@ h2 {
 }
 
 // The error red is too dark on the dark card (3.6:1): a lighter one keeps the message readable.
+// Opaque background (#F87171 at 12% over the dark card #1A1D27), so the contrast can be checked: 5.1:1.
 :host-context(.dark-theme) .modal-error {
   color: #F87171;
-  background: rgb(248 113 113 / 0.12);
+  background: #352730;
 }

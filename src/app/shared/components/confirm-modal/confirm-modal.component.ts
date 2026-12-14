@@ -34,13 +34,13 @@ export class ConfirmModalComponent {
 
   public onCancel(): void {
     if (this.busy()) return;
-    this.modalCtrl.dismiss(null, 'cancel');
+    void this.modalCtrl.dismiss(null, 'cancel');
   }
 
   public async onConfirm(): Promise<void> {
     if (this.busy()) return;
     if (!this.action) {
-      this.modalCtrl.dismiss(null, 'confirm');
+      await this.modalCtrl.dismiss(null, 'confirm');
       return;
     }
     this.busy.set(true);
@@ -53,6 +53,6 @@ export class ConfirmModalComponent {
     } finally {
       this.busy.set(false);
     }
-    this.modalCtrl.dismiss(null, 'confirm');
+    await this.modalCtrl.dismiss(null, 'confirm');
   }
 }
