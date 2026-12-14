@@ -227,14 +227,15 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
       background: var(--cta-color, var(--primary-color));
       color: var(--cta-contrast-color, var(--primary-contrast-color));
     }
+    /* Same as .btn-outline and .btn-danger of confirm-modal: no new colours (tenant branding). */
     .btn-secondary {
       background: var(--surface-card, #FFF);
-      color: var(--text-primary, #1A1A2E);
+      color: var(--text-primary, #374151);
       border: 1px solid var(--border-default, #D1D5DB);
     }
     .btn-danger {
-      background: var(--status-error, #DC2626);
-      color: #FFF;
+      background: var(--status-error);
+      color: var(--primary-contrast-color);
     }
     .drawer-footer--confirm { flex-direction: column; align-items: stretch; }
     .reject-text { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--text-primary, #1A1A2E); }
