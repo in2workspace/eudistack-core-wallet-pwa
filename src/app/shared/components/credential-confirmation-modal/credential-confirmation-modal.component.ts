@@ -26,7 +26,7 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
             <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
           </button>
 
-          <h2>{{ 'confirmation.new-credential-title' | translate }}</h2>
+          <h2>{{ 'confirmation.new-credential-title' | translate: { name: preview.displayName } }}</h2>
 
     </ion-header>
 
@@ -79,7 +79,7 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
     <ion-footer class="drawer-footer drawer-footer--confirm" *ngIf="confirmingReject" role="alertdialog"
       aria-labelledby="reject-title" aria-describedby="reject-body">
       <div class="reject-text">
-        <strong id="reject-title">{{ 'confirmation.offer.reject-title' | translate }}</strong>
+        <strong id="reject-title">{{ 'confirmation.offer.reject-title' | translate: { name: preview.displayName } }}</strong>
         <span id="reject-body">{{ 'confirmation.offer.reject-body' | translate }}</span>
       </div>
       <div class="reject-actions">

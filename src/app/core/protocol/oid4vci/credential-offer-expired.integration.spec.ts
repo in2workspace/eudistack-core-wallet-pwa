@@ -142,7 +142,7 @@ describe('Integration: credential offer expired (HTTP 410 credential_offer_expir
   it('shows the specific Spanish message to the user', async () => {
     await runFlowAnswering410(JSON.stringify(PROBLEM));
 
-    expect(shownAlertText()).toMatch(/ha expirado/i);
+    expect(shownAlertText()).toMatch(/ha caducado/i);
   });
 
   it('shows exactly one alert, never the generic or "cannot download" ones', async () => {
@@ -202,7 +202,7 @@ describe('Integration: credential offer expired (HTTP 410 credential_offer_expir
       await runFlowAnswering(JSON.stringify(NOT_FOUND), 404, 'Not Found');
 
       expect(alertCreate).toHaveBeenCalledTimes(1);
-      expect(shownAlertText()).toMatch(/genere una nueva/i);
+      expect(shownAlertText()).toMatch(/Pide una nueva/i);
       expect(shownAlertText()).toContain('href="https://support.test"');
     });
 
@@ -233,7 +233,7 @@ describe('Integration: credential offer expired (HTTP 410 credential_offer_expir
       await runFlowAnswering410(JSON.stringify(ALREADY_ISSUED));
 
       expect(alertCreate).toHaveBeenCalledTimes(1);
-      expect(shownAlertText()).toMatch(/no se encuentra disponible/i);
+      expect(shownAlertText()).toMatch(/no est.{1,8} disponible/i);
       expect(shownAlertText()).toContain('href="https://support.test"');
     });
 
