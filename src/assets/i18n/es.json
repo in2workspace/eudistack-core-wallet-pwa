@@ -821,8 +821,8 @@
     "invalid-ticket": {
       "back-to-wallet": "Volver a la wallet",
       "button": "Ir al acceso",
-      "title": "Este enlace no es válido",
-      "body": "Este enlace no es válido o ya no se puede usar. Pide uno nuevo a quien te lo dio."
+      "title": "Este enlace ya no sirve",
+      "body": "Cada enlace sirve una sola vez y caduca al poco tiempo. Vuelve a la página donde lo obtuviste, por ejemplo el portal de emisión, y ábrelo de nuevo desde allí: te dará uno nuevo."
     },
     "no-wallet": {
       "title": "Este email no tiene wallet",

@@ -817,8 +817,8 @@
     "invalid-ticket": {
       "back-to-wallet": "Torna a la cartera",
       "button": "Anar a l'accés",
-      "title": "Aquest enllaç no és vàlid",
-      "body": "Aquest enllaç no és vàlid o ja no es pot fer servir. Demana'n un de nou a qui te'l va donar."
+      "title": "Aquest enllaç ja no serveix",
+      "body": "Cada enllaç serveix una sola vegada i caduca aviat. Torna a la pàgina on l'has obtingut, per exemple el portal d'emissió, i obre'l de nou des d'allà: te'n donarà un de nou."
     },
     "no-wallet": {
       "title": "Aquest correu no té wallet",
