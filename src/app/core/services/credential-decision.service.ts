@@ -4,7 +4,14 @@ import { TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../models/credential-preview';
 import { CredentialConfirmationModalComponent } from '../../shared/components/credential-confirmation-modal/credential-confirmation-modal.component';
 
-export type DecisionResult = 'ACCEPTED' | 'REJECTED' | 'TIMEOUT';
+/** DEFERRED: the holder closed the panel without deciding; the offer can be reopened until the deadline. */
+export type DecisionResult = 'ACCEPTED' | 'REJECTED' | 'TIMEOUT' | 'DEFERRED';
+
+/**
+ * Time the holder has to decide, with no visible countdown. It stays under the issuer's access
+ * token lifetime (15 min), which the wallet needs to notify the issuer of the decision.
+ */
+export const DECISION_WINDOW_MS = 10 * 60 * 1000;
 
 @Injectable({ providedIn: 'root' })
 export class CredentialDecisionService {
@@ -12,10 +19,11 @@ export class CredentialDecisionService {
   private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
 
-  async showDecisionDialog(preview: CredentialPreview, timeoutSeconds = 80): Promise<DecisionResult> {
+  async showDecisionDialog(preview: CredentialPreview, deadline = Date.now() + DECISION_WINDOW_MS): Promise<DecisionResult> {
+    if (Date.now() >= deadline) return 'TIMEOUT';
     const modal = await this.modalController.create({
       component: CredentialConfirmationModalComponent,
-      componentProps: { preview, timeoutSeconds },
+      componentProps: { preview, deadline },
       backdropDismiss: false,
       showBackdrop: false,
       cssClass: 'credential-confirmation-modal',
@@ -27,6 +35,7 @@ export class CredentialDecisionService {
 
     if (role === 'confirm') return 'ACCEPTED';
     if (role === 'cancel') return 'REJECTED';
+    if (role === 'close') return 'DEFERRED';
     return 'TIMEOUT';
   }
 

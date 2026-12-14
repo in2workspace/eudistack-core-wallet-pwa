@@ -69,7 +69,11 @@
     "confirmation": "Confirmació",
     "confirmationMessage": "Vols escollir aquesta credencial?",
     "addVC": "Afegeix la credencial",
-    "identify": "Identifica't"
+    "identify": "Identifica't",
+    "pending-offer": {
+      "text": "Tens {{name}} pendent de desar.",
+      "review": "Revisar"
+    }
   },
   "faqs": {
     "title": "Faqs"
@@ -639,7 +643,19 @@
     "powers": "Poders: ",
     "expiration": "Data de caducitat: ",
     "unknown": "Desconegut",
-    "time-remaining": "Temps restant"
+    "time-remaining": "Temps restant",
+    "offer": {
+      "save": "Desar a la meva wallet",
+      "not-mine": "No són les meves dades",
+      "close": "Tancar i revisar més tard",
+      "reject-title": "Vols rebutjar aquesta atestació?",
+      "reject-body": "S'anul·larà i l'hauràs de tornar a demanar a qui te l'ha oferta.",
+      "reject-confirm": "Sí, rebutja-la",
+      "back": "Tornar",
+      "yes": "Sí",
+      "no": "No",
+      "not-stated": "No consta"
+    }
   },
   "single-instance": {
     "type-window": "finestra",

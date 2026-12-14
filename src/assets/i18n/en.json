@@ -82,7 +82,11 @@
     "confirmation": "Confirmation",
     "confirmationMessage": "Do you want to choose this credential?",
     "addVC": "Add Credential",
-    "identify": "Identify yourself"
+    "identify": "Identify yourself",
+    "pending-offer": {
+      "text": "{{name}} is waiting to be saved.",
+      "review": "Review"
+    }
   },
   "faqs": {
     "title": "Faqs"
@@ -643,7 +647,19 @@
     "powers": "Powers: ",
     "expiration": "Expiration date: ",
     "unknown": "Unknown",
-    "time-remaining": "Time remaining"
+    "time-remaining": "Time remaining",
+    "offer": {
+      "save": "Save to my wallet",
+      "not-mine": "This is not my data",
+      "close": "Close and review later",
+      "reject-title": "Reject this attestation?",
+      "reject-body": "It will be cancelled and you will have to ask for it again from whoever offered it.",
+      "reject-confirm": "Yes, reject it",
+      "back": "Back",
+      "yes": "Yes",
+      "no": "No",
+      "not-stated": "Not stated"
+    }
   },
   "single-instance": {
     "type-window": "window",

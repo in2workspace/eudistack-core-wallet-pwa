@@ -62,6 +62,18 @@ describe('CredentialDecisionService', () => {
       const result = await service.showDecisionDialog(mockPreview);
       expect(result).toBe('TIMEOUT');
     });
+
+    it('should return DEFERRED when the panel is only closed', async () => {
+      await setupModal('close');
+      const result = await service.showDecisionDialog(mockPreview);
+      expect(result).toBe('DEFERRED');
+    });
+
+    it('should return TIMEOUT without opening the panel once the deadline has passed', async () => {
+      await setupModal('confirm');
+      const result = await service.showDecisionDialog(mockPreview, Date.now() - 1);
+      expect(result).toBe('TIMEOUT');
+    });
   });
 
   describe('showTempMessage', () => {

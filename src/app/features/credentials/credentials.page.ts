@@ -19,7 +19,8 @@ import { Oid4vciEngineService } from 'src/app/core/protocol/oid4vci/oid4vci.engi
 import { AuthorizationRequestService, InvalidQrError } from 'src/app/core/protocol/oid4vp/authorization-request.service';
 import { CredentialCacheService } from 'src/app/shared/services/credential-cache.service';
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
-import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
+import { CredentialDecisionService, DECISION_WINDOW_MS, DecisionResult } from 'src/app/core/services/credential-decision.service';
+import { CredentialPreview } from 'src/app/core/models/credential-preview';
 import { IssuerNotificationService, NOTIFICATION_EVENT } from 'src/app/core/services/issuer-notification.service';
 import { FinalizeIssuancePayload } from 'src/app/core/models/FinalizeIssuancePayload';
 import { SkeletonComponent } from 'src/app/shared/components/skeleton/skeleton.component';
@@ -59,6 +60,9 @@ import { FilterOption, FilterSelectComponent } from 'src/app/shared/components/f
 export class CredentialsPage implements OnInit, ViewWillEnter {
   public credentialOfferUri = '';
   public bannerDismissed = false;
+  /** An offer whose panel the holder closed without deciding; it can be reopened until its deadline. */
+  public readonly pendingOffer = signal<{ flowResult: FinalizeIssuancePayload; preview: CredentialPreview; deadline: number } | null>(null);
+  private pendingOfferTimer: ReturnType<typeof setTimeout> | undefined;
   readonly prefs = inject(UserPreferencesService);
   public selectedCredentialId: string | null = null;
   /** EUD-15 design §2.2: no new attestation while the session is not bound to its device (retried meanwhile). */
@@ -355,15 +359,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
             flowResult.format
           );
 
-          return from(this.credentialDecisionService.showDecisionDialog(preview))
-            .pipe(
-              switchMap((decision) => {
-                if (decision === 'ACCEPTED') {
-                  return this.handleCredentialAccepted(flowResult);
-                }
-                return this.handleCredentialRejected(flowResult, decision);
-              })
-            );
+          return this.decide(flowResult, preview, Date.now() + DECISION_WINDOW_MS);
         }),
 
         catchError((err: ExtendedHttpErrorResponse) => {
@@ -375,6 +371,48 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe();
+  }
+
+  private decide(flowResult: FinalizeIssuancePayload, preview: CredentialPreview, deadline: number): Observable<boolean | null> {
+    return from(this.credentialDecisionService.showDecisionDialog(preview, deadline)).pipe(
+      switchMap((decision: DecisionResult) => {
+        if (decision === 'DEFERRED') {
+          this.keepPending(flowResult, preview, deadline);
+          return of(null);
+        }
+        this.clearPending();
+        if (decision === 'ACCEPTED') {
+          return this.handleCredentialAccepted(flowResult);
+        }
+        return this.handleCredentialRejected(flowResult, decision);
+      })
+    );
+  }
+
+  /** Reopens the panel of the offer the holder closed. */
+  public reviewPendingOffer(): void {
+    const pending = this.pendingOffer();
+    if (!pending) return;
+    this.decide(pending.flowResult, pending.preview, pending.deadline)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
+  }
+
+  private keepPending(flowResult: FinalizeIssuancePayload, preview: CredentialPreview, deadline: number): void {
+    this.clearPending();
+    this.pendingOffer.set({ flowResult, preview, deadline });
+    // Not decided by the deadline: the same outcome as a timeout in the panel.
+    this.pendingOfferTimer = setTimeout(() => {
+      const pending = this.pendingOffer();
+      this.clearPending();
+      if (pending) this.handleCredentialRejected(pending.flowResult, 'TIMEOUT').subscribe();
+    }, Math.max(0, deadline - Date.now()));
+  }
+
+  private clearPending(): void {
+    if (this.pendingOfferTimer != null) clearTimeout(this.pendingOfferTimer);
+    this.pendingOfferTimer = undefined;
+    this.pendingOffer.set(null);
   }
 
   private handleCredentialAccepted(flowResult: FinalizeIssuancePayload): Observable<boolean> {

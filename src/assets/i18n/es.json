@@ -69,7 +69,11 @@
     "confirmation": "Confirmación",
     "confirmationMessage": "¿Quieres escoger esta credencial?",
     "addVC": "Añade la credencial",
-    "identify": "Identifícate"
+    "identify": "Identifícate",
+    "pending-offer": {
+      "text": "Tienes {{name}} pendiente de guardar.",
+      "review": "Revisar"
+    }
   },
   "faqs": {
     "title": "Faqs"
@@ -643,7 +647,19 @@
     "powers": "Poderes: ",
     "expiration": "Fecha de caducidad: ",
     "unknown": "Desconocido",
-    "time-remaining": "Tiempo restante"
+    "time-remaining": "Tiempo restante",
+    "offer": {
+      "save": "Guardar en mi wallet",
+      "not-mine": "No son mis datos",
+      "close": "Cerrar y revisar más tarde",
+      "reject-title": "¿Rechazar esta atestación?",
+      "reject-body": "Se anulará y tendrás que pedirla de nuevo a quien te la ofreció.",
+      "reject-confirm": "Sí, rechazarla",
+      "back": "Volver",
+      "yes": "Sí",
+      "no": "No",
+      "not-stated": "No consta"
+    }
   },
   "single-instance": {
     "type-window": "ventana",
