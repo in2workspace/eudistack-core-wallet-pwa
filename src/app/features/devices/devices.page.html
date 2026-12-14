@@ -51,7 +51,7 @@
               <button
                 type="button"
                 class="device-action device-menu"
-                (click)="openMenu(device)"
+                (click)="openMenu(device, $event)"
                 [attr.aria-label]="'devices.menu-aria' | translate: { name: device.displayName }"
               >
                 <ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon>

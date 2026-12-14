@@ -1,27 +1,47 @@
 <div class="modal-backdrop">
-  <div class="modal-content">
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
     <button
       type="button"
       class="close-btn"
       (click)="onCancel()"
+      [disabled]="busy()"
       [attr.aria-label]="cancelKey | translate"
     >
       <ion-icon name="close-outline"></ion-icon>
     </button>
 
-    <div class="icon-wrapper">
-      <ion-icon [name]="icon"></ion-icon>
+    <div class="icon-wrapper" [class.icon-wrapper--danger]="actionVariant === 'danger'">
+      <ion-icon [name]="icon" aria-hidden="true"></ion-icon>
     </div>
 
-    <h2>{{ titleKey | translate }}</h2>
+    <h2 id="confirm-modal-title">{{ titleKey | translate: titleParams }}</h2>
     <p class="description">{{ descriptionKey | translate }}</p>
 
+    @if (failed() && errorKey) {
+      <p class="modal-error" role="alert">
+        <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+        <span>{{ errorKey | translate }}</span>
+      </p>
+    }
+
     <div class="modal-actions">
-      <button class="btn btn-outline" (click)="onCancel()">
+      <button type="button" class="btn btn-outline" (click)="onCancel()" [disabled]="busy()">
         {{ cancelKey | translate }}
       </button>
-      <button class="btn btn-primary" [class.btn-danger]="actionVariant === 'danger'" (click)="onConfirm()">
-        {{ actionKey | translate }}
+      <button
+        type="button"
+        class="btn btn-primary"
+        [class.btn-danger]="actionVariant === 'danger'"
+        [disabled]="busy()"
+        [attr.aria-busy]="busy() || null"
+        (click)="onConfirm()"
+      >
+        @if (busy() && busyKey) {
+          <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
+          <span>{{ busyKey | translate }}</span>
+        } @else {
+          {{ actionKey | translate }}
+        }
       </button>
     </div>
   </div>
