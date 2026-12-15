@@ -23,6 +23,10 @@ on:
         description: Release workflow run containing the artifact and STG evidence
         required: true
         type: string
+      release_workflow_sha:
+        description: Central workflow commit SHA used by the original release run
+        required: true
+        type: string
       allow_downgrade:
         description: Explicitly permit deployment of an older version
         required: true
@@ -41,19 +45,20 @@ permissions:
 
 jobs:
   deploy:
-    uses: in2workspace/eudistack-devops-workflows/.github/workflows/spa-deploy-pro.yml@5f949958c1932739d0763fd7d733b6b1a634eba2
+    uses: in2workspace/eudistack-devops-workflows/.github/workflows/spa-deploy-pro.yml@bcdcf2bd2aa38bbae11c9966f5bfba40734c1ac9
     with:
       version: ${{ inputs.version }}
       base_artifact_digest: ${{ inputs.base_artifact_digest }}
       base_archive_digest: ${{ inputs.base_archive_digest }}
       source_sha: ${{ inputs.source_sha }}
       release_run_id: ${{ inputs.release_run_id }}
+      release_workflow_sha: ${{ inputs.release_workflow_sha }}
       project_name: eudistack
       region_code: ew1
       spa_prefix: /wallet/
       staging_environment: stg
       production_environment: pro
-      production_smoke_url: https://sandbox.eudistack.net/wallet/
+      production_smoke_url: https://cgcom.eudistack.net/wallet/
       runtime_required_variables: LOGS_ENABLED,WALLET_MODE,PREFERRED_GRANT,WIA,WIA_INSTANCE_KEY_JWK
       allow_downgrade: ${{ inputs.allow_downgrade }}
       downgrade_reason: ${{ inputs.downgrade_reason }}
