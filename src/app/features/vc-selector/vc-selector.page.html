@@ -1,3 +1,6 @@
+@if (done()) {
+  <app-presentation-done (continue)="goToCredentials()"></app-presentation-done>
+} @else {
 <ion-content [fullscreen]="true" class="vc-selector-content" [scrollEvents]="true" (ionScroll)="onContentScroll()">
   @if (isScrollable) {
     <div slot="fixed" class="scroll-indicator" aria-hidden="true">
@@ -69,3 +72,4 @@
     </ion-button>
   </ion-toolbar>
 </ion-footer>
+}

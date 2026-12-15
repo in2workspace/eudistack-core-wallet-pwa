@@ -653,6 +653,35 @@ describe('SingleInstanceService', () => {
       expect(document.body.innerHTML).toContain('Credencial lista para aprobar');
     });
 
+    it('handles a presentation request in its own tab while another tab leads: no hand-off', async () => {
+      window.history.pushState({}, '', '/wallet/protocol/callback?authorization_request=openid4vp%3A%2F%2Fx');
+      locks.held = true;
+      installFakeLeader(sentToLeader, { ackOutcome: 'navigated' });
+
+      const election = settled(service.elect());
+      await flushMicrotasks();
+
+      expect(election.value).toBe(true);
+      expect(sentToLeader.some((m) => m['type'] === 'NAVIGATE')).toBe(false);
+      expect(authServiceMock.dispose).not.toHaveBeenCalled();
+      expect((service as any).isLeader).toBe(false);
+      expect(document.body.innerHTML).not.toContain('Credencial lista para aprobar');
+    });
+
+    it('handles a presentation request in its own tab also when the leader has no session', async () => {
+      authServiceMock.isLoggedIn.mockReturnValue(false);
+      window.history.pushState({}, '', '/wallet/protocol/callback?authorization_request=openid4vp%3A%2F%2Fx');
+      locks.held = true;
+      installFakeLeader(sentToLeader, { ackOutcome: 'pending-login' });
+
+      const election = settled(service.elect());
+      await flushMicrotasks();
+
+      expect(election.value).toBe(true);
+      expect(sentToLeader.some((m) => m['type'] === 'NAVIGATE')).toBe(false);
+      expect(sessionStorage.getItem('wallet_pending_deep_link')).toBeNull();
+    });
+
     it('falls back to the message election when the browser refuses the lock', async () => {
       setNavigatorLocks({ request: jest.fn().mockRejectedValue(new DOMException('Denied', 'SecurityError')) });
 

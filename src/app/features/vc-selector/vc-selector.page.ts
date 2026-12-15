@@ -1,4 +1,4 @@
-import { Component, HostListener, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
+import { Component, HostListener, Injector, ViewChild, afterNextRender, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AlertController, IonContent, IonicModule } from '@ionic/angular';
@@ -15,6 +15,8 @@ import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { getExtendedCredentialType, isValidCredentialType } from 'src/app/shared/helpers/get-credential-type.helpers';
 import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
+import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
+import { PresentationDoneComponent } from '../presentation-done/presentation-done.component';
 import {UserPreferencesService} from "../../shared/services/user-preferences.service";
 
 // todo: show only VCs with powers to login
@@ -30,6 +32,7 @@ import {UserPreferencesService} from "../../shared/services/user-preferences.ser
         TranslateModule,
         VcViewComponent,
         HighlightPlaceholderPipe,
+        PresentationDoneComponent,
     ]
 })
 export class VcSelectorPage {
@@ -57,6 +60,8 @@ export class VcSelectorPage {
   public policyUri = '';
   public tosUri = '';
   public clientUri = '';
+  /** The presentation was accepted and there is no verifier page to return to: show the success screen. */
+  public readonly done = signal(false);
 
   public _VCReply: VCReply = {
     selectedVcList: [],
@@ -78,6 +83,7 @@ export class VcSelectorPage {
   private readonly credentialDecisionService = inject(CredentialDecisionService);
   private readonly userPrefs = inject(UserPreferencesService);
   private readonly injector = inject(Injector);
+  private readonly browserNavigation = inject(BrowserNavigationService);
 
   public constructor() {
       this.route.queryParams.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -232,10 +238,14 @@ export class VcSelectorPage {
       this._VCReply.selectedVcList = this.selCredList;
       this.loader.addLoadingProcess();
       try {
-        await this.oid4vpEngineService.buildVerifiablePresentationWithSelectedVCs(this._VCReply);
+        const { redirectUri } = await this.oid4vpEngineService.buildVerifiablePresentationWithSelectedVCs(this._VCReply);
 
-        void this.router.navigate(['/tabs/credentials']);
-        this.showSuccessToast();
+        if (redirectUri) {
+          // Same-device: OpenID4VP 1.0 §8.2 — the whole tab goes to the Verifier's page.
+          this.browserNavigation.follow(redirectUri);
+        } else {
+          this.done.set(true);
+        }
       } catch (err) {
         this.handleError(err);
       } finally {
@@ -251,8 +261,8 @@ export class VcSelectorPage {
     this.selCredList = [];
   }
 
-  private showSuccessToast(): void {
-    this.credentialDecisionService.showTempMessage('vc-selector.ok-header', 'success');
+  public goToCredentials(): void {
+    void this.router.navigate(['/tabs/credentials']);
   }
 
   @HostListener('window:resize')

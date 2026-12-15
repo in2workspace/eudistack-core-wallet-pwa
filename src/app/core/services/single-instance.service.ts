@@ -144,6 +144,11 @@ export class SingleInstanceService implements OnDestroy {
         if (decided) return;
         decided = true;
         clearTimeout(waitTimeout);
+        if (SingleInstanceService.isPresentationLink(currentUrl)) {
+          this.presentLocally();
+          resolve(true);
+          return;
+        }
         void this.handOffToLeader(currentUrl);
         resolve(false);
       };
@@ -196,6 +201,11 @@ export class SingleInstanceService implements OnDestroy {
         if (ev.data.type === 'LEADER_ACK') {
           clearTimeout(timeout);
           this.channel!.onmessage = originalHandler;
+          if (SingleInstanceService.isPresentationLink(currentUrl)) {
+            this.presentLocally();
+            resolve(true);
+            return;
+          }
           void this.handOffToLeader(currentUrl);
           resolve(false);
         } else {
@@ -220,6 +230,17 @@ export class SingleInstanceService implements OnDestroy {
         this.handleMessage(ev.data);
       };
     }
+  }
+
+  /**
+   * A presentation request is handled in the tab where it arrives (OpenID4VP 1.0 §8.2: the Verifier's
+   * redirect must come back to the tab that started it). The tab runs the app but is not the leader: it
+   * ignores the leader messages, and the lock request it left queued is released on a late grant. Auth
+   * stays alive: without a session the access screen keeps the link in this tab's sessionStorage.
+   */
+  private presentLocally(): void {
+    this.isLeader = false;
+    this.channel!.onmessage = () => undefined;
   }
 
   private async handOffToLeader(currentUrl: string): Promise<void> {
@@ -466,6 +487,17 @@ export class SingleInstanceService implements OnDestroy {
       await this.navController.navigateRoot('/', { skipLocationChange: true });
     }
     await this.navController.navigateRoot(appRelative);
+  }
+
+  /**
+   * `/protocol/callback?authorization_request=...` (a presentation request). The same path carries offers
+   * (`credential_offer_uri`), which keep going to the leader.
+   */
+  private static isPresentationLink(url: string): boolean {
+    const appRelative = SingleInstanceService.stripBase(url);
+    if (!appRelative.startsWith('/protocol/')) return false;
+    const query = new URLSearchParams(appRelative.split('#')[0].split('?')[1] ?? '');
+    return query.has('authorization_request') && !query.has('credential_offer_uri');
   }
 
   private static isDeepLinkPath(appRelative: string): boolean {

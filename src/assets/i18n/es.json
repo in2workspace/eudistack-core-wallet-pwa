@@ -296,6 +296,11 @@
       "contact-support": "Contacta con soporte"
     }
   },
+  "presentation-done": {
+    "title": "Listo",
+    "body": "Ya has entrado. Vuelve a la pantalla donde empezaste.",
+    "button": "Ir a mis acreditaciones"
+  },
   "vc-selector": {
     "select-cred": "Elige una acreditación",
     "presentation-request": "Solicitud de acreditación",

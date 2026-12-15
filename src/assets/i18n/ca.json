@@ -372,6 +372,11 @@
       "contact-support": "Contacta amb suport"
     }
   },
+  "presentation-done": {
+    "title": "Fet",
+    "body": "Ja has entrat. Torna a la pantalla on has començat.",
+    "button": "Anar a les meves acreditacions"
+  },
   "vc-selector": {
     "select-cred": "Tria una acreditació",
     "presentation-request": "Sol·licitud d'acreditació",

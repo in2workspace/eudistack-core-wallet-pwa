@@ -309,6 +309,11 @@
       "contact-support": "Contact support"
     }
   },
+  "presentation-done": {
+    "title": "Done",
+    "body": "You are signed in. Go back to the screen where you started.",
+    "button": "Go to my credentials"
+  },
   "vc-selector": {
     "select-cred": "Select an credential",
     "presentation-request": "Credential request",

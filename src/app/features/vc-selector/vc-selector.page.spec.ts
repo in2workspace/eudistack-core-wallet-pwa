@@ -10,6 +10,7 @@ import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
+import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
 import { UserPreferencesService} from "../../shared/services/user-preferences.service";
 
 describe('VcSelectorPage', () => {
@@ -122,6 +123,7 @@ describe('VcSelectorPage', () => {
   let mockLoader: jest.Mocked<LoaderService>;
   let mockToast: jest.Mocked<ToastServiceHandler>;
   let mockCredentialDecisionService: { showTempMessage: jest.Mock };
+  let mockBrowserNavigation: { follow: jest.Mock };
 
   beforeEach(async () => {
     // Create mocks with Jest
@@ -159,7 +161,7 @@ describe('VcSelectorPage', () => {
     };
 
       mockOid4vpEngineService = {
-      buildVerifiablePresentationWithSelectedVCs: jest.fn().mockResolvedValue(undefined),
+      buildVerifiablePresentationWithSelectedVCs: jest.fn().mockResolvedValue({ redirectUri: null }),
     } as any;
 
     mockLoader = {
@@ -174,6 +176,8 @@ describe('VcSelectorPage', () => {
     mockCredentialDecisionService = {
       showTempMessage: jest.fn(),
     };
+
+    mockBrowserNavigation = { follow: jest.fn() };
 
     mockUserPrefs = {
       darkMode: jest.fn().mockReturnValue(false)
@@ -192,6 +196,7 @@ describe('VcSelectorPage', () => {
         { provide: AlertController, useValue: mockAlertController },
         { provide: Oid4vpEngineService, useValue: mockOid4vpEngineService },
         { provide: CredentialDecisionService, useValue: mockCredentialDecisionService },
+        { provide: BrowserNavigationService, useValue: mockBrowserNavigation },
         { provide: LoaderService, useValue: mockLoader },
         { provide: ToastServiceHandler, useValue: mockToast }
       ]
@@ -420,6 +425,29 @@ describe('VcSelectorPage', () => {
       await component.sendCred(mockCred);
 
       expect(component.selCredList).toEqual([]);
+    });
+
+    it('follows the Verifier redirect_uri with a full page navigation', async () => {
+      mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockResolvedValueOnce({ redirectUri: 'https://verifier.example.com/ok' });
+
+      await component.sendCred(mockCred);
+
+      expect(mockBrowserNavigation.follow).toHaveBeenCalledWith('https://verifier.example.com/ok');
+      expect(component.done()).toBe(false);
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows the success screen when there is no (valid) redirect_uri', async () => {
+      await component.sendCred(mockCred);
+
+      expect(mockBrowserNavigation.follow).not.toHaveBeenCalled();
+      expect(component.done()).toBe(true);
+    });
+
+    it('goes to the credentials from the success screen', () => {
+      component.goToCredentials();
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
     });
 
     it('should navigate back to /tabs/credentials when building the presentation fails', async () => {
