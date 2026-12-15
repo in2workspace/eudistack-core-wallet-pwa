@@ -1,14 +1,7 @@
 @if (done()) {
   <app-presentation-done (continue)="goToCredentials()"></app-presentation-done>
 } @else {
-<ion-content [fullscreen]="true" class="vc-selector-content" [scrollEvents]="true" (ionScroll)="onContentScroll()">
-  @if (isScrollable) {
-    <div slot="fixed" class="scroll-indicator" aria-hidden="true">
-      <div class="scroll-indicator-track">
-        <div class="scroll-indicator-thumb" [style.height.%]="thumbHeightPct" [style.top.%]="thumbTopPct"></div>
-      </div>
-    </div>
-  }
+<ion-content [fullscreen]="true" class="vc-selector-content">
   <div class="vc-selector-header">
     @if (clientLogo) {
       <div [class.header-logo-fallback]="needsFallback">
@@ -30,19 +23,15 @@
             note in technical-design.md §3.2 (collision with @ngx-translate's [translate]
             directive selector).
           -->
-          <h1 #viewTitle tabindex="-1" class="header-title" [attr.translate]="'no'">{{ clientName }}</h1>
+          <h1 class="header-title" [attr.translate]="'no'">{{ clientName }}</h1>
           <p class="header-subtitle">{{ "vc-selector.no-valid-credential" | translate }}</p>
         } @else {
-          <h1 #viewTitle tabindex="-1" class="header-title">{{ "vc-selector.presentation-request" | translate }}</h1>
+          <h1 class="header-title">{{ "vc-selector.presentation-request" | translate }}</h1>
           <p class="header-subtitle">{{ "vc-selector.no-valid-credential" | translate }}</p>
         }
       }
-      @case ('choose') {
-        <h1 #viewTitle tabindex="-1" class="header-title"><ng-container *ngTemplateOutlet="titleTpl"></ng-container></h1>
-        <p class="header-subtitle">{{ "vc-selector.choose-instruction" | translate }}</p>
-      }
-      @case ('single') {
-        <h1 #viewTitle tabindex="-1" class="header-title"><ng-container *ngTemplateOutlet="titleTpl"></ng-container></h1>
+      @case ('request') {
+        <h1 class="header-title"><ng-container *ngTemplateOutlet="titleTpl"></ng-container></h1>
       }
     }
     <ng-template #titleTpl>
@@ -72,20 +61,6 @@
     </div>
   </div>
 
-  @switch (view) {
-    @case ('choose') {
-      <ul class="credential-list" (animationend)="onEntranceAnimationEnd()">
-        @for (cred of credList; track cred; let i = $index) {
-          <li class="credential-item">
-            <app-vc-view [credentialInput$]="cred" [enableDetailView$]="false"></app-vc-view>
-            <ion-button expand="block" class="choose-button" [attr.aria-label]="chooseLabel(i)" [disabled]="sharing()" (click)="choose(i)">
-              {{ "vc-selector.choose-button" | translate }}
-            </ion-button>
-          </li>
-        }
-      </ul>
-    }
-  }
 </ion-content>
 
 <ion-footer [translucent]="false">

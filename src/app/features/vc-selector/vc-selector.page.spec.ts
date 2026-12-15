@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, ActivatedRoute } from '@angular/router';
 import { AlertController } from '@ionic/angular';
-import { Component, EventEmitter, Input } from '@angular/core';
+import { EventEmitter } from '@angular/core';
 import { LangChangeEvent, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { VcSelectorPage } from './vc-selector.page';
@@ -10,24 +10,16 @@ import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { TabBarVisibilityService } from 'src/app/core/services/tab-bar-visibility.service';
-import { VcViewComponent } from '../../shared/components/vc-view/vc-view.component';
 import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
 import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 import { UserPreferencesService} from "../../shared/services/user-preferences.service";
-
-@Component({ selector: 'app-vc-view', template: '<div class="stub-card">{{ credentialInput$.id }}</div>' })
-class StubVcViewComponent {
-  @Input('credentialInput$') public credentialInput$!: VerifiableCredential;
-  @Input('enableDetailView$') public enableDetailView$ = true;
-}
 
 const TEXTS: Record<string, string> = {
   'vc-selector.request-title-one': '{{verifier}} te pide tu {{credential}}',
   'vc-selector.request-title-many': '{{verifier}} te pide una acreditación',
   'vc-selector.request-title-fallback': 'Una plataforma',
-  'vc-selector.choose-instruction': 'Elige cuál quieres compartir.',
-  'vc-selector.choose-button': 'Elegir',
-  'vc-selector.choose-button-named': 'Elegir {{credential}}',
+  'vc-selector.choose-title': '¿Qué acreditación compartes con {{verifier}}?',
+  'vc-selector.issued-on': 'del {{date}}',
   'vc-selector.share-title': '¿Compartir tu {{credential}}?',
   'vc-selector.share-message': 'Vas a compartir tu {{credential}} con {{verifier}}.',
   'vc-selector.share-button': 'Compartir con {{verifier}}',
@@ -151,8 +143,9 @@ describe('VcSelectorPage', () => {
   let mockBrowserNavigation: { follow: jest.Mock };
   let mockDisplayService: { getDisplayName: jest.Mock };
   let mockAlertController: { create: jest.Mock };
-  /** The role the next confirmation alert is dismissed with. */
+  /** The role and data the next confirmation alert is dismissed with. */
   let alertRole: string;
+  let alertData: unknown;
 
   beforeEach(async () => {
     // Create mocks with Jest
@@ -195,10 +188,11 @@ describe('VcSelectorPage', () => {
     mockBrowserNavigation = { follow: jest.fn() };
     mockDisplayService = { getDisplayName: jest.fn().mockResolvedValue('DoctorID') };
     alertRole = 'cancel';
+    alertData = undefined;
     mockAlertController = {
       create: jest.fn().mockImplementation(async () => ({
         present: jest.fn().mockResolvedValue(undefined),
-        onDidDismiss: jest.fn().mockImplementation(async () => ({ role: alertRole })),
+        onDidDismiss: jest.fn().mockImplementation(async () => ({ role: alertRole, data: alertData })),
       })),
     };
 
@@ -220,7 +214,6 @@ describe('VcSelectorPage', () => {
         { provide: AlertController, useValue: mockAlertController }
       ]
     })
-      .overrideComponent(VcSelectorPage, { remove: { imports: [VcViewComponent] }, add: { imports: [StubVcViewComponent] } })
       .compileComponents();
 
     fixture = TestBed.createComponent(VcSelectorPage);
@@ -416,12 +409,12 @@ describe('VcSelectorPage', () => {
         ]);
       });
 
-      it('shows only the request behind the alert: no card and no choose button', async () => {
+      it('shows only the request behind the alert: no card and no options', async () => {
         await open(1);
 
         expect(title().textContent?.replace(/\s+/g, ' ').trim()).toBe('Cliente Test te pide tu DoctorID');
         expect(el().querySelector('app-vc-view')).toBeNull();
-        expect(el().querySelector('.choose-button')).toBeNull();
+        expect(alertOptions().inputs).toBeUndefined();
       });
 
       it('shields the verifier and credential names from the browser translation', async () => {
@@ -528,43 +521,45 @@ describe('VcSelectorPage', () => {
     });
 
     describe('several valid credentials', () => {
-      beforeEach(() => open(2));
+      it('asks in one alert which one to share, with a radio option each that tells them apart', async () => {
+        await open(2);
 
-      it('asks for an accreditation and has a visible, named "Elegir" button on each card, with no alert yet', () => {
         expect(title().textContent?.replace(/\s+/g, ' ').trim()).toBe('Cliente Test te pide una acreditación');
-        expect(el().textContent).toContain('Elige cuál quieres compartir.');
-        const buttons = Array.from(el().querySelectorAll('.choose-button'));
-        expect(buttons).toHaveLength(2);
-        expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Elegir', 'Elegir']);
-        expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Elegir DoctorID', 'Elegir DoctorID']);
-        expect(mockAlertController.create).not.toHaveBeenCalled();
-      });
-
-      it('"Elegir" opens the confirmation alert of that credential', async () => {
-        await click('.choose-button', 1);
-
         expect(mockAlertController.create).toHaveBeenCalledTimes(1);
-        expect(alertOptions().header).toBe('¿Compartir tu DoctorID?');
-        expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
+        expect(alertOptions().header).toBe('¿Qué acreditación compartes con Cliente Test?');
+        expect(alertOptions().message).toBeUndefined();
+        expect(alertOptions().inputs).toEqual([
+          { type: 'radio', label: 'DoctorID · John Doe · del 01/01/2024', value: 0, checked: true },
+          { type: 'radio', label: 'DoctorID · John Doe · del 01/01/2024', value: 1, checked: false },
+        ]);
+        expect(alertOptions().buttons.map((b: any) => [b.text, b.role])).toEqual([
+          ['Cancelar', 'cancel'],
+          ['Compartir con Cliente Test', 'confirm'],
+        ]);
       });
 
-      it('shares the chosen credential only', async () => {
+      it('shares the checked credential only', async () => {
         alertRole = 'confirm';
-        // The list is shown in reverse order: the second card is vc1.
-        await click('.choose-button', 1);
+        alertData = { values: 1 };
+        // The list is shown in reverse order: option 1 is vc1.
+        await open(2);
 
         expect(component._VCReply.selectedVcList.map((c) => c.id)).toEqual(['vc1']);
       });
 
-      it('stays on the choice when the alert is cancelled, with the focus on the title', async () => {
-        await click('.choose-button', 0);
+      it('leaves the request without sending when the alert is cancelled', async () => {
+        await open(2);
 
-        expect(component.view).toBe('choose');
-        expect(component.selectedIndex()).toBeNull();
-        expect(mockRouter.navigate).not.toHaveBeenCalled();
-        expect(el().querySelectorAll('.choose-button')).toHaveLength(2);
-        expect(tabBar.hidden()).toBe(true);
-        expect(document.activeElement).toBe(title());
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+        expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
+      });
+
+      it('falls back to the first option when the alert returns no valid value', async () => {
+        alertRole = 'confirm';
+        alertData = { values: 'x' };
+        await open(2);
+
+        expect(component._VCReply.selectedVcList.map((c) => c.id)).toEqual(['vc2']);
       });
     });
 
@@ -644,89 +639,4 @@ describe('VcSelectorPage', () => {
 
 
   // });
-
-  describe('updateScrollIndicator (mobile scroll indicator, M-02)', () => {
-    const mockScrollElement = (overrides: Partial<{ scrollTop: number; scrollHeight: number; clientHeight: number }>) => ({
-      scrollTop: 0,
-      scrollHeight: 500,
-      clientHeight: 500,
-      ...overrides,
-    });
-
-    const setIonContent = (scrollElement: ReturnType<typeof mockScrollElement>) => {
-      (component as any).ionContent = {
-        getScrollElement: jest.fn().mockResolvedValue(scrollElement),
-      };
-    };
-
-    it('marks content as not scrollable when it fits the viewport', async () => {
-      setIonContent(mockScrollElement({ scrollHeight: 500, clientHeight: 500 }));
-
-      await (component as any).updateScrollIndicator();
-
-      expect(component.isScrollable).toBe(false);
-    });
-
-    it('computes thumb size and position when content overflows', async () => {
-      setIonContent(mockScrollElement({ scrollTop: 300, scrollHeight: 1000, clientHeight: 400 }));
-
-      await (component as any).updateScrollIndicator();
-
-      expect(component.isScrollable).toBe(true);
-      expect(component.thumbHeightPct).toBe(40);
-      expect(component.thumbTopPct).toBe(30);
-    });
-
-    it('enforces a minimum thumb size for very long lists', async () => {
-      setIonContent(mockScrollElement({ scrollTop: 0, scrollHeight: 5000, clientHeight: 50 }));
-
-      await (component as any).updateScrollIndicator();
-
-      expect(component.thumbHeightPct).toBe(12);
-    });
-
-    it('reuses the cached scroll element across calls instead of re-querying ion-content', async () => {
-      setIonContent(mockScrollElement({ scrollHeight: 1000, clientHeight: 400 }));
-      const getScrollElement = (component as any).ionContent.getScrollElement;
-
-      await (component as any).updateScrollIndicator();
-      await (component as any).updateScrollIndicator();
-
-      expect(getScrollElement).toHaveBeenCalledTimes(1);
-    });
-
-    it('onContentScroll triggers a recompute', () => {
-      const spy = jest.spyOn(component as any, 'updateScrollIndicator').mockResolvedValue(undefined);
-
-      component.onContentScroll();
-
-      expect(spy).toHaveBeenCalled();
-    });
-
-    it('onWindowResize triggers a recompute', () => {
-      const spy = jest.spyOn(component as any, 'updateScrollIndicator').mockResolvedValue(undefined);
-
-      component.onWindowResize();
-
-      expect(spy).toHaveBeenCalled();
-    });
-
-    it('onEntranceAnimationEnd triggers a recompute', () => {
-      const spy = jest.spyOn(component as any, 'updateScrollIndicator').mockResolvedValue(undefined);
-
-      component.onEntranceAnimationEnd();
-
-      expect(spy).toHaveBeenCalled();
-    });
-
-    it('does not throw and leaves isScrollable false when ion-content\'s native element is not ready yet', async () => {
-      (component as any).ionContent = {
-        getScrollElement: jest.fn().mockRejectedValue(new TypeError("Cannot read properties of undefined (reading 'apply')")),
-      };
-
-      await expect((component as any).updateScrollIndicator()).resolves.toBeUndefined();
-
-      expect(component.isScrollable).toBe(false);
-    });
-  });
 });

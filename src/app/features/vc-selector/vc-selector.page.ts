@@ -1,12 +1,12 @@
-import { Component, ElementRef, HostListener, Injector, OnDestroy, ViewChild, afterNextRender, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AlertController, IonContent, IonicModule } from '@ionic/angular';
+import { AlertController, IonicModule } from '@ionic/angular';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { VcViewComponent } from '../../shared/components/vc-view/vc-view.component';
 import { VCReply } from 'src/app/core/models/verifiable-credential-reply';
-import { VerifiableCredential } from 'src/app/core/models/verifiable-credential';
+import { EmployeeCredentialSubject, VerifiableCredential } from 'src/app/core/models/verifiable-credential';
+import dayjs from 'dayjs';
 import { VerifiableCredentialSubjectDataNormalizer } from 'src/app/core/models/verifiable-credential-subject-data-normalizer';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LoaderService } from 'src/app/shared/services/loader.service';
@@ -25,10 +25,10 @@ interface TextPart {
 }
 
 /**
- * The presentation screen is a request, not a list: the bottom tab bar is hidden while it is shown.
- * One valid credential: there is nothing to choose, so the confirmation alert opens at once over the request.
- * Several: the holder chooses one with its "Elegir" button, then confirms it in the same alert.
- * The alert is the consent; cancelling it with one credential leaves the request.
+ * The presentation screen is a request, not a list: the bottom tab bar is hidden while it is shown,
+ * and the page shows only who asks. The consent is one alert, opened at once over it:
+ * one valid credential is confirmed as it is; several are offered as radio options in the same alert,
+ * each with a line that tells them apart (holder and issuance date). Cancelling leaves the request.
  */
 @Component({
     selector: 'app-vc-selector',
@@ -39,7 +39,6 @@ interface TextPart {
         CommonModule,
         FormsModule,
         TranslateModule,
-        VcViewComponent,
         PresentationDoneComponent,
     ]
 })
@@ -47,17 +46,12 @@ export class VcSelectorPage implements OnDestroy {
   public credList: VerifiableCredential[] = [];
   /** Display name of each credential in `credList` (same order); empty until resolved. */
   public readonly credLabels = signal<string[]>([]);
+  /** Radio label of each credential in `credList`: name, holder and issuance date. */
+  private credOptions: string[] = [];
   /** Index in `credList` of the credential in the confirmation alert; null while choosing. */
   public readonly selectedIndex = signal<number | null>(null);
   /** The share was started: ignores a second press while the presentation is built and sent. */
   public readonly sharing = signal(false);
-  // Mobile scroll indicator (M-02): iOS Safari never shows a persistent, styleable
-  // scrollbar (overlay-only, flashes during the gesture), so a single tall card can
-  // fill the viewport and look like the only option. isScrollable/thumb* drive a
-  // custom scrollbar surrogate rendered in ion-content's "fixed" slot.
-  public isScrollable = false;
-  public thumbHeightPct = 100;
-  public thumbTopPct = 0;
   public executionResponse: any;
   public requesterDomain = '';
   public clientName = '';
@@ -78,9 +72,6 @@ export class VcSelectorPage implements OnDestroy {
     redirectUri: '',
   };
 
-  @ViewChild(IonContent) private readonly ionContent?: IonContent;
-  @ViewChild('viewTitle') private readonly titleEl?: ElementRef<HTMLElement>;
-  private scrollEl?: HTMLElement;
 
   private readonly loader = inject(LoaderService);
   private readonly route = inject(ActivatedRoute);
@@ -90,7 +81,6 @@ export class VcSelectorPage implements OnDestroy {
   private readonly oid4vpEngineService = inject(Oid4vpEngineService);
   private readonly tabBar = inject(TabBarVisibilityService);
   private readonly userPrefs = inject(UserPreferencesService);
-  private readonly injector = inject(Injector);
   private readonly browserNavigation = inject(BrowserNavigationService);
   private readonly displayService = inject(CredentialDisplayService);
   private readonly alertController = inject(AlertController);
@@ -104,13 +94,6 @@ export class VcSelectorPage implements OnDestroy {
         this.getExecutionParamsFromQueryParams(params);
         this.formatCredList();
         this.loadLabels();
-        // The credential-list @for hasn't painted yet in this tick, so scrollHeight
-        // would still reflect the previous (or empty) list — afterNextRender waits
-        // for the browser to actually paint the new cards before measuring, unlike
-        // a plain setTimeout(0). An explicit injector is required here because this
-        // callback can also run outside the constructor's own injection context
-        // (queryParams re-emitting later in the component's lifetime).
-        afterNextRender(() => this.updateScrollIndicator(), { injector: this.injector });
     });
   }
 
@@ -230,17 +213,40 @@ export class VcSelectorPage implements OnDestroy {
     }
   }
 
-  /** Resolves the display name of every credential, then asks for the confirmation at once when there is only one. */
+  /** Resolves the names of every credential, then opens the consent alert at once. */
   private loadLabels(): void {
     const list = this.credList;
     this.selectedIndex.set(null);
     this.credLabels.set([]);
-    void Promise.all(list.map((cred) => this.credentialLabel(cred))).then((labels) => {
+    void Promise.all(list.map((cred) => this.credentialLabel(cred))).then(async (labels) => {
+      const options = await Promise.all(list.map((cred, i) => this.optionLabel(cred, labels[i])));
       if (list !== this.credList) return; // a newer list replaced this one
+      this.credOptions = options;
       this.credLabels.set(labels);
-      this.afterViewChange(false);
-      if (list.length === 1) void this.choose(0);
+      if (list.length > 0) void this.ask();
     });
+  }
+
+  /** "DoctorID · Pablo García · del 21/11/2026": what tells two credentials of the same type apart. */
+  private async optionLabel(cred: VerifiableCredential, name: string): Promise<string> {
+    const holder = await this.holderName(cred);
+    const issued = cred.validFrom && dayjs(cred.validFrom).isValid()
+      ? this.translate.instant('vc-selector.issued-on', { date: dayjs(cred.validFrom).format('DD/MM/YYYY') })
+      : '';
+    return [name, holder, issued].filter(Boolean).join(' · ');
+  }
+
+  /** Same holder name as the card preview: the mandatee, or the first two card fields. */
+  private async holderName(cred: VerifiableCredential): Promise<string> {
+    const mandatee = (cred.credentialSubject as Partial<EmployeeCredentialSubject>)?.mandate?.mandatee;
+    const fullName = [mandatee?.firstName, mandatee?.lastName].filter(Boolean).join(' ');
+    if (fullName) return fullName;
+    try {
+      const fields = await this.displayService.getCardFields(cred);
+      return fields.slice(0, 2).map((f) => f.value).filter(Boolean).join(' ');
+    } catch {
+      return '';
+    }
   }
 
   private async credentialLabel(cred: VerifiableCredential): Promise<string> {
@@ -253,11 +259,11 @@ export class VcSelectorPage implements OnDestroy {
     return name || this.translate.instant('vc-selector.credential-fallback');
   }
 
-  /** What the screen shows: the empty state, the choice among several, or the request of the only one. */
-  public get view(): 'empty' | 'loading' | 'choose' | 'single' {
+  /** What the screen shows behind the alert: the empty state, or the request for one or several credentials. */
+  public get view(): 'empty' | 'loading' | 'request' {
     if (this.credList.length === 0) return 'empty';
     if (this.credLabels().length !== this.credList.length) return 'loading';
-    return this.hasSeveral ? 'choose' : 'single';
+    return 'request';
   }
 
   public get selectedCred(): VerifiableCredential | undefined {
@@ -290,7 +296,7 @@ export class VcSelectorPage implements OnDestroy {
    * (credential provenance, EUD-142 AD-3/AD-4) and are never rendered as HTML.
    */
   public get titleParts(): TextPart[] {
-    const key = this.view === 'single' ? 'vc-selector.request-title-one' : 'vc-selector.request-title-many';
+    const key = this.hasSeveral ? 'vc-selector.request-title-many' : 'vc-selector.request-title-one';
     return this.shieldedParts(key, this.clientName || this.translate.instant('vc-selector.request-title-fallback'), this.credLabels()[0] ?? '');
   }
 
@@ -305,21 +311,25 @@ export class VcSelectorPage implements OnDestroy {
       .map((part) => (part in names ? { text: names[part], shield: true } : { text: part, shield: false }));
   }
 
-  public chooseLabel(index: number): string {
-    return this.translate.instant('vc-selector.choose-button-named', { credential: this.credLabels()[index] });
-  }
-
   /**
-   * Opens the confirmation alert for the credential at `index`. "Compartir con …" shares it;
-   * "Cancelar" goes back to the choice, or leaves the request when it was the only credential.
+   * The consent alert. One credential: "¿Compartir tu X?". Several: "¿Qué acreditación compartes con Y?"
+   * with one radio option each, the first (the most recent) checked. "Compartir con Y" shares the
+   * checked one; "Cancelar" leaves the request. It cannot be closed by tapping outside.
    */
-  public async choose(index: number): Promise<void> {
-    if (this.sharing() || this.selectedIndex() !== null) return;
-    this.selectedIndex.set(index);
-    const credential = this.selectedLabel;
+  public async ask(): Promise<void> {
+    if (this.sharing() || this.confirmAlert || this.destroyed) return;
+    const several = this.hasSeveral;
+    const credential = this.credLabels()[0] ?? '';
     const alert = await this.alertController.create({
-      header: this.translate.instant('vc-selector.share-title', { credential }),
-      message: this.translate.instant('vc-selector.share-message', { credential, verifier: this.verifierLabel }),
+      header: several
+        ? this.translate.instant('vc-selector.choose-title', { verifier: this.verifierLabel })
+        : this.translate.instant('vc-selector.share-title', { credential }),
+      message: several
+        ? undefined
+        : this.translate.instant('vc-selector.share-message', { credential, verifier: this.verifierLabel }),
+      inputs: several
+        ? this.credOptions.map((label, i) => ({ type: 'radio' as const, label, value: i, checked: i === 0 }))
+        : undefined,
       backdropDismiss: false,
       buttons: [
         { text: this.translate.instant('vc-selector.cancel'), role: 'cancel' },
@@ -329,25 +339,19 @@ export class VcSelectorPage implements OnDestroy {
     if (this.destroyed) return;
     this.confirmAlert = alert;
     await alert.present();
-    const { role } = await alert.onDidDismiss();
+    const { role, data } = await alert.onDidDismiss();
     this.confirmAlert = undefined;
     if (this.destroyed) return;
-    if (role === 'confirm') {
-      await this.share();
+    if (role !== 'confirm') {
+      this.goBack();
       return;
     }
-    this.selectedIndex.set(null);
-    if (this.hasSeveral) this.afterViewChange(true);
-    else this.goBack();
+    const chosen = several ? Number(data?.values ?? 0) : 0;
+    this.selectedIndex.set(Number.isInteger(chosen) && chosen >= 0 && chosen < this.credList.length ? chosen : 0);
+    await this.share();
   }
 
-  /** Re-measures the scroll indicator and, when the view changed, moves focus to the title. */
-  private afterViewChange(focusTitle: boolean): void {
-    afterNextRender(() => {
-      if (focusTitle) this.titleEl?.nativeElement.focus();
-      void this.updateScrollIndicator();
-    }, { injector: this.injector });
-  }
+
 
   /** Builds and sends the presentation of the confirmed credential; ignores a second call while it runs. */
   public async share(): Promise<void> {
@@ -383,46 +387,6 @@ export class VcSelectorPage implements OnDestroy {
 
   public goToCredentials(): void {
     void this.router.navigate(['/tabs/credentials']);
-  }
-
-  @HostListener('window:resize')
-  public onWindowResize(): void {
-    void this.updateScrollIndicator();
-  }
-
-  public onContentScroll(): void {
-    void this.updateScrollIndicator();
-  }
-
-  // Safety net for the initial afterNextRender measure: the card-slide-up entrance
-  // animation is staggered per card (nth-child delay), so on a long list the last
-  // card can still be growing/settling into place after the first paint. Re-measure
-  // once every card's entrance animation has finished.
-  public onEntranceAnimationEnd(): void {
-    void this.updateScrollIndicator();
-  }
-
-  private async updateScrollIndicator(): Promise<void> {
-    if (!this.scrollEl) {
-      if (!this.ionContent) return;
-      try {
-        this.scrollEl = await this.ionContent.getScrollElement();
-      } catch {
-        // ion-content's native element may not be upgraded/ready yet (e.g. right
-        // after afterNextRender's first paint on a slow device) — safe to no-op
-        // and retry on the next scroll/resize/animationend tick.
-        return;
-      }
-    }
-
-    const { scrollTop, scrollHeight, clientHeight } = this.scrollEl;
-    const overflow = scrollHeight - clientHeight;
-    this.isScrollable = overflow > 1;
-    if (!this.isScrollable) return;
-
-    const minThumbPct = 12;
-    this.thumbHeightPct = Math.max((clientHeight / scrollHeight) * 100, minThumbPct);
-    this.thumbTopPct = (scrollTop / overflow) * (100 - this.thumbHeightPct);
   }
 
 }
