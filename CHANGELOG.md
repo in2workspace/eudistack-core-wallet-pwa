@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed (hotfix/cgcom-ux-improvements, pending client approval)
 
+- **The offer panel dims the page behind it**: the credential offer panel opens with the Ionic backdrop (`showBackdrop: true`), as the presentation request does, so the eye goes to the credential. A tap outside still does not close it.
 - **Creating the passkey: fewer screens, and a tour of the system window**: the hardest step of the doctor's journey (user test of 15/12/2026).
   - "Protege tu cartera" names the window of this equipment: Touch ID or the Mac password on a Mac, Windows Hello (PIN, fingerprint or face) on Windows, and the generic text elsewhere (`auth.passkey.setup-subtitle-mac` / `-windows`). The equipment comes from `proposeDevice()`, as `passkeyPlatform()`.
   - A link "¿Es la primera vez que creas una llave de acceso? Mira cómo es (30 s)" opens a 4-screen tour (`PasskeyTourComponent`): the button, the system window, the gesture and the result, drawn with theme tokens (not screenshots), for the detected equipment. "¿No usas un Mac?" / "¿No usas Windows?" switches it. It advances every 7 s and stops on the last screen; with reduced motion it does not advance on its own. It also says what to do when a phone QR code shows up. Keys `passkey-tour.*` (es, ca, en).

@@ -51,6 +51,14 @@ describe('CredentialDecisionService', () => {
       expect(result).toBe('ACCEPTED');
     });
 
+    it('dims the page behind the offer panel and keeps it open on a tap outside', async () => {
+      await setupModal('confirm');
+      await service.showDecisionDialog(mockPreview);
+      expect(modalControllerSpy.create).toHaveBeenCalledWith(
+        expect.objectContaining({ showBackdrop: true, backdropDismiss: false }),
+      );
+    });
+
     it('should return REJECTED when role is cancel', async () => {
       await setupModal('cancel');
       const result = await service.showDecisionDialog(mockPreview);

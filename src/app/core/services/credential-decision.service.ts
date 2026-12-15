@@ -25,7 +25,8 @@ export class CredentialDecisionService {
       component: CredentialConfirmationModalComponent,
       componentProps: { preview, deadline },
       backdropDismiss: false,
-      showBackdrop: false,
+      // The page behind is dimmed, as behind the presentation request: the eye goes to the credential.
+      showBackdrop: true,
       cssClass: 'credential-confirmation-modal',
     });
 
