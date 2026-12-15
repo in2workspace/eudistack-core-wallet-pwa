@@ -431,6 +431,7 @@ describe('VcSelectorPage', () => {
       await component.sendCred(mockCred);
 
       const options = mockAlertController.create.mock.calls[0][0] as any;
+      expect(options.header).toBe('vc-selector.share-title|' + JSON.stringify({ credential: 'DoctorID' }));
       expect(options.message).toBe('vc-selector.share-message|' + JSON.stringify({ credential: 'DoctorID', verifier: 'Cliente Test' }));
       expect(options.buttons[1].text).toBe('vc-selector.share-button|' + JSON.stringify({ verifier: 'Cliente Test' }));
     });

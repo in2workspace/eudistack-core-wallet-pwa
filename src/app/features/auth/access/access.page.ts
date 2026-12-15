@@ -8,6 +8,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { RemoteAuthService } from 'src/app/core/services/auth.service';
 import { PasskeyCeremonyService, PasskeySession, PrfCheckNeedsGestureError } from 'src/app/core/services/passkey-ceremony.service';
+import { PasskeyPrfOnboardingService } from 'src/app/core/services/passkey-prf-onboarding.service';
 import { WebAuthnBrowserService } from 'src/app/core/services/webauthn-browser.service';
 import { SupportChannelService } from 'src/app/core/services/support-channel.service';
 import { PasskeyError } from 'src/app/core/models/error/PasskeyError';
@@ -133,6 +134,7 @@ export class AccessPage implements OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly onboardingTickets = inject(OnboardingTicketService);
   private readonly discovery = inject(WalletDiscoveryService);
+  private readonly passkeyNotice = inject(PasskeyPrfOnboardingService);
   private readonly installable = toSignal(this.pwaInstall.installable$, { initialValue: false });
   private readonly theme = toSignal(inject(ThemeService).getTheme());
 
@@ -571,6 +573,7 @@ export class AccessPage implements OnDestroy {
   }
 
   private async afterRegistration(): Promise<void> {
+    this.passkeyNotice.requireNotice();
     if (this.accountHadPasskeys()) {
       this.goTo('other-sessions');
     } else {

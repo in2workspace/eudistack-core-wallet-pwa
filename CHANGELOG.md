@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed (hotfix/cgcom-ux-improvements, pending client approval)
 
+- **Passkey notice only after creating a passkey**: every tenant with the `passkey-prf` key manager saw the notice again in each new tab, also when only signing in. It now shows once after a passkey is created and stays due on that browser until accepted.
+- **One verb to share, and a reject title for any credential**: the presentation confirmation asks "¿Compartir tu {{credential}}?" (key `vc-selector.share-title`; `confirmation.header` removed) and the offer panel "¿Rechazar tu {{name}}?", which works for names of any gender.
+
 - **Say what is shared, with whom, and how to sign in (synthetic user test)**: the passkey sign-in button reads "Entrar con huella, cara o PIN" (es, ca, en; creation button unchanged). The presentation confirmation names the verifier (`client_metadata.client_name`) and the credential: message "Vas a compartir tu {{credential}} con {{verifier}}." and button "Compartir con {{verifier}}"; fallbacks "esta plataforma", "acreditación" and "Compartir" (`vc-selector.share-*`). The shared claims are not listed: the screen only shows the card fields.
 
 - **Same-device return of a presentation (OpenID4VP 1.0 §8.2, HAIP 1.0 §5.1)**: if the Verifier answers the Authorization Response with a `redirect_uri` (absolute https, same origin as the `response_uri`), the whole tab goes there. Without it (QR scanned on another device) the wallet shows a "Listo" screen with a button to the attestations instead of a toast. A presentation request (`/protocol/callback?authorization_request=...`) is now handled in the tab where it arrives, with or without another wallet tab open; offers and onboarding links still go to the leader tab. The activity log writes under a Web Lock so two tabs do not lose entries. Texts in es, ca and en (`presentation-done.*`).

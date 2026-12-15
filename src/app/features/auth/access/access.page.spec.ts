@@ -1,3 +1,4 @@
+import { PasskeyPrfOnboardingService } from 'src/app/core/services/passkey-prf-onboarding.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
@@ -573,6 +574,9 @@ describe('AccessPage (EUD-8)', () => {
       expect(auth.registerPasskey).toHaveBeenCalledWith();
       expect(text()).not.toContain('auth.passkey.device-name-label');
       expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials');
+      // The notice that explains the new passkey is due; signing in never makes it due.
+      expect(TestBed.inject(PasskeyPrfOnboardingService).isAccepted()).toBe(false);
+      localStorage.removeItem('passkey-prf-onboarding-pending');
     });
 
     it('offers to close the other sessions after adding a passkey to an account that had one (FR-11)', async () => {

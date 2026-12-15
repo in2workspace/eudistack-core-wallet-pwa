@@ -229,7 +229,7 @@ export class VcSelectorPage {
     const credentialLabel = credentialName || this.translate.instant('vc-selector.credential-fallback');
     const verifier = this.verifierName;
     const alert = await this.alertController.create({
-      header: this.translate.instant('confirmation.header'),
+      header: this.translate.instant('vc-selector.share-title', { credential: credentialLabel }),
       message: this.translate.instant('vc-selector.share-message', {
         credential: credentialLabel,
         verifier: verifier || this.translate.instant('vc-selector.verifier-fallback'),
