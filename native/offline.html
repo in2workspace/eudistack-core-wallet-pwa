@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- server.errorPath: shown when the hosted wallet cannot be loaded. APP_URL is set by scripts/android-env.js. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wallet</title>
+  <style>
+    :root { --bg: #f4f6fa; --text: #14182b; --muted: #5a6075; --accent: #001e8c; --on-accent: #fff; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #11131c; --text: #eef0f7; --muted: #a3a8bd; --accent: #8fa6ff; --on-accent: #0b0f24; } }
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+    main { max-width: 360px; }
+    svg { width: 56px; height: 56px; color: var(--muted); }
+    h1 { font-size: 1.4rem; margin: 16px 0 8px; }
+    p { color: var(--muted); line-height: 1.5; margin: 0 0 24px; }
+    button { width: 100%; padding: 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent);
+      font-size: 1rem; font-weight: 600; }
+    button:disabled { opacity: .6; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+      <path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01M3 3l18 18"/>
+    </svg>
+    <h1 id="title">No connection</h1>
+    <p id="text">The wallet could not be loaded. Check your connection and try again.</p>
+    <button id="retry" type="button">Try again</button>
+  </main>
+  <script>
+    var APP_URL = __APP_URL__;
+    if ((navigator.language || '').toLowerCase().indexOf('es') === 0) {
+      document.documentElement.lang = 'es';
+      document.getElementById('title').textContent = 'Sin conexión';
+      document.getElementById('text').textContent = 'No se ha podido cargar la cartera. Comprueba la conexión y vuelve a intentarlo.';
+      document.getElementById('retry').textContent = 'Reintentar';
+    }
+    document.getElementById('retry').addEventListener('click', function () {
+      this.disabled = true;
+      location.replace(APP_URL);
+    });
+  </script>
+</body>
+</html>

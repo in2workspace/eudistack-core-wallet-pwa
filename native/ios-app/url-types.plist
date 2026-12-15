@@ -1,0 +1,17 @@
+	<!-- Credential offers and presentation requests (NativeDeepLinkService). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>wallet.protocol</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>openid-credential-offer</string>
+				<string>openid4vp</string>
+				<string>haip</string>
+				<string>eudi-openid4vp</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>La cámara se usa para leer los códigos QR de emisores y verificadores.</string>

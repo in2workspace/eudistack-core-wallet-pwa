@@ -28,6 +28,7 @@ import {
 import { UrlResolverService } from '../services/url-resolver.service';
 import { WalletConfigMetadataDto } from '../models/wallet-discovery.model';
 import { WALLET_DISCOVERY_PATH } from '../constants/api.constants';
+import { environment } from 'src/environments/environment';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -237,5 +238,33 @@ describe('HttpWalletDiscoveryGateway > onboarding metadata', () => {
     expect(readSignupUrl(dto({ onboarding_mode: 'restricted', signup_url: '' }))).toBeNull();
     expect(readSignupUrl(dto({ onboarding_mode: 'restricted', signup_url: 'not a url' }))).toBeNull();
     expect(readSignupUrl(dto({ onboarding_mode: 'restricted', signup_url: 'javascript:alert(1)' }))).toBeNull();
+  });
+});
+
+describe('HttpWalletDiscoveryGateway > native app build (fixed tenant)', () => {
+  const original = { tenant: environment.tenant, server_url: environment.server_url };
+
+  afterEach(() => {
+    Object.assign(environment, original);
+    TestBed.inject(HttpTestingController).verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('asks the backend origin, not the page origin (https://localhost in the APK)', () => {
+    Object.assign(environment, { tenant: 'cgcom', server_url: 'https://cgcom.example.net/business-wallet' });
+    const { gateway, httpMock } = setup();
+
+    gateway.fetch().subscribe();
+
+    httpMock.expectOne(`https://cgcom.example.net${WALLET_DISCOVERY_PATH}`).flush(BROWSER_DTO);
+  });
+
+  it('keeps the page origin when no tenant is fixed (web app)', () => {
+    Object.assign(environment, { tenant: '', server_url: 'https://cgcom.example.net/business-wallet' });
+    const { gateway, httpMock, expectedUrl } = setup();
+
+    gateway.fetch().subscribe();
+
+    httpMock.expectOne(expectedUrl).flush(BROWSER_DTO);
   });
 });

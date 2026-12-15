@@ -32,6 +32,8 @@ import { tenantInitializer } from './app/core/initializers/tenant.initializer';
 import { TRANSLATION_ENGINE } from './app/core/ports/translation-engine.port';
 import { BrowserTranslatorEngineAdapter } from './app/core/adapters/browser-translator-engine.adapter';
 import { UiTextTranslationService } from './app/core/services/ui-text-translation.service';
+import { Capacitor } from '@capacitor/core';
+import { NativeDeepLinkService } from './app/core/services/native-deep-link.service';
 import { showBootstrapError } from './app/core/utils/bootstrap-error.util';
 
 function initializeTheme(themeService: ThemeService): () => Promise<void> {
@@ -128,6 +130,8 @@ bootstrapApplication(AppComponent, {
     // literal used by the sibling initializers above — both resolve to the
     // same underlying APP_INITIALIZER multi-token.
     provideAppInitializer(restoreUiTranslation),
+    // Native app: offers and presentation requests opened from other apps (no-op on the web).
+    provideAppInitializer(() => { void inject(NativeDeepLinkService).start(); }),
     importProvidersFrom(
       TranslateModule.forRoot({
         loader: {
@@ -142,7 +146,8 @@ bootstrapApplication(AppComponent, {
     AUTH_SERVICE_PROVIDER,
     provideRouter(routes),
     provideServiceWorker('ngsw-worker.js', {
-      enabled: !isDevMode(),
+      // No service worker in the native app.
+      enabled: !isDevMode() && !Capacitor.isNativePlatform(),
       registrationStrategy: 'registerImmediately',
     }),
   ],

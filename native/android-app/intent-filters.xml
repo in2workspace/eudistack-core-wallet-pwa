@@ -1,0 +1,10 @@
+            <!-- Credential offers and presentation requests (NativeDeepLinkService). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="openid-credential-offer" />
+                <data android:scheme="openid4vp" />
+                <data android:scheme="haip" />
+                <data android:scheme="eudi-openid4vp" />
+            </intent-filter>

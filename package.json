@@ -13,13 +13,19 @@
     "pretest:ci": "npm run gen:build-info && npm run gen:oss-licenses",
     "prelint": "npm run gen:build-info",
     "build": "ng build",
+    "android:env": "node scripts/android-env.js",
+    "android:setup": "node scripts/android-native-setup.js",
+    "build:android": "npm run build && npm run android:env && npm run cap -- sync android && npm run android:setup",
     "watch": "ng build --watch --configuration development",
     "test": "jest",
     "test:coverage": "jest --coverage",
     "test:ci": "jest --ci",
     "lint": "ng lint",
     "eje": "copy customTheme customTheme2",
-    "sbom": "cyclonedx-npm --spec-version 1.6 --output-format JSON --output-file build/sbom/sbom.json --package-lock-only --output-reproducible"
+    "sbom": "cyclonedx-npm --spec-version 1.6 --output-format JSON --output-file build/sbom/sbom.json --package-lock-only --output-reproducible",
+    "cap": "node -r ./scripts/cap-tar-shim.js node_modules/@capacitor/cli/bin/capacitor",
+    "ios:setup": "node scripts/ios-native-setup.js",
+    "build:ios": "npm run build && npm run android:env && npm run cap -- sync ios && npm run ios:setup"
   },
   "private": true,
   "dependencies": {
@@ -33,6 +39,7 @@
     "@capacitor/app": "6.0.1",
     "@capacitor/core": "6.1.2",
     "@capacitor/haptics": "6.0.1",
+    "@capacitor/ios": "6.1.2",
     "@capacitor/keyboard": "6.0.2",
     "@capacitor/status-bar": "6.0.1",
     "@ionic/angular": "^8.2.7",

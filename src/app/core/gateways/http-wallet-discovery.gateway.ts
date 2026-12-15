@@ -7,6 +7,7 @@ import { OnboardingMode, WalletConfigMetadataDto } from '../models/wallet-discov
 import { WalletDiscoveryGateway } from './wallet-discovery.gateway';
 import { UrlResolverService } from '../services/url-resolver.service';
 import { WALLET_DISCOVERY_PATH } from '../constants/api.constants';
+import { environment } from 'src/environments/environment';
 
 /**
  * Time in milliseconds before a pending well-known fetch is cancelled.
@@ -113,7 +114,10 @@ export class HttpWalletDiscoveryGateway implements WalletDiscoveryGateway {
   private readonly urlResolver = inject(UrlResolverService);
 
   fetch(): Observable<WalletConfigMetadataDto> {
-    const url = `${window.location.origin}${WALLET_DISCOVERY_PATH}`;
+    // Native app: the page origin is https://localhost, use the backend's origin.
+    const isNativeBuild = !!environment.tenant && !!environment.server_url;
+    const origin = isNativeBuild ? new URL(this.urlResolver.serverUrl()).origin : window.location.origin;
+    const url = `${origin}${WALLET_DISCOVERY_PATH}`;
 
     return this.http
       .get<WalletConfigMetadataDto>(url, {

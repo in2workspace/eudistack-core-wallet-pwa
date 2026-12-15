@@ -16,4 +16,6 @@
   window["env"]["verifier_trust_anchors"] = "${VERIFIER_TRUST_ANCHORS}";
   window["env"]["issuer_trust_anchors"] = "${ISSUER_TRUST_ANCHORS}";
   window["env"]["trusted_issuers"] = "${TRUSTED_ISSUERS}";
+  // Native app only: tenant fixed at build time.
+  window["env"]["tenant"] = "";
 })(this);

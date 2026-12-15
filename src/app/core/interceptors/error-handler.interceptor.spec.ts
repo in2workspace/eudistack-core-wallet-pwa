@@ -744,4 +744,17 @@ describe('HttpErrorInterceptor AuthService resolution timing', () => {
 
     httpMock.verify();
   });
+
+  it('does not resolve AuthService when a start-up asset fails (missing tenant theme)', () => {
+    const httpClient = TestBed.inject(HttpClient);
+    const httpMock = TestBed.inject(HttpTestingController);
+    const url = '/assets/tenants/cgcom/theme.json';
+
+    httpClient.get(url).subscribe({ next: () => undefined, error: () => undefined });
+    httpMock.expectOne(url).flush('<!doctype html>', { status: 404, statusText: 'Not Found' });
+
+    expect(authServiceResolved).toBe(false);
+
+    httpMock.verify();
+  });
 });

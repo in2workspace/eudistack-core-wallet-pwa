@@ -16,4 +16,6 @@ export const environment = {
   issuer_trust_anchors: window["env"]?.["issuer_trust_anchors"] || '',
   // Issuer identifiers (https URL or did:key) whose own published keys are trusted (comma-separated).
   trusted_issuers: window["env"]?.["trusted_issuers"] || '',
+  // Native app only: tenant fixed at build time.
+  tenant: window["env"]?.["tenant"] || '',
 };

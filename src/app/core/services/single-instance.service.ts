@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { NavController } from '@ionic/angular';
 import { filter, take } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
+import { Capacitor } from '@capacitor/core';
 import { AuthService } from './auth.service';
 import {
   DEEP_LINK_PATH_PREFIXES,
@@ -103,6 +104,12 @@ export class SingleInstanceService implements OnDestroy {
 
   /** Resolves `true` if this tab becomes the leader, `false` if one already exists. */
   public elect(): Promise<boolean> {
+    // Native app: a single WebView, no tab election.
+    if (Capacitor.isNativePlatform()) {
+      this.isLeader = true;
+      this.resolveLeadership(true);
+      return Promise.resolve(true);
+    }
     if (!('BroadcastChannel' in window)) {
       // Unsupported browser — always act as leader.
       this.resolveLeadership(true);

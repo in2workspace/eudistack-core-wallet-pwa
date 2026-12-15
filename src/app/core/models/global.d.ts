@@ -14,6 +14,7 @@ interface Window {
       verifier_trust_anchors?: string;
       issuer_trust_anchors?: string;
       trusted_issuers?: string;
+      tenant?: string;
     };
   }
 

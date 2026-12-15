@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { KNOWN_TENANTS, FALLBACK_TENANT } from '../constants/tenants.constants';
 import { CustomDomainConfig } from '../models/custom-domain.model';
+import { environment } from 'src/environments/environment';
 
 const WALLET_HOME_PATH = '/wallet/';
 const ISSUER_PATH = '/issuer';
@@ -96,6 +97,10 @@ export class TenantService {
    * usable issuer entry (missing file, unknown host, empty value).
    */
   async resolveIssuerBaseUrl(location: Location = window.location): Promise<string> {
+    // Native app: the issuer lives next to the wallet backend of the configured tenant, not on https://localhost.
+    if (this.configuredTenant() && environment.server_url) {
+      return `${new URL(environment.server_url).origin}${ISSUER_PATH}`;
+    }
     const sameOriginIssuer = `${this.originOf(location)}${ISSUER_PATH}`;
     const hostname = location.hostname.toLowerCase();
 
@@ -141,7 +146,18 @@ export class TenantService {
     return `${location.protocol}//${location.hostname}${port}`;
   }
 
+  /** Tenant fixed at build time (`env.tenant`, native app). Only known tenants. */
+  configuredTenant(): string | null {
+    const tenant = environment.tenant?.trim().toLowerCase();
+    return tenant && KNOWN_TENANTS.includes(tenant) ? tenant : null;
+  }
+
   private async _doResolve(): Promise<void> {
+    const configured = this.configuredTenant();
+    if (configured) {
+      this._tenant.set(configured);
+      return;
+    }
     const tenantId = await this.resolveTenantIdFromHostname(window.location.hostname);
     this._tenant.set(tenantId);
   }

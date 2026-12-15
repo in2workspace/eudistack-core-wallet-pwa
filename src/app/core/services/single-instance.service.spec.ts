@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { NavController } from '@ionic/angular';
+import { Capacitor } from '@capacitor/core';
 import { SingleInstanceService } from './single-instance.service';
 import { AuthService } from './auth.service';
 import { PENDING_DEEP_LINK_KEY } from '../constants/deep-link.constants';
@@ -207,6 +208,17 @@ describe('SingleInstanceService', () => {
     sessionStorage.clear();
     setStandaloneMedia(false);
     setNavigatorStandalone(undefined);
+  });
+
+  describe('native app', () => {
+    it('is always the leader and never opens a channel', async () => {
+      jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+      const channelSpy = jest.spyOn(globalThis as any, 'BroadcastChannel');
+
+      await expect(service.elect()).resolves.toBe(true);
+      await expect(service.whenLeaderDecided()).resolves.toBe(true);
+      expect(channelSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('stripBase', () => {

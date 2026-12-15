@@ -74,7 +74,9 @@ export class HttpErrorInterceptor implements HttpInterceptor {
           errorResp.error?.message || errorResp.message || 'Unknown Http error';
         const errStatus = errorResp.status ?? errorResp.error?.status;
 
-        if (pathname.endsWith(WALLET_DISCOVERY_PATH)) {
+        // Not backend errors. Must return before AuthService is injected: during start-up that would fix
+        // its implementation before discovery has chosen the wallet mode.
+        if (pathname.endsWith(WALLET_DISCOVERY_PATH) || pathname.startsWith('/assets/')) {
           this.logHandledSilentlyErrorMsg(errMessage);
           return throwError(() => errorResp);
         }

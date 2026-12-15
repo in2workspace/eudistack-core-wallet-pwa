@@ -16,4 +16,6 @@
   window["env"]["verifier_trust_anchors"] = "";
   window["env"]["issuer_trust_anchors"] = "";
   window["env"]["trusted_issuers"] = "";
+  // Native app only: tenant fixed at build time.
+  window["env"]["tenant"] = "";
 })(this);

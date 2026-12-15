@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TenantService } from './tenant.service';
+import { environment } from 'src/environments/environment';
 import { KNOWN_TENANTS } from '../constants/tenants.constants';
 
 function setHostname(hostname: string, extra?: Partial<Location>): void {
@@ -324,6 +325,31 @@ describe('TenantService', () => {
       setHostname('unknown.eudistack.net');
       const url = service.buildFallbackUrl();
       expect(url).toBe('https://sandbox.eudistack.net/wallet/');
+    });
+  });
+
+  // ── native app build: tenant fixed by env.tenant ───────────────────────────
+
+  describe('native app build (env.tenant)', () => {
+    const original = { tenant: environment.tenant, server_url: environment.server_url };
+    afterEach(() => Object.assign(environment, original));
+
+    it('uses the configured tenant instead of the page host (https://localhost in the APK)', async () => {
+      Object.assign(environment, { tenant: 'CGCOM', server_url: 'https://cgcom.example.net/business-wallet' });
+      setHostname('localhost');
+      await service.resolve();
+      expect(service.tenant()).toBe('cgcom');
+    });
+
+    it('ignores a configured tenant that is not a known one', () => {
+      Object.assign(environment, { tenant: 'unknown-tenant' });
+      expect(service.configuredTenant()).toBeNull();
+    });
+
+    it('points the issuer next to the configured backend', async () => {
+      Object.assign(environment, { tenant: 'cgcom', server_url: 'https://cgcom.example.net/business-wallet' });
+      setHostname('localhost');
+      await expect(service.resolveIssuerBaseUrl()).resolves.toBe('https://cgcom.example.net/issuer');
     });
   });
 });
