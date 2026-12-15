@@ -10,27 +10,23 @@
       </div>
     }
     @case (1) {
+      <!-- The first window depends on the browser (Safari: the system; Chrome and Edge: their own
+           password manager, often in the browser's language), so it is drawn generic. -->
+      <div class="passkey-tour__scene passkey-tour__window">
+        <strong>{{ 'passkey-tour.browser-window' | translate }}</strong>
+        <span class="passkey-tour__window-lines" aria-hidden="true"><span></span><span></span></span>
+        <span class="passkey-tour__window-actions">
+          <span class="passkey-tour__window-option">{{ 'passkey-tour.browser-other' | translate }}</span>
+          <span class="passkey-tour__window-button passkey-tour__pulse">{{ 'passkey-tour.browser-create' | translate }}</span>
+        </span>
+      </div>
+    }
+    @case (2) {
       @if (shown() === 'windows') {
         <div class="passkey-tour__scene passkey-tour__window passkey-tour__window--windows">
           <span class="passkey-tour__window-caption">{{ 'passkey-tour.windows-security' | translate }}</span>
           <strong>{{ 'passkey-tour.windows-hello' | translate }}</strong>
           <span>{{ 'passkey-tour.windows-pin' | translate }}</span>
-          <span class="passkey-tour__pin">
-            @for (d of dots; track d) { <span class="passkey-tour__pin-dot"></span> }
-          </span>
-        </div>
-      } @else {
-        <div class="passkey-tour__scene passkey-tour__window">
-          <ion-icon class="passkey-tour__finger passkey-tour__ring" name="finger-print-outline"></ion-icon>
-          <strong>{{ 'passkey-tour.save-key' | translate }}</strong>
-          <span>{{ 'passkey-tour.window-' + shown() | translate }}</span>
-        </div>
-      }
-    }
-    @case (2) {
-      @if (shown() === 'windows') {
-        <div class="passkey-tour__scene passkey-tour__window passkey-tour__window--windows">
-          <strong>{{ 'passkey-tour.windows-hello' | translate }}</strong>
           <span class="passkey-tour__pin">
             @for (d of dots; track d) { <span class="passkey-tour__pin-dot passkey-tour__pin-dot--typing"></span> }
           </span>

@@ -49,13 +49,24 @@ describe('PasskeyTourComponent ("Mira cómo es")', () => {
     expect(text()).toContain('passkey-tour.switch-to-mac');
   });
 
-  it('shows Windows Hello on Windows', async () => {
+  it('draws the first window generic, because it depends on the browser', async () => {
+    await create('mac');
+    tour.next();
+    fixture.detectChanges();
+
+    expect(text()).toContain('passkey-tour.browser-window');
+    expect(text()).toContain('passkey-tour.browser-create');
+    expect(text()).toContain('passkey-tour.step-1-mac');
+  });
+
+  it('shows Windows Hello on Windows after the browser window', async () => {
     await create('windows');
+    tour.next();
     tour.next();
     fixture.detectChanges();
 
     expect(text()).toContain('passkey-tour.windows-hello');
-    expect(text()).toContain('passkey-tour.step-1-windows');
+    expect(text()).toContain('passkey-tour.step-2-windows');
   });
 
   it('has generic texts and no switch on other equipment', async () => {

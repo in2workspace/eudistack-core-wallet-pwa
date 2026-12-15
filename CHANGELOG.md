@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed (hotfix/cgcom-ux-improvements, pending client approval)
 
+- **The activity detail scrolls again**: "Acreditación presentada" cut the list of shared attributes on a laptop screen. The component host forced `display: block` and overrode Ionic's `.ion-page` layout, so `ion-content` had no height to scroll in.
+- **Darker dim behind every overlay**: `--ion-backdrop-opacity` is 0.5 for the whole wallet (Ionic's default was 0.32 on desktop). The offer panel, the presentation request and the other modals and alerts dim the page the same way.
+- **The passkey tour matches what the browsers show** (checked with Edge on a Mac, 15/12/2026): step 2 is a generic window with a main button ("Crear" or "Create"), because Chrome and Edge open their own password manager first and Safari opens the system window. Step 3 says "Si te lo pide" before Touch ID, Windows Hello or the PIN. The QR tip says to go back and choose another option; Edge has no "Otras opciones" or "este ordenador". New keys `passkey-tour.browser-*`; `save-key`, `window-mac` and `window-other` removed (es, ca, en).
 - **"Abre tu cartera" says less**: one action and two quiet links.
   - The subtitle is gone, because the button already says it. The button names the unlock of this equipment: "Entrar con Touch ID o contraseña" on a Mac (it cannot tell whether the Mac has Touch ID), "Entrar con Windows Hello" on Windows, the generic text elsewhere (`wallet-access.access.passkey-button-mac` / `-windows`).
   - In restricted mode the signup notice is no longer a card with the signup host: it is a prompt and a link ("¿Aún no tienes cartera?" / "Conseguir mi cartera"), as the email link above it. The email prompt is shorter ("¿No tienes aquí tu llave de acceso?"). Without a signup address, one line says the organisation will tell how to get it.

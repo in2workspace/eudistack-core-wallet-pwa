@@ -65,6 +65,45 @@
   }
 }
 
+.passkey-tour__window-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+
+  span {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--auth-border);
+  }
+
+  span + span {
+    width: 70%;
+  }
+}
+
+.passkey-tour__window-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.passkey-tour__window-option {
+  font-size: 12px;
+  color: var(--auth-ink-muted);
+}
+
+.passkey-tour__window-button {
+  padding: 6px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--tour-ink);
+  color: var(--surface-card, #fff);
+  font-weight: 600;
+}
+
 .passkey-tour__window--windows {
   align-items: flex-start;
   text-align: left;

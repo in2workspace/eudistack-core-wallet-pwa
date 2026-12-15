@@ -203,6 +203,12 @@ ion-button.toolbar-but {
   --ion-background-color: var(--surface-page);
 }
 
+// One dim for every overlay (panels, modals, alerts). Ionic's default (0.32 md, 0.3-0.4 ios)
+// left the page behind too readable: the eye went to it instead of the request.
+:root {
+  --ion-backdrop-opacity: 0.5;
+}
+
 .toolbar-padding {
   padding-right: 0.5rem;
 }
