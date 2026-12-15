@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonicModule, ModalController } from '@ionic/angular';
+import { AlertController, IonicModule, ModalController } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../../../core/models/credential-preview';
 
@@ -68,23 +68,12 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
       </div>
     </ion-content>
 
-    <ion-footer class="drawer-footer" *ngIf="!confirmingReject">
+    <ion-footer class="drawer-footer">
       <button type="button" class="btn btn-link" (click)="askReject()">
         {{ 'confirmation.offer.not-mine' | translate }}
       </button>
       <button type="button" class="btn btn-primary" (click)="onAccept()">
         {{ 'confirmation.offer.save' | translate }}
-      </button>
-    </ion-footer>
-    <ion-footer class="drawer-footer" *ngIf="confirmingReject" role="alertdialog"
-      aria-labelledby="reject-title" aria-describedby="reject-body">
-      <strong id="reject-title">{{ 'confirmation.offer.reject-title' | translate: { name: preview.displayName } }}</strong>
-      <span id="reject-body">{{ 'confirmation.offer.reject-body' | translate }}</span>
-      <button type="button" class="btn btn-link" (click)="onReject()">
-        {{ 'confirmation.offer.reject-confirm' | translate }}
-      </button>
-      <button type="button" class="btn btn-primary" (click)="cancelReject()">
-        {{ 'confirmation.offer.back' | translate }}
       </button>
     </ion-footer>
   `,
@@ -238,12 +227,13 @@ export class CredentialConfirmationModalComponent {
 
   animateIn = false;
   formattedExpiration = '';
-  confirmingReject = false;
+  private rejectAlert: HTMLIonAlertElement | undefined;
 
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private modalCtrl: ModalController,
+    private alertCtrl: AlertController,
     private translate: TranslateService,
   ) {}
 
@@ -255,6 +245,7 @@ export class CredentialConfirmationModalComponent {
 
   ionViewWillLeave(): void {
     this.clearDeadline();
+    void this.rejectAlert?.dismiss(null, 'timeout');
   }
 
   /** Booleans and empty values as a person reads them, not as the credential stores them. */
@@ -278,12 +269,22 @@ export class CredentialConfirmationModalComponent {
     this.modalCtrl.dismiss(null, 'close');
   }
 
-  askReject(): void {
-    this.confirmingReject = true;
-  }
-
-  cancelReject(): void {
-    this.confirmingReject = false;
+  /** The same dialog as the share confirmation, over the panel. Closing it in any other way keeps the offer. */
+  async askReject(): Promise<void> {
+    if (this.rejectAlert) return;
+    const alert = await this.alertCtrl.create({
+      header: this.translate.instant('confirmation.offer.reject-title', { name: this.preview.displayName }),
+      message: this.translate.instant('confirmation.offer.reject-body'),
+      buttons: [
+        { text: this.translate.instant('confirmation.offer.back'), role: 'cancel' },
+        { text: this.translate.instant('confirmation.offer.reject-confirm'), role: 'destructive' },
+      ],
+    });
+    this.rejectAlert = alert;
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    this.rejectAlert = undefined;
+    if (role === 'destructive') this.onReject();
   }
 
   onReject(): void {

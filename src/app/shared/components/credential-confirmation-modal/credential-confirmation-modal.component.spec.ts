@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ModalController } from '@ionic/angular';
+import { AlertController, ModalController } from '@ionic/angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { CredentialConfirmationModalComponent } from './credential-confirmation-modal.component';
 import { CredentialPreview } from 'src/app/core/models/credential-preview';
@@ -7,6 +7,9 @@ import { CredentialPreview } from 'src/app/core/models/credential-preview';
 const mockModalController = {
   dismiss: jest.fn(),
 };
+
+const mockAlert = { present: jest.fn(), dismiss: jest.fn(), onDidDismiss: jest.fn() };
+const mockAlertController = { create: jest.fn().mockResolvedValue(mockAlert) };
 
 const BASE_PREVIEW: CredentialPreview = {
   displayName: 'LEAR Credential Employee',
@@ -33,7 +36,7 @@ async function createFixture(preview: CredentialPreview): Promise<ComponentFixtu
   // a fresh ModalController scoped to the component's injector, shadowing a TestBed-level
   // provider override (same pattern as activity-detail.component.spec.ts).
   TestBed.overrideComponent(CredentialConfirmationModalComponent, {
-    add: { providers: [{ provide: ModalController, useValue: mockModalController }] },
+    add: { providers: [{ provide: ModalController, useValue: mockModalController }, { provide: AlertController, useValue: mockAlertController }] },
   });
 
   await TestBed.configureTestingModule({
@@ -118,28 +121,41 @@ describe('CredentialConfirmationModalComponent', () => {
       expect(mockModalController.dismiss).not.toHaveBeenCalledWith(null, 'cancel');
     });
 
-    it('asks for confirmation before rejecting, and can go back', async () => {
+    it.each(['cancel', 'backdrop'])('asks before rejecting and keeps the offer when the dialog closes with %s', async (role) => {
       const fixture = await createFixture(BASE_PREVIEW);
-      const component = fixture.componentInstance;
+      mockAlert.onDidDismiss.mockResolvedValue({ role });
 
-      component.askReject();
-      fixture.detectChanges();
-      expect(component.confirmingReject).toBe(true);
-      expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).not.toBeNull();
-      expect(mockModalController.dismiss).not.toHaveBeenCalled();
+      await fixture.componentInstance.askReject();
 
-      component.cancelReject();
-      expect(component.confirmingReject).toBe(false);
+      const [options] = mockAlertController.create.mock.calls[0];
+      expect(options.header).toBe('confirmation.offer.reject-title');
+      expect(options.buttons.map((b: { role: string }) => b.role)).toEqual(['cancel', 'destructive']);
       expect(mockModalController.dismiss).not.toHaveBeenCalled();
     });
 
     it('dismisses with the cancel role once the rejection is confirmed', async () => {
       const fixture = await createFixture(BASE_PREVIEW);
+      mockAlert.onDidDismiss.mockResolvedValue({ role: 'destructive' });
 
-      fixture.componentInstance.askReject();
-      fixture.componentInstance.onReject();
+      await fixture.componentInstance.askReject();
 
       expect(mockModalController.dismiss).toHaveBeenCalledWith(null, 'cancel');
+    });
+
+    it('closes the open dialog when the panel goes away', async () => {
+      const fixture = await createFixture(BASE_PREVIEW);
+      let close: (v: { role: string }) => void = () => undefined;
+      mockAlert.onDidDismiss.mockReturnValue(new Promise((resolve) => (close = resolve)));
+      const asked = fixture.componentInstance.askReject();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      fixture.componentInstance.ionViewWillLeave();
+
+      expect(mockAlert.dismiss).toHaveBeenCalled();
+      close({ role: 'timeout' });
+      await asked;
+      expect(mockModalController.dismiss).not.toHaveBeenCalled();
     });
   });
 
