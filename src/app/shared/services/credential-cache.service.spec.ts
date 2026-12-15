@@ -325,4 +325,65 @@ describe('CredentialCacheService', () => {
       expect(service.findCredentialsByDcqlQuery(query).map(c => c.id)).toEqual(['employee-w3c']);
     });
   });
+  describe('OID4VP 1.0 claims paths', () => {
+    function employeeWithPowers(power: unknown[]): VerifiableCredential {
+      return makeCredential({
+        id: 'employee',
+        type: ['VerifiableCredential', 'learcredential.employee.sd.1'],
+        credentialSubject: { mandate: { power } } as any,
+      });
+    }
+
+    function queryWithClaims(claims: unknown[]): DcqlQuery {
+      return {
+        credentials: [{
+          id: 'q',
+          format: 'dc+sd-jwt',
+          meta: { vct_values: ['learcredential.employee.sd.1'] },
+          claims,
+        }],
+      } as unknown as DcqlQuery;
+    }
+
+    it('treats null as "any element" of an array, as OID4VP 1.0 writes it', () => {
+      service.setLoaded([employeeWithPowers([{ function: 'Onboarding', action: ['Execute'] }])]);
+      const query = queryWithClaims([
+        { path: ['mandate', 'power', null, 'function'], values: ['Onboarding'] },
+        { path: ['mandate', 'power', null, 'action'], values: ['Execute'] },
+      ]);
+
+      expect(service.findCredentialsByDcqlQuery(query).map(c => c.id)).toEqual(['employee']);
+    });
+
+    it('still requires null-wildcard claims to be met by the same element', () => {
+      service.setLoaded([employeeWithPowers([
+        { function: 'Onboarding', action: ['View'] },
+        { function: 'ProductOffering', action: ['Execute'] },
+      ])]);
+      const query = queryWithClaims([
+        { path: ['mandate', 'power', null, 'function'], values: ['Onboarding'] },
+        { path: ['mandate', 'power', null, 'action'], values: ['Execute'] },
+      ]);
+
+      expect(service.findCredentialsByDcqlQuery(query)).toEqual([]);
+    });
+
+    it('matches a standalone claim whose path holds a null wildcard', () => {
+      service.setLoaded([employeeWithPowers([{ function: 'Onboarding' }])]);
+      const query = queryWithClaims([{ path: ['mandate', 'power', null] }]);
+
+      expect(service.findCredentialsByDcqlQuery(query).map(c => c.id)).toEqual(['employee']);
+    });
+
+    it('reads a numeric path element as an array index', () => {
+      service.setLoaded([employeeWithPowers([{ function: 'ProductOffering' }, { function: 'Onboarding' }])]);
+
+      expect(service.findCredentialsByDcqlQuery(
+        queryWithClaims([{ path: ['mandate', 'power', 1, 'function'], values: ['Onboarding'] }]),
+      ).map(c => c.id)).toEqual(['employee']);
+      expect(service.findCredentialsByDcqlQuery(
+        queryWithClaims([{ path: ['mandate', 'power', 0, 'function'], values: ['Onboarding'] }]),
+      )).toEqual([]);
+    });
+  });
 });

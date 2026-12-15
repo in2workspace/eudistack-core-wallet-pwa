@@ -53,7 +53,16 @@ describe('IssuerMetadataCacheService', () => {
     TestBed.configureTestingModule({
       providers: [
         IssuerMetadataCacheService,
-        { provide: Storage, useValue: { create: storageCreate, get: storageGet, set: storageSet } },
+        {
+          provide: Storage,
+          useValue: {
+            create: storageCreate,
+            get: storageGet,
+            set: storageSet,
+            keys: jest.fn(async () => Array.from(store.keys())),
+            remove: jest.fn(async (key: string) => store.delete(key)),
+          },
+        },
         { provide: HttpClient, useValue: { get: httpGet } },
       ],
     });
@@ -115,6 +124,38 @@ describe('IssuerMetadataCacheService', () => {
 
       expect(store.get('known-issuers')).toEqual([ISSUER]);
       expect(storageSet).not.toHaveBeenCalledWith('known-issuers', expect.anything());
+    });
+  });
+
+  describe('registerIssuerMetadata', () => {
+    it('stores the issuer metadata and the known issuer without any credential mapping', async () => {
+      const metadata = buildIssuerMetadata({ c1: { format: 'dc+sd-jwt' } });
+
+      await service.registerIssuerMetadata(ISSUER, metadata);
+
+      expect((store.get('issuer-meta:' + ISSUER) as { metadata: unknown }).metadata).toBe(metadata);
+      expect(store.get('known-issuers')).toEqual([ISSUER]);
+      expect(Array.from(store.keys()).some(k => k.startsWith('cred-issuer:'))).toBe(false);
+    });
+  });
+
+  describe('purgePendingMappings', () => {
+    it('deletes the pending-<date> mappings and keeps the real ones', async () => {
+      store.set('cred-issuer:pending-1714521600000', { issuerUrl: ISSUER, configId: 'c1' });
+      store.set('cred-issuer:pending-1714521600001', { issuerUrl: ISSUER, configId: 'c1' });
+      store.set('cred-issuer:urn:uuid:cred-1', { issuerUrl: ISSUER, configId: 'c1' });
+
+      await service.purgePendingMappings();
+
+      expect(Array.from(store.keys())).toEqual(['cred-issuer:urn:uuid:cred-1']);
+    });
+
+    it('runs when the stale metadata is refreshed on start', async () => {
+      store.set('cred-issuer:pending-1714521600000', { issuerUrl: ISSUER, configId: 'c1' });
+
+      await service.refreshStaleMetadata();
+
+      expect(store.has('cred-issuer:pending-1714521600000')).toBe(false);
     });
   });
 

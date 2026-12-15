@@ -32,6 +32,7 @@ import { tenantInitializer } from './app/core/initializers/tenant.initializer';
 import { TRANSLATION_ENGINE } from './app/core/ports/translation-engine.port';
 import { BrowserTranslatorEngineAdapter } from './app/core/adapters/browser-translator-engine.adapter';
 import { UiTextTranslationService } from './app/core/services/ui-text-translation.service';
+import { showBootstrapError } from './app/core/utils/bootstrap-error.util';
 
 function initializeTheme(themeService: ThemeService): () => Promise<void> {
   return () => themeService.load();
@@ -145,4 +146,8 @@ bootstrapApplication(AppComponent, {
       registrationStrategy: 'registerImmediately',
     }),
   ],
-}).catch(err => console.error(err));
+}).catch(err => {
+  console.error(err);
+  // A failed start-up shows a message instead of a blank page.
+  showBootstrapError();
+});

@@ -70,6 +70,12 @@
     color: #B45309;
   }
 
+  // The issuer signature could not be tied to a trusted issuer.
+  &--unverified {
+    background: #FEF3C7;
+    color: #B45309;
+  }
+
   &--revoked {
     background: #FEE2E2;
     color: #B91C1C;
@@ -336,6 +342,10 @@
   &--invalid {
     color: var(--status-error, #DC2626);
   }
+
+  &--unknown {
+    color: #B45309;
+  }
 }
 
 @keyframes shield-pop {
@@ -394,6 +404,11 @@
 
   &--failed {
     color: var(--status-error, #DC2626);
+  }
+
+  // A check that could not be completed is not a pass.
+  &--unknown {
+    color: #B45309;
   }
 }
 

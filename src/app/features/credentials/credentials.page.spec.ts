@@ -1,4 +1,5 @@
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { PresentationRequestStore } from 'src/app/core/protocol/oid4vp/presentation-request.store';
 import { By } from '@angular/platform-browser';
 import { Router, ActivatedRoute } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -24,6 +25,7 @@ import { CredentialStatusCheckService } from 'src/app/core/services/credential-s
 import { ServerSessionDataService } from 'src/app/core/services/server-session-data.service';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
 import { CredentialVerificationService } from 'src/app/core/services/credential-verification.service';
+import { IssuerSignatureService } from 'src/app/core/services/issuer-signature.service';
 import { CameraLogsService } from 'src/app/shared/services/camera-logs.service';
 import { Oid4vciEngineService } from 'src/app/core/protocol/oid4vci/oid4vci.engine.service';
 import { StorageService } from 'src/app/shared/services/storage.service';
@@ -168,10 +170,17 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         { provide: CredentialPreviewBuilderService, useValue: { buildPreview: jest.fn() } },
         { provide: CredentialDecisionService, useValue: { showDecisionDialog: jest.fn(), showTempMessage: jest.fn() } },
         { provide: IssuerNotificationService, useValue: { notifyIssuer: jest.fn().mockReturnValue(of(null)) } },
-        { provide: IssuerMetadataCacheService, useValue: { registerIssuance: jest.fn().mockResolvedValue(undefined) } },
+        {
+          provide: IssuerMetadataCacheService,
+          useValue: {
+            registerIssuance: jest.fn().mockResolvedValue(undefined),
+            registerIssuerMetadata: jest.fn().mockResolvedValue(undefined),
+          },
+        },
         { provide: ActivityService, useValue: { log: jest.fn() } },
         { provide: HapticService, useValue: { notification: jest.fn(), impact: jest.fn().mockResolvedValue(undefined) } },
         { provide: CredentialVerificationService, useValue: { isRevoked: jest.fn().mockResolvedValue('not-revoked') } },
+        { provide: IssuerSignatureService, useValue: { verifyCredential: jest.fn().mockResolvedValue({ status: 'trusted' }) } },
         { provide: CredentialStatusCheckService, useValue: mockStatusCheck },
         { provide: ServerSessionDataService, useValue: mockSessionData },
         { provide: WalletDiscoveryService, useValue: mockDiscovery },
@@ -211,7 +220,7 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       (component as any).verifiablePresentationFlow(vpQrCode);
       tick();
 
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
     }));
 
     it('should show error alert after navigation completes', fakeAsync(() => {
@@ -247,6 +256,17 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         ['/tabs/vc-selector/'],
         expect.objectContaining({ queryParams: expect.any(Object) })
       );
+    }));
+
+    it('passes only a one-time requestId to the selector, never the request or the credentials', fakeAsync(() => {
+      (component as any).verifiablePresentationFlow(vpQrCode);
+      tick();
+
+      const call = (mockRouter.navigate as jest.Mock).mock.calls.find(([cmd]) => cmd[0] === '/tabs/vc-selector/');
+      const queryParams = call[1].queryParams;
+      expect(Object.keys(queryParams)).toEqual(['requestId']);
+      const pending = TestBed.inject(PresentationRequestStore).take(queryParams.requestId);
+      expect(pending?.credentialIds).toEqual([mockValidVc.id]);
     }));
   });
 
@@ -456,13 +476,13 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       expect(mockToastServiceHandler.showErrorAlertByTranslateLabel).not.toHaveBeenCalled();
     }));
 
-    it('still returns to the credentials list after an engine failure', fakeAsync(() => {
+    it('does not move the user to another screen a second later after an engine failure', fakeAsync(() => {
       performOid4vciFlow.mockRejectedValue(new CredentialOfferExpiredError());
 
       (component as any).credentialActivationFlow('https://issuer.example/credential-offer/abc');
-      tick(1000);
+      tick(5000);
 
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
     }));
 
     it('keeps the generic alert for failures after the engine (e.g. finalize)', fakeAsync(() => {
@@ -735,18 +755,18 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
   });
 
   describe('handleContentExecutionError', () => {
-    it('should show the failed-qr toast and navigate back to /tabs/credentials after 1s', fakeAsync(() => {
+    it('should show the failed-qr toast and schedule no redirect', fakeAsync(() => {
       // Arrange
       jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
       // Act
       (component as unknown as { handleContentExecutionError: (e: Error) => void })
         .handleContentExecutionError(new Error('boom'));
-      tick(1000);
+      tick(5000);
 
       // Assert
       expect(mockToastServiceHandler.showErrorAlertByTranslateLabel).toHaveBeenCalledWith('errors.failed-qr-process');
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
     }));
   });
 
@@ -804,7 +824,8 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       activity = TestBed.inject(ActivityService) as any;
     });
 
-    it('saves a deferred (202) credential without asking the user', fakeAsync(() => {
+    // The user accepted the issuer before the offer was redeemed (covered in the engine spec).
+    it('saves a deferred (202) credential without a preview dialog', fakeAsync(() => {
       engine.performOid4vciFlow.mockResolvedValue(
         flowResult({ credentialResponseWithStatus: { statusCode: 202, credentialResponse: {} } })
       );
@@ -924,7 +945,96 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       tick(1000);
 
       expect(mockToastServiceHandler.showErrorAlertByTranslateLabel).not.toHaveBeenCalled();
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
     }));
+  });
+
+  describe('a consumed offer or request leaves the URL and the history', () => {
+    beforeEach(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    });
+
+    it('replaces the URL of a credential offer before running it', () => {
+      const activationFlow = jest
+        .spyOn(component as unknown as { credentialActivationFlow: () => void }, 'credentialActivationFlow')
+        .mockImplementation();
+      component.credentialOfferUri = 'https://issuer.example/credential-offer/abc';
+
+      (component as any).runPendingProtocolFlow();
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
+      expect(activationFlow).toHaveBeenCalledWith('https://issuer.example/credential-offer/abc');
+    });
+
+    it('replaces the URL of an authorization request before running it', () => {
+      const presentationFlow = jest
+        .spyOn(component as unknown as { verifiablePresentationFlow: () => void }, 'verifiablePresentationFlow')
+        .mockImplementation();
+      (component as unknown as { authorizationRequest: string }).authorizationRequest = vpQrCode;
+
+      (component as any).runPendingProtocolFlow();
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
+      expect(presentationFlow).toHaveBeenCalledWith(vpQrCode);
+    });
+
+    it('does not touch the URL when there is no flow to run', () => {
+      (component as any).runPendingProtocolFlow();
+
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('returns to the list without adding a history entry after an issuance', fakeAsync(() => {
+      (component as any).handleActivationSuccess().subscribe();
+      tick();
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
+    }));
+  });
+
+  describe('the loader after an issuance', () => {
+    it('is removed even when reloading the list fails', fakeAsync(() => {
+      const loader = TestBed.inject(LoaderService) as unknown as { addLoadingProcess: jest.Mock; removeLoadingProcess: jest.Mock };
+      mockWalletService.refreshCredentials.mockReturnValue(throwError(() => new Error('reload failed')));
+
+      (component as any).handleActivationSuccess().subscribe({ error: () => undefined });
+      tick();
+
+      expect(loader.addLoadingProcess).toHaveBeenCalledTimes(1);
+      expect(loader.removeLoadingProcess).toHaveBeenCalledTimes(1);
+    }));
+
+    it('is removed when the navigation fails', fakeAsync(() => {
+      const loader = TestBed.inject(LoaderService) as unknown as { removeLoadingProcess: jest.Mock };
+      mockRouter.navigate.mockRejectedValue(new Error('navigation failed'));
+
+      (component as any).handleActivationSuccess().subscribe({ error: () => undefined });
+      tick();
+
+      expect(loader.removeLoadingProcess).toHaveBeenCalledTimes(1);
+    }));
+
+    it('is not shown until the result is subscribed to', () => {
+      const loader = TestBed.inject(LoaderService) as unknown as { addLoadingProcess: jest.Mock };
+
+      (component as any).handleActivationSuccess();
+
+      expect(loader.addLoadingProcess).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('issuer metadata after an accepted issuance', () => {
+    it('caches the issuer metadata without a pending-<date> credential mapping', () => {
+      const cache = TestBed.inject(IssuerMetadataCacheService) as unknown as {
+        registerIssuance: jest.Mock;
+        registerIssuerMetadata: jest.Mock;
+      };
+      const issuerMetadata = { credentialIssuer: 'https://issuer.example', credential_configurations_supported: {} };
+
+      (component as any).registerIssuerMetadata({ issuerMetadata, credentialConfigurationId: 'c1' });
+
+      expect(cache.registerIssuerMetadata).toHaveBeenCalledWith('https://issuer.example', issuerMetadata);
+      expect(cache.registerIssuance).not.toHaveBeenCalled();
+    });
   });
 });

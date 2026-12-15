@@ -11,6 +11,9 @@ interface Window {
       oid4vci_redirect_uri?: string;
       wia?: string;
       wia_instance_key_jwk?: string;
+      verifier_trust_anchors?: string;
+      issuer_trust_anchors?: string;
+      trusted_issuers?: string;
     };
   }
 

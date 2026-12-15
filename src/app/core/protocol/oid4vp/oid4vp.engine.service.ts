@@ -15,6 +15,8 @@ import { CredentialCacheService } from 'src/app/shared/services/credential-cache
 import { ActivityService } from 'src/app/core/services/activity.service';
 import { didKeyToJwk } from '../../utils/did-key.utils';
 import { resolveCounterpartyName } from 'src/app/shared/utils/activity-format.util';
+import { DisclosureSelectionService } from './disclosure-selection.service';
+import { LoggerService } from '../../services/logger.service';
 
 @Injectable({
   providedIn: 'root'
@@ -28,53 +30,60 @@ export class Oid4vpEngineService {
   private readonly walletService = inject(WalletService);
   private readonly credentialCacheService = inject(CredentialCacheService);
   private readonly activityService = inject(ActivityService);
+  private readonly disclosureSelection = inject(DisclosureSelectionService);
+  // No credential, claim, token or key material in logs; debug/info are off in production.
+  private readonly logger = inject(LoggerService);
 
   public async buildVerifiablePresentationWithSelectedVCs(selectorResponse: VCReply): Promise<void> {
-    console.info('Starting OID4VP flow.');
+    this.logger.info('Starting OID4VP flow.');
 
     return this.loaderHandledFlowService.run({
       logPrefix: '[Oid4vpEngine]',
       errorToTranslationKey: (e) => this.errorToTranslationKey(e),
       fn: async () => {
-        console.debug('[OID4VP] Step 1: Getting signed VC from credential...');
+        this.logger.debug('[OID4VP] Step 1: Getting signed VC from credential...');
         const selectedVC = this.extractSignedVcJwt(selectorResponse);
-        console.debug('[OID4VP] Step 1 OK: Got signed VC');
+        this.logger.debug('[OID4VP] Step 1 OK: Got signed VC');
 
-        console.debug('[OID4VP] Step 2: Parsing VC JWT payload...');
+        this.logger.debug('[OID4VP] Step 2: Parsing VC JWT payload...');
         const credentialPayload = this.extractJwtPayloadOrThrow(selectedVC, 'Selected credential JWT payload could not be parsed');
-        console.debug('[OID4VP] Step 2 OK: Parsed payload. Keys:', Object.keys(credentialPayload));
+        this.logger.debug('[OID4VP] Step 2 OK: Parsed payload');
 
-        console.debug('[OID4VP] Step 3: Resolving holder JWK...');
+        this.logger.debug('[OID4VP] Step 3: Resolving holder JWK...');
         const holderJwk = await this.resolveHolderJwk(credentialPayload);
         if (!holderJwk) {
-          console.error('[OID4VP] FAIL: Cannot resolve holder JWK. cnf=', credentialPayload?.cnf, 'Full payload=', credentialPayload);
+          this.logger.error('[OID4VP] FAIL: Cannot resolve holder JWK');
           throw new Oid4vpError('Missing holder key in selected credential (no cnf.jwk, cnf.kid, or mandate.mandatee.id)', {
             translationKey: 'errors.credential-validation-failed',
           });
         }
-        console.debug('[OID4VP] Step 3 OK: holder JWK resolved');
+        this.logger.debug('[OID4VP] Step 3 OK: holder JWK resolved');
 
         if (this.sdJwtParser.isSdJwt(selectedVC)) {
-          console.debug('[OID4VP] Detected SD-JWT credential, using KB-JWT presentation.');
-          await this.presentSdJwt(selectedVC, holderJwk, selectorResponse);
-          await this.logPresentedActivity(selectorResponse, this.deriveSharedAttributeNames(selectedVC));
+          this.logger.debug('[OID4VP] Detected SD-JWT credential, using KB-JWT presentation.');
+          // Reveal only the claims the verifier asked for (all of them when it names none).
+          const requestedPaths = this.disclosureSelection.requestedClaimPaths(
+            selectorResponse.dcqlQuery, selectorResponse.selectedVcList[0]);
+          const presentedSdJwt = this.disclosureSelection.filterPresentation(selectedVC, requestedPaths);
+          await this.presentSdJwt(presentedSdJwt, holderJwk, selectorResponse);
+          await this.logPresentedActivity(selectorResponse, this.deriveSharedAttributeNames(presentedSdJwt));
         } else {
-          console.debug('[OID4VP] Step 4: Checking credentialSubject.id...');
+          this.logger.debug('[OID4VP] Step 4: Checking credentialSubject.id...');
           const credentialSubjectId = credentialPayload?.vc?.credentialSubject?.id   // VCDM 1.1 (vc wrapper)
             ?? credentialPayload?.credentialSubject?.id                              // VCDM 2.0 (no vc wrapper)
             ?? credentialPayload?.sub;                                               // JWT sub claim fallback
           if (!credentialSubjectId) {
-            console.error('[OID4VP] FAIL: Missing holder id. vc=', credentialPayload?.vc, 'credentialSubject=', credentialPayload?.credentialSubject);
+            this.logger.error('[OID4VP] FAIL: Missing holder id');
             throw new Oid4vpError('Missing holder id in selected credential', {
               translationKey: 'errors.credential-validation-failed',
             });
           }
-          console.debug('[OID4VP] Step 4 OK: credentialSubject.id=', credentialSubjectId);
+          this.logger.debug('[OID4VP] Step 4 OK: credentialSubject.id present');
           await this.presentJwtVc(selectedVC, credentialSubjectId, holderJwk, selectorResponse);
           await this.logPresentedActivity(selectorResponse);
         }
 
-        console.info('OID4VP flow completed successfully.');
+        this.logger.info('OID4VP flow completed successfully.');
       }});
   }
 
@@ -102,18 +111,18 @@ export class Oid4vpEngineService {
       nonce: selectorResponse.nonce,
     };
 
-    console.debug('[OID4VP] Step 5: Resolving signing key...');
+    this.logger.debug('[OID4VP] Step 5: Resolving signing key...');
     const thumbprint = await this.keyStorageProvider.computeJwkThumbprint(publicKey);
     const keyId = await this.findKeyId(thumbprint, selectorResponse);
-    console.debug('[OID4VP] Step 5 OK: keyId resolved');
+    this.logger.debug('[OID4VP] Step 5 OK: keyId resolved');
 
-    console.debug('[OID4VP] Step 6: Signing VP JWT...');
+    this.logger.debug('[OID4VP] Step 6: Signing VP JWT...');
     const signedVpJwt = await this.signJwt({ alg: 'ES256', typ: 'JWT', kid: thumbprint, jwk: publicKey }, vpJwtPayload, keyId);
-    console.debug('[OID4VP] Step 6 OK: VP signed');
+    this.logger.debug('[OID4VP] Step 6 OK: VP signed');
 
     const vpToken = this.createJwtVcVpToken(signedVpJwt, selectorResponse);
 
-    console.debug('[OID4VP] Step 7: Posting auth response to', selectorResponse.redirectUri);
+    this.logger.debug('[OID4VP] Step 7: Posting auth response to', selectorResponse.redirectUri);
     await this.postAuthorizationResponse(selectorResponse.redirectUri, selectorResponse.state, vpToken);
   }
 
@@ -124,11 +133,11 @@ export class Oid4vpEngineService {
     publicKey: JsonWebKey,
     selectorResponse: VCReply
   ): Promise<void> {
-    console.debug('[OID4VP-SDJWT] Resolving signing key...');
+    this.logger.debug('[OID4VP-SDJWT] Resolving signing key...');
     const thumbprint = await this.keyStorageProvider.computeJwkThumbprint(publicKey);
     const keyId = await this.findKeyId(thumbprint, selectorResponse);
 
-    console.debug('[OID4VP-SDJWT] Building KB-JWT...');
+    this.logger.debug('[OID4VP-SDJWT] Building KB-JWT...');
     const sdHash = await this.computeSdHash(sdJwtCompact);
     const aud = selectorResponse.clientId ?? selectorResponse.redirectUri;
     const iat = Math.floor(Date.now() / 1000);
@@ -137,7 +146,7 @@ export class Oid4vpEngineService {
     const kbJwtPayload = { iat, aud, nonce: selectorResponse.nonce, sd_hash: sdHash };
 
     const kbJwt = await this.signJwt(kbJwtHeader, kbJwtPayload, keyId);
-    console.debug('[OID4VP-SDJWT] KB-JWT signed');
+    this.logger.debug('[OID4VP-SDJWT] KB-JWT signed');
 
     // SD-JWT presentation: <issuer-jwt>~<disc1>~...~<kb-jwt>
     // sdJwtCompact already ends with '~', so just append kbJwt
@@ -145,7 +154,7 @@ export class Oid4vpEngineService {
 
     const vpToken = this.createSdJwtVpToken(sdJwtPresentation, selectorResponse);
 
-    console.debug('[OID4VP-SDJWT] Posting auth response to', selectorResponse.redirectUri);
+    this.logger.debug('[OID4VP-SDJWT] Posting auth response to', selectorResponse.redirectUri);
     await this.postAuthorizationResponse(selectorResponse.redirectUri, selectorResponse.state, vpToken);
   }
 
@@ -177,28 +186,8 @@ export class Oid4vpEngineService {
 
   private resolveMatchedCredentialQueryId(selectorResponse: VCReply, format: string): string {
     const dcqlQuery = selectorResponse.dcqlQuery!;
-    const selectedVc = selectorResponse.selectedVcList[0];
-
-    for (const credQuery of dcqlQuery.credentials) {
-      if (credQuery.format !== format) continue;
-
-      if (format === 'jwt_vc_json') {
-        const credDef = credQuery.meta?.['credential_definition'] as Record<string, unknown> | undefined;
-        const requiredTypes = credDef?.['type'] as string[] | undefined;
-        if (!requiredTypes || requiredTypes.every(t => selectedVc?.type?.includes(t as any))) {
-          return credQuery.id;
-        }
-      }
-
-      if (format === 'dc+sd-jwt') {
-        const vctValues = credQuery.meta?.['vct_values'] as string[] | undefined;
-        if (!vctValues || selectedVc?.type?.some((t: string) => vctValues.includes(t))) {
-          return credQuery.id;
-        }
-      }
-    }
-
-    return dcqlQuery.credentials[0]?.id ?? 'default';
+    const matched = this.disclosureSelection.findCredentialQuery(dcqlQuery, selectorResponse.selectedVcList[0], format);
+    return matched?.id ?? dcqlQuery.credentials[0]?.id ?? 'default';
   }
 
   // ── Shared helpers ─────────────────────────────────────────────────
@@ -224,8 +213,8 @@ export class Oid4vpEngineService {
       return Object.keys(payload).filter(
         (name) => !REGISTERED_CLAIMS.has(name) && !name.startsWith('_sd')
       );
-    } catch (e: unknown) {
-      console.warn('[OID4VP] Could not derive shared attribute names, degrading to EC-01', e);
+    } catch {
+      this.logger.warn('[OID4VP] Could not derive shared attribute names, degrading to EC-01');
       return [];
     }
   }
@@ -256,8 +245,8 @@ export class Oid4vpEngineService {
     const keyId = selectorResponse.selectedVcList[0]?.holder_key_id
       ?? await this.keyStorageProvider.resolveKeyIdByKid(thumbprint);
     if (!keyId) {
-      console.error('[OID4VP] FAIL: No local key for thumbprint=', thumbprint);
-      throw new Oid4vpError(`No local key found for kid=${thumbprint}`, {
+      this.logger.error('[OID4VP] FAIL: No local key for the credential holder key');
+      throw new Oid4vpError('No local key found for the credential holder key', {
         translationKey: 'errors.key-not-found',
       });
     }

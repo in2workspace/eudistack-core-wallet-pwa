@@ -273,16 +273,14 @@ describe('SingleInstanceService', () => {
       expect(sessionStorage.getItem(PENDING_DEEP_LINK_KEY)).toBe('/protocol/callback?code=abc');
     });
 
-    it('navigates to /tabs/vc-selector deep-link when logged in', () => {
+    it('does not forward /tabs/vc-selector links: the selector only opens from a validated request', () => {
       (service as any).handleMessage({
         type: 'NAVIGATE',
         tabId: 'other-tab',
-        url: '/wallet/tabs/vc-selector?authorization_request=openid4vp%3A%2F%2F',
+        url: '/wallet/tabs/vc-selector?executionResponse=%7B%7D',
       });
 
-      expect(routerMock.navigateByUrl).toHaveBeenCalledWith(
-        '/tabs/vc-selector?authorization_request=openid4vp%3A%2F%2F'
-      );
+      expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
     });
 
     it('navigates to /tabs/credentials deep-link when logged in', () => {

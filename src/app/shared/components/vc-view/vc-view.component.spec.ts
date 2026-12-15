@@ -14,6 +14,7 @@ import { SupportChannelService } from 'src/app/core/services/support-channel.ser
 import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 import { CredentialVerificationService } from 'src/app/core/services/credential-verification.service';
 import { CredentialCacheService } from 'src/app/shared/services/credential-cache.service';
+import { IssuerSignatureService } from 'src/app/core/services/issuer-signature.service';
 import { convertToParamMap, Router } from '@angular/router';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -40,6 +41,9 @@ class CredentialVerificationServiceMock {
   runCheck = jest.fn().mockResolvedValue({ key: 'test', status: 'passed' });
 }
 
+// The card asks for the issuer signature; trusted unless a test says otherwise.
+const issuerSignatureMock = { verifyCredential: jest.fn() };
+
 class ActivatedRouteMock {
   private readonly _queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
   public readonly queryParamMap = this._queryParamMap$.asObservable();
@@ -57,6 +61,7 @@ describe('VcViewComponent', () => {
   let router: Router;
 
   beforeEach(async () => {
+    issuerSignatureMock.verifyCredential.mockReset().mockResolvedValue({ status: 'trusted' });
     await TestBed.configureTestingModule({
       imports: [
         RouterTestingModule.withRoutes([{path:'tabs/credentials', component:CallbackPage}]),
@@ -71,6 +76,7 @@ describe('VcViewComponent', () => {
         { provide: WalletService, useClass: WalletServiceMock },
         { provide: CredentialDisplayService, useClass: CredentialDisplayServiceMock },
         { provide: CredentialVerificationService, useClass: CredentialVerificationServiceMock },
+        { provide: IssuerSignatureService, useValue: issuerSignatureMock },
         { provide: ActivatedRoute, useClass: ActivatedRouteMock },
       ],
     }).compileComponents();
@@ -581,6 +587,28 @@ describe('VcViewComponent', () => {
       expect(component.statusUnchecked()).toBe(false);
     });
 
+    it('names the check that could not be completed in the notification', async () => {
+      const toastSpy = jest.spyOn((component as any).toastService, 'showInfoToastByTranslateLabel').mockImplementation(() => {});
+      const cache = TestBed.inject(CredentialCacheService);
+      verificationService.getCheckKeys.mockReturnValue(['issuer', 'status']);
+
+      verificationService.runCheck.mockImplementation(async (key: string) => key === 'issuer'
+        ? { key, status: 'error', detail: 'verification.detail-issuer-untrusted' }
+        : { key, status: 'passed' });
+      await component.verifyCredential();
+      expect(toastSpy).toHaveBeenLastCalledWith('verification.result-issuer-unverified', 5000, 'warning');
+      expect(cache.uncheckedStatusIds().has('testId')).toBe(false);
+
+      (component as any).verifyLocked = false;
+      verificationService.runCheck.mockImplementation(async (key: string) => key === 'issuer'
+        ? { key, status: 'passed' }
+        : { key, status: 'error', detail: 'verification.detail-no-status-list' });
+      await component.verifyCredential();
+      expect(toastSpy).toHaveBeenLastCalledWith('verification.result-no-status-list', 5000, 'warning');
+      // No status list is not "the list did not answer": no last-known-status notice.
+      expect(cache.uncheckedStatusIds().has('testId')).toBe(false);
+    });
+
     it('should end as "invalid" and persist REVOKED when the status check confirms revocation', async () => {
       // Arrange
       verificationService.getCheckKeys.mockReturnValue(['status']);
@@ -931,15 +959,71 @@ describe('VcViewComponent', () => {
       expect(rowValue('issuer')).toBe('');
     });
 
-    it('prefers an executed check, otherwise mirrors the badge tone', () => {
+    it('prefers an executed check, otherwise mirrors the badge tone', async () => {
       component.verificationChecks = [{ key: 'issuance', status: 'failed' } as any];
       expect(component.verificationRows.find(r => r.key === 'issuance')?.status).toBe('failed');
 
       component.verificationChecks = [];
+      await fixture.whenStable();
       expect(component.verificationRows.every(r => r.status === 'passed')).toBe(true);
 
       withCredential({ lifeCycleStatus: 'REVOKED' });
-      expect(component.verificationRows.every(r => r.status === 'failed')).toBe(true);
+      await fixture.whenStable();
+      // The issuer row follows the issuer signature: a revoked credential can be genuine.
+      const rows = component.verificationRows;
+      expect(rows.filter(r => r.key !== 'issuer').every(r => r.status === 'failed')).toBe(true);
+      expect(rows.find(r => r.key === 'issuer')?.status).toBe('passed');
+    });
+  });
+
+  describe('issuer signature', () => {
+    const settle = async (status: string) => {
+      issuerSignatureMock.verifyCredential.mockResolvedValue({ status });
+      componentRef.setInput('credentialInput$', { ...component.credentialInput$(), id: `id-${status}` });
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const issuerRow = () => component.verificationRows.find(r => r.key === 'issuer')?.status;
+
+    it('says "verified" only for a valid signature by a trusted issuer', async () => {
+      await settle('trusted');
+      expect(component.statusBadge()).toEqual({ label: 'vc-view.badge-verified', tone: 'verified' });
+      expect(issuerRow()).toBe('passed');
+    });
+
+    it('shows an unverified issuer instead of "verified"', async () => {
+      for (const status of ['untrusted', 'unverifiable']) {
+        await settle(status);
+        expect(component.statusBadge()).toEqual({ label: 'vc-view.badge-unverified', tone: 'unverified' });
+        expect(issuerRow()).toBe('unknown');
+      }
+    });
+
+    it('flags a forged signature', async () => {
+      await settle('invalid');
+      expect(component.statusBadge()).toEqual({ label: 'vc-view.badge-signature-invalid', tone: 'revoked' });
+      expect(issuerRow()).toBe('failed');
+    });
+
+    it('shows no badge while the signature is being checked', () => {
+      issuerSignatureMock.verifyCredential.mockReturnValue(new Promise(() => undefined));
+      componentRef.setInput('credentialInput$', { ...component.credentialInput$(), id: 'pending' });
+      fixture.detectChanges();
+      expect(component.statusBadge()).toBeNull();
+      expect(issuerRow()).toBe('idle');
+    });
+
+    it('keeps revoked and expired ahead of the signature result', async () => {
+      issuerSignatureMock.verifyCredential.mockResolvedValue({ status: 'untrusted' });
+      componentRef.setInput('credentialInput$', { ...component.credentialInput$(), lifeCycleStatus: 'REVOKED' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.statusBadge()?.tone).toBe('revoked');
+    });
+
+    it('never shows a check that could not be completed with a green tick', () => {
+      component.verificationChecks = [{ key: 'status', status: 'error', detail: 'verification.detail-no-status-list' }];
+      expect(component.verificationRows.find(r => r.key === 'status')?.status).toBe('unknown');
     });
   });
 

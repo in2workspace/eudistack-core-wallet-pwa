@@ -600,5 +600,20 @@ describe('WalletService', () => {
       expect(req.request.withCredentials).toBe(true);
       req.flush('ok');
     });
+
+    it.each([
+      ['the wallet backend', `${environment.server_url}${SERVER_PATH.CREDENTIALS}`],
+      ['the wallet app origin', `${window.location.origin}/business-wallet/api/v1/anything`],
+      ['an unparseable address', 'not a url'],
+    ])('refuses to post the presentation to %s', (_label, uri, done?: jest.DoneCallback) => {
+      service.postOid4vpAuthorizationResponse(uri, 'state-1', 'vp-token-1').subscribe({
+        next: () => done!.fail('should not post'),
+        error: (e: Error) => {
+          expect(e.message).toContain('wallet itself');
+          done!();
+        },
+      });
+      httpTestingController.expectNone(() => true);
+    });
   });
 });

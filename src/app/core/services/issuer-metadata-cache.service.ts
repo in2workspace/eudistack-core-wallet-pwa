@@ -17,6 +17,8 @@ interface CredentialIssuerMapping {
 const KNOWN_ISSUERS_KEY = 'known-issuers';
 const ISSUER_META_PREFIX = 'issuer-meta:';
 const CRED_ISSUER_PREFIX = 'cred-issuer:';
+/** Legacy placeholder mappings; they never matched a credential. */
+const PENDING_MAPPING_PREFIX = `${CRED_ISSUER_PREFIX}pending-`;
 const STALE_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 
 /** Maps backend CredentialFormats enum names to OID4VCI protocol format strings. */
@@ -48,21 +50,33 @@ export class IssuerMetadataCacheService {
     configId: string,
     metadata: CredentialIssuerMetadata
   ): Promise<void> {
-    await this.ensureInit();
-
-    // Store full issuer metadata
-    const cached: CachedIssuerMetadata = { metadata, fetchedAt: Date.now() };
-    await this.storage.set(`${ISSUER_META_PREFIX}${issuerUrl}`, cached);
+    await this.registerIssuerMetadata(issuerUrl, metadata);
 
     // Store credential → issuer mapping
     const mapping: CredentialIssuerMapping = { issuerUrl, configId };
     await this.storage.set(`${CRED_ISSUER_PREFIX}${credentialId}`, mapping);
+  }
 
-    // Track known issuers
+  /** Stores the issuer metadata without a credential mapping (the display looks it up by type). */
+  async registerIssuerMetadata(issuerUrl: string, metadata: CredentialIssuerMetadata): Promise<void> {
+    await this.ensureInit();
+
+    const cached: CachedIssuerMetadata = { metadata, fetchedAt: Date.now() };
+    await this.storage.set(`${ISSUER_META_PREFIX}${issuerUrl}`, cached);
+
     const knownIssuers: string[] = (await this.storage.get(KNOWN_ISSUERS_KEY)) ?? [];
     if (!knownIssuers.includes(issuerUrl)) {
       knownIssuers.push(issuerUrl);
       await this.storage.set(KNOWN_ISSUERS_KEY, knownIssuers);
+    }
+  }
+
+  /** Deletes legacy `pending-<date>` mappings. */
+  async purgePendingMappings(): Promise<void> {
+    await this.ensureInit();
+    const keys: string[] = await this.storage.keys();
+    for (const key of keys.filter(k => k.startsWith(PENDING_MAPPING_PREFIX))) {
+      await this.storage.remove(key);
     }
   }
 
@@ -144,6 +158,11 @@ export class IssuerMetadataCacheService {
    */
   async refreshStaleMetadata(): Promise<void> {
     await this.ensureInit();
+    try {
+      await this.purgePendingMappings();
+    } catch (e) {
+      console.warn('[IssuerMetadataCache] Failed to purge pending mappings', e);
+    }
 
     const knownIssuers: string[] = (await this.storage.get(KNOWN_ISSUERS_KEY)) ?? [];
     const now = Date.now();

@@ -14,4 +14,8 @@ export const environment = {
   oid4vci_redirect_uri: window["env"]["oid4vci_redirect_uri"] || `${window.location.origin}/wallet/callback`,
   wia: window["env"]["wia"] || '',
   wia_instance_key_jwk: window["env"]["wia_instance_key_jwk"] || '',
+  // Base64 DER certificates (comma-separated) of the CAs trusted to identify verifiers.
+  verifier_trust_anchors: window["env"]["verifier_trust_anchors"] || '',
+  issuer_trust_anchors: window["env"]["issuer_trust_anchors"] || '',
+  trusted_issuers: window["env"]["trusted_issuers"] || '',
 };

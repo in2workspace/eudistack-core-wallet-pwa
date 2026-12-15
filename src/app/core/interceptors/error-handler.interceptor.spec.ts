@@ -494,6 +494,41 @@ it.each([
   expect(labelSpy).not.toHaveBeenCalled();
 });
 
+// The credentials page shows its own alert for a failed deletion; the interceptor must not add a second one.
+it('DELETE credential 500 → handled silently, the page alerts', () => {
+  const url = `${environment.server_url}/business-wallet${SERVER_PATH.CREDENTIALS}/cred-1`;
+  const toastSpy = jest.spyOn(mockToastServiceHandler, 'showErrorAlert');
+  const labelSpy = jest.spyOn(mockToastServiceHandler, 'showErrorAlertByTranslateLabel');
+  let receivedError: unknown;
+
+  httpClient.delete(url).subscribe({ error: (err) => { receivedError = err; } });
+  httpMock.expectOne(url).flush(problemDetail500, { status: 500, statusText: 'Internal Server Error' });
+
+  expect(receivedError).toBeInstanceOf(HttpErrorResponse);
+  expect(toastSpy).not.toHaveBeenCalled();
+  expect(labelSpy).not.toHaveBeenCalled();
+});
+
+it('DELETE of another credentials sub-resource still shows a modal', () => {
+  const url = `${environment.server_url}/business-wallet${SERVER_PATH.CREDENTIALS}/cred-1/other`;
+  const toastSpy = jest.spyOn(mockToastServiceHandler, 'showErrorAlert');
+
+  httpClient.delete(url).subscribe({ error: () => undefined });
+  httpMock.expectOne(url).flush(problemDetail500, { status: 500, statusText: 'Internal Server Error' });
+
+  expect(toastSpy).toHaveBeenCalledTimes(1);
+});
+
+it('a host that only shares the backend URL as a string prefix is not the own backend → no modal', () => {
+  const url = `${environment.server_url}.attacker.tld${SERVER_PATH.CREDENTIALS}`;
+  const toastSpy = jest.spyOn(mockToastServiceHandler, 'showErrorAlert');
+
+  httpClient.get(url).subscribe({ error: () => undefined });
+  httpMock.expectOne(url).flush(problemDetail500, { status: 500, statusText: 'Internal Server Error' });
+
+  expect(toastSpy).not.toHaveBeenCalled();
+});
+
 it('GET credential by id ending in "status" is not mistaken for a status update → still shows a modal', () => {
   const url = `${environment.server_url}/business-wallet${SERVER_PATH.CREDENTIALS}/cred-1/status`;
   const toastSpy = jest.spyOn(mockToastServiceHandler, 'showErrorAlert');

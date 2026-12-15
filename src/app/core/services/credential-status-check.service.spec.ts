@@ -128,6 +128,48 @@ describe('CredentialStatusCheckService', () => {
       expect(cache.uncheckedStatusIds().has('vc-1')).toBe(false);
     });
 
+    it('gives a revoked credential back its status when its list no longer marks it', async () => {
+      // Arrange
+      cache.setLoaded([credential({ id: 'r', lifeCycleStatus: 'REVOKED', credentialStatus: withStatusList, validUntil: '2099-01-01T00:00:00.000Z' })]);
+      service.rememberRevocation('r');
+      isRevoked.mockResolvedValue('not-revoked');
+
+      // Act
+      await service.checkAll();
+      service.reapplyKnownRevocations();
+
+      // Assert
+      expect(statusOf('r')).toBe('VALID');
+      expect(updateCredentialStatus).toHaveBeenCalledWith('r', 'VALID');
+    });
+
+    it('restores an expired one as expired, not valid', async () => {
+      // Arrange
+      cache.setLoaded([credential({ id: 'r', lifeCycleStatus: 'REVOKED', credentialStatus: withStatusList, validUntil: '2020-01-01T00:00:00.000Z' })]);
+      isRevoked.mockResolvedValue('not-revoked');
+
+      // Act
+      await service.checkAll();
+
+      // Assert
+      expect(statusOf('r')).toBe('EXPIRED');
+    });
+
+    it('leaves a revoked credential alone when its list still marks it or cannot be read', async () => {
+      // Arrange
+      cache.setLoaded([credential({ id: 'r', lifeCycleStatus: 'REVOKED', credentialStatus: withStatusList })]);
+
+      // Act
+      isRevoked.mockResolvedValue('revoked');
+      await service.checkAll();
+      isRevoked.mockResolvedValue('unknown');
+      await service.checkAll();
+
+      // Assert
+      expect(statusOf('r')).toBe('REVOKED');
+      expect(updateCredentialStatus).not.toHaveBeenCalled();
+    });
+
     it('does not check a credential without a status list', async () => {
       // Arrange
       cache.setLoaded([credential({ id: 'plain' })]);

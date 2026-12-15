@@ -86,8 +86,10 @@ export class CredentialStatusCheckService {
   }
 
   private async checkRevocation(generation: number): Promise<void> {
+    // Revoked ones are checked again too: a suspension can be lifted.
     const candidates = this.credentialCache.snapshot().credentials
-      .filter(cred => cred.lifeCycleStatus === 'VALID' && cred.credentialStatus?.statusListCredential);
+      .filter(cred => (cred.lifeCycleStatus === 'VALID' || cred.lifeCycleStatus === 'REVOKED')
+        && cred.credentialStatus?.statusListCredential);
 
     const checks = await Promise.allSettled(
       candidates.map(async (cred) => ({ cred, result: await this.verificationService.isRevoked(cred) }))
@@ -111,8 +113,14 @@ export class CredentialStatusCheckService {
     }
     this.credentialCache.clearStatusUnchecked(cred.id);
     if (result === 'revoked') {
+      if (cred.lifeCycleStatus === 'REVOKED') return;
       this.revokedCredentialIds.add(cred.id);
       this.changeStatus(cred.id, 'REVOKED');
+      return;
+    }
+    if (cred.lifeCycleStatus === 'REVOKED') {
+      this.revokedCredentialIds.delete(cred.id);
+      this.changeStatus(cred.id, hasExpired(cred.validUntil) ? 'EXPIRED' : 'VALID');
     }
   }
 

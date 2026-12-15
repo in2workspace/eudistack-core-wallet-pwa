@@ -64,6 +64,12 @@ describe('BarcodeScannerComponent', () => {
     fixture.detectChanges();
   });
 
+  // The console patch is shared by every scanner; release this test's instance so none leaks into the next.
+  afterEach(() => {
+    jest.restoreAllMocks();
+    component.restoreOriginalConsoleError();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
@@ -213,87 +219,99 @@ describe('BarcodeScannerComponent', () => {
   });
 
   describe('restoreOriginalConsoleError', () => {
-    it('should restore console.error if originalConsoleError is defined', () => {
-      const mockConsoleError = jest.fn();
-      component['originalConsoleError'] = mockConsoleError;
-  
+    it('should restore the console.error that was in place before the scanner', () => {
       component.restoreOriginalConsoleError();
-  
-      expect(console.error).toBe(mockConsoleError);
+      const before = jest.fn();
+      console.error = before;
+      component.modifyConsoleErrorToHandleScannerErrors();
+      expect(console.error).not.toBe(before);
+
+      component.restoreOriginalConsoleError();
+
+      expect(console.error).toBe(before);
     });
-  
-    it('should not change console.error if originalConsoleError is undefined', () => {
-      const originalConsoleError = console.error;
-      component['originalConsoleError'] = undefined;
-  
+
+    it('should not change console.error when the scanner is not listening', () => {
       component.restoreOriginalConsoleError();
-  
-      expect(console.error).toBe(originalConsoleError);
+      const current = console.error;
+
+      component.restoreOriginalConsoleError();
+
+      expect(console.error).toBe(current);
     });
   });
 
   describe('modifyConsoleErrorToHandleScannerErrors', () => {
     let originalConsoleError: jest.Mock;
-  
+    let savedConsoleError: typeof console.error;
+
     beforeEach(() => {
+      component.restoreOriginalConsoleError();
+      savedConsoleError = console.error;
       originalConsoleError = jest.fn();
       console.error = originalConsoleError;
-      mockCameraService.handleCameraErrors = jest.fn(); // Assegurem que està net
+      mockCameraService.handleCameraErrors = jest.fn();
+      jest.spyOn(console, 'warn').mockImplementation();
     });
-  
+
     afterEach(() => {
-      console.error = originalConsoleError;
+      component.restoreOriginalConsoleError();
+      console.error = savedConsoleError;
+      jest.restoreAllMocks();
     });
-  
-    it('should redefine console.error and store the original one', () => {
+
+    it('should redefine console.error', () => {
       component.modifyConsoleErrorToHandleScannerErrors();
-  
-      expect(component['originalConsoleError']).toBe(originalConsoleError);
+
+      expect(console.error).not.toBe(originalConsoleError);
       expect(typeof console.error).toBe('function');
     });
-  
-    it('should call handleCameraErrors once with noMediaError when specific error occurs', () => {
+
+    it('should call handleCameraErrors once with noMediaError, keeping the error message', () => {
       component.modifyConsoleErrorToHandleScannerErrors();
-  
+
       console.error('@zxing/ngx-scanner', "Can't get user media, this is not supported.", 'extraData');
-    
+
       expect(mockCameraService.handleCameraErrors).toHaveBeenCalledTimes(1);
-      expect(mockCameraService.handleCameraErrors).toHaveBeenCalledWith({"name": "extraData"}, "noMediaError");
-  
+      const [err, type] = mockCameraService.handleCameraErrors.mock.calls[0];
+      expect(err).toBeInstanceOf(Error);
+      expect(err.name).toBe('extraData');
+      expect(err.message).toBe("@zxing/ngx-scanner. Can't get user media, this is not supported. extraData");
+      expect(type).toBe('noMediaError');
       expect(originalConsoleError).not.toHaveBeenCalled();
     });
-  
+
     it('should call handleCameraErrors once with undefinedError for other @zxing/ngx-scanner errors', () => {
       component.modifyConsoleErrorToHandleScannerErrors();
-  
+
       console.error('@zxing/ngx-scanner', 'Some other scanner error', 'extraData');
-    
+
       expect(mockCameraService.handleCameraErrors).toHaveBeenCalledTimes(1);
-      expect(mockCameraService.handleCameraErrors).toHaveBeenCalledWith({"name": "extraData"}, "undefinedError");
-  
+      expect(mockCameraService.handleCameraErrors).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'extraData', message: '@zxing/ngx-scanner. Some other scanner error extraData' }),
+        'undefinedError'
+      );
       expect(originalConsoleError).not.toHaveBeenCalled();
     });
-  
+
     it('should delegate to original console.error if the message is not @zxing/ngx-scanner', () => {
       component.modifyConsoleErrorToHandleScannerErrors();
-  
-      mockCameraService.handleCameraErrors.mockClear();
+
       console.error('Some other message', 'extraData');
-  
+
       expect(mockCameraService.handleCameraErrors).not.toHaveBeenCalled();
       expect(originalConsoleError).toHaveBeenCalledWith('Some other message', 'extraData');
     });
-  
-    it('should not throw error if originalConsoleError is undefined and non-scanner error occurs', () => {
-      component['originalConsoleError'] = undefined;
+
+    it('should keep listening when called twice and restore with a single release', () => {
       component.modifyConsoleErrorToHandleScannerErrors();
-  
-      expect(() => console.error('Some other message', 'extraData')).not.toThrow();
+      component.modifyConsoleErrorToHandleScannerErrors();
+
+      component.restoreOriginalConsoleError();
+
+      expect(console.error).toBe(originalConsoleError);
     });
   });
-  
-  
-  
 
 //   it('should redefine console.error and handle zxing errors correctly', () => {
 //     const alertMock = jest.spyOn(window, 'alert').mockImplementation(() => {});

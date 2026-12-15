@@ -5,6 +5,7 @@ import { AuthorisationServerMetadata } from '../../models/dto/AuthorisationServe
 import { WalletService } from 'src/app/core/services/wallet.service';
 import { Oid4vciError } from '../../models/error/Oid4vciError';
 import { wrapOid4vciHttpError } from 'src/app/shared/helpers/http-error-message';
+import { buildWellKnownUrl, isSameIdentifier, stripTrailingSlash } from './issuer-identifier.util';
 
 @Injectable({ providedIn: 'root' })
 export class AuthorisationServerMetadataService {
@@ -15,8 +16,16 @@ export class AuthorisationServerMetadataService {
     credentialIssuerMetadata: CredentialIssuerMetadata
   ): Promise<AuthorisationServerMetadata> {
     try {
-      const responseText = await this.fetchAuthorizationServerMetadata(credentialIssuerMetadata);
-      return this.parseAuthorisationServerMetadataResponse(responseText);
+      const authServer = this.expectedAuthorizationServer(credentialIssuerMetadata);
+      const responseText = await this.fetchAuthorizationServerMetadata(authServer);
+      const metadata = this.parseAuthorisationServerMetadataResponse(responseText);
+      // RFC 8414 §3.3, the issuer in the metadata must be the server the issuer pointed to.
+      if (!isSameIdentifier(metadata.issuer, authServer)) {
+        throw new Oid4vciError(`Authorization server metadata belongs to another server (${metadata.issuer ?? 'none'})`, {
+          translationKey: 'errors.invalid-auth-server-metadata',
+        });
+      }
+      return metadata;
     } catch (e: unknown) {
       if (e instanceof Oid4vciError) throw e;
 
@@ -27,9 +36,7 @@ export class AuthorisationServerMetadataService {
     }
   }
 
-  private async fetchAuthorizationServerMetadata(
-    credentialIssuerMetadata: CredentialIssuerMetadata
-  ): Promise<string> {
+  private expectedAuthorizationServer(credentialIssuerMetadata: CredentialIssuerMetadata): string {
     const authServer =
       credentialIssuerMetadata.authorizationServer ?? credentialIssuerMetadata.credentialIssuer;
 
@@ -38,30 +45,37 @@ export class AuthorisationServerMetadataService {
           translationKey: 'errors.invalid-issuerMetadata',
         });
     }
+    return stripTrailingSlash(authServer);
+  }
 
-    // RFC 8414 §3: prefer /.well-known/oauth-authorization-server, fallback to OpenID Connect discovery
-    const rfc8414Url = `${authServer}/.well-known/oauth-authorization-server`;
-    const oidcUrl = `${authServer}/.well-known/openid-configuration`;
+  private async fetchAuthorizationServerMetadata(authServer: string): Promise<string> {
+    // RFC 8414 §3.1 form first; the appended forms remain as fallbacks.
+    const candidates = [
+      buildWellKnownUrl(authServer, 'oauth-authorization-server'),
+      `${authServer}/.well-known/oauth-authorization-server`,
+      `${authServer}/.well-known/openid-configuration`,
+    ].filter((url, index, all) => all.indexOf(url) === index);
 
-    try {
-      return await firstValueFrom(this.walletService.fetchTextFromUrl(rfc8414Url));
-    } catch {
-      // Fallback to OpenID Connect discovery path
+    let lastError: unknown;
+    for (const url of candidates) {
       try {
-        return await firstValueFrom(this.walletService.fetchTextFromUrl(oidcUrl));
+        return await firstValueFrom(this.walletService.fetchTextFromUrl(url));
       } catch (e: unknown) {
-        wrapOid4vciHttpError(e, 'Could not download authorization server metadata', {
-          translationKey: 'errors.cannot-download-auth-server-metadata',
-        });
+        lastError = e;
       }
     }
+    wrapOid4vciHttpError(lastError, 'Could not download authorization server metadata', {
+      translationKey: 'errors.cannot-download-auth-server-metadata',
+    });
   }
 
   private parseAuthorisationServerMetadataResponse(responseText: string): AuthorisationServerMetadata {
     try {
       const root = JSON.parse(responseText);
 
+      // The raw JSON goes first so it cannot overwrite the normalized fields.
       return {
+        ...root,
         issuer: root?.issuer,
         tokenEndpoint: root?.token_endpoint ?? root?.tokenEndpoint,
         authorizationEndpoint: root?.authorization_endpoint ?? root?.authorizationEndpoint,
@@ -74,9 +88,8 @@ export class AuthorisationServerMetadataService {
         grantTypesSupported: root?.grant_types_supported,
         responseTypesSupported: root?.response_types_supported,
         authorizationResponseIssParameterSupported: root?.authorization_response_iss_parameter_supported,
-        ...root,
       };
-    } catch (e: any) {
+    } catch (e: unknown) {
        throw new Oid4vciError('Invalid authorization server metadata (malformed JSON)', {
         cause: e,
         translationKey: 'errors.invalid-issuerMetadata',

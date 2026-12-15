@@ -3,7 +3,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { EventEmitter } from '@angular/core';
 import { LangChangeEvent, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { defer, of } from 'rxjs';
 import { VcSelectorPage } from './vc-selector.page';
 import { VerifiableCredential, CredentialStatus, Issuer, CredentialSubject, Mandate, Mandatee, Mandator, Power, LifeCycleStatus } from 'src/app/core/models/verifiable-credential';
 import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.service';
@@ -11,6 +11,9 @@ import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
 import { UserPreferencesService} from "../../shared/services/user-preferences.service";
+import { PendingPresentationRequest, PresentationRequestStore } from 'src/app/core/protocol/oid4vp/presentation-request.store';
+import { CredentialCacheService } from 'src/app/shared/services/credential-cache.service';
+import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 
 describe('VcSelectorPage', () => {
   let component: VcSelectorPage;
@@ -114,9 +117,22 @@ describe('VcSelectorPage', () => {
     }
   };
 
-  const mockQueryParams = {
-    executionResponse: JSON.stringify(mockExecutionResponse)
-  };
+  let store: PresentationRequestStore;
+  let mockCredentialCache: { getAll: jest.Mock; extractSignedJwt: jest.Mock };
+  let mockCredentialDisplay: { resolveMetadata: jest.Mock; buildRequestedFields: jest.Mock };
+  const toPending = (resp: any, overrides: Partial<PendingPresentationRequest> = {}): PendingPresentationRequest => ({
+    responseUri: resp.redirectUri,
+    state: resp.state,
+    nonce: resp.nonce,
+    clientId: resp.clientId,
+    dcqlQuery: resp.dcqlQuery,
+    clientMetadata: resp.clientMetadata,
+    credentialIds: (resp.selectableVcList ?? []).map((c: VerifiableCredential) => c.id),
+    verifierTrusted: true,
+    ...overrides,
+  });
+  const freshParams = (resp: any = mockExecutionResponse, overrides: Partial<PendingPresentationRequest> = {}) =>
+    ({ requestId: store.put(toPending(resp, overrides)) });
 
     let mockOid4vpEngineService: jest.Mocked<Oid4vpEngineService>;
   let mockLoader: jest.Mocked<LoaderService>;
@@ -154,8 +170,17 @@ describe('VcSelectorPage', () => {
     } as any;
 
     // Mock ActivatedRoute
+    store = new PresentationRequestStore();
+    mockCredentialCache = {
+      getAll: jest.fn().mockReturnValue(mockExecutionResponse.selectableVcList),
+      extractSignedJwt: jest.fn((c: VerifiableCredential) => c.credentialEncoded),
+    };
+    mockCredentialDisplay = {
+      resolveMetadata: jest.fn().mockResolvedValue(null),
+      buildRequestedFields: jest.fn().mockReturnValue([{ label: 'Nombre', value: 'Laura' }]),
+    };
     mockActivatedRoute = {
-      queryParams: of(mockQueryParams)
+      queryParams: defer(() => of(freshParams()))
     };
 
       mockOid4vpEngineService = {
@@ -193,7 +218,10 @@ describe('VcSelectorPage', () => {
         { provide: Oid4vpEngineService, useValue: mockOid4vpEngineService },
         { provide: CredentialDecisionService, useValue: mockCredentialDecisionService },
         { provide: LoaderService, useValue: mockLoader },
-        { provide: ToastServiceHandler, useValue: mockToast }
+        { provide: ToastServiceHandler, useValue: mockToast },
+        { provide: PresentationRequestStore, useFactory: () => store },
+        { provide: CredentialCacheService, useValue: mockCredentialCache },
+        { provide: CredentialDisplayService, useValue: mockCredentialDisplay },
       ]
     }).compileComponents();
 
@@ -220,7 +248,7 @@ describe('VcSelectorPage', () => {
       fixture = TestBed.createComponent(VcSelectorPage);
       component = fixture.componentInstance;
 
-      expect(getExecutionParamsSpy).toHaveBeenCalledWith(mockQueryParams);
+      expect(getExecutionParamsSpy).toHaveBeenCalledWith({ requestId: expect.any(String) });
       expect(formatCredListSpy).toHaveBeenCalled();
       expect(resetIsClickListSpy).toHaveBeenCalled();
     });
@@ -228,7 +256,7 @@ describe('VcSelectorPage', () => {
 
   describe('getExecutionParamsFromQueryParams & Consent Data', () => {
     it('should parse execution response and set VCReply properties', () => {
-      component.getExecutionParamsFromQueryParams(mockQueryParams);
+      component.getExecutionParamsFromQueryParams(freshParams());
 
       expect(component.executionResponse).toEqual(mockExecutionResponse);
       expect(component._VCReply.redirectUri).toBe('http://example.com/callback');
@@ -241,7 +269,7 @@ describe('VcSelectorPage', () => {
     });
 
     it('should keep the localized client_name in VCReply for the activity log', () => {
-      component.getExecutionParamsFromQueryParams(mockQueryParams);
+      component.getExecutionParamsFromQueryParams(freshParams());
 
       expect(component._VCReply.clientName).toBe('Cliente Test');
     });
@@ -249,10 +277,65 @@ describe('VcSelectorPage', () => {
     it('should leave VCReply.clientName empty and show the domain when the verifier sends no client_name', () => {
       const { clientMetadata, ...withoutMetadata } = mockExecutionResponse;
 
-      component.getExecutionParamsFromQueryParams({ executionResponse: JSON.stringify(withoutMetadata) });
+      component.getExecutionParamsFromQueryParams(freshParams(withoutMetadata));
 
       expect(component._VCReply.clientName).toBe('');
       expect(component.clientName).toBe('client.example.com');
+    });
+  });
+
+  describe('presentation request from memory, not from the URL', () => {
+    it('rejects a crafted link carrying the request in executionResponse', () => {
+      mockRouter.navigate.mockClear();
+      const loaded = component.getExecutionParamsFromQueryParams({ executionResponse: JSON.stringify(mockExecutionResponse) });
+
+      expect(loaded).toBe(false);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockToast.showErrorAlertByTranslateLabel).toHaveBeenCalledWith('errors.invalid-presentation-request');
+    });
+
+    it('accepts each request id only once', () => {
+      const params = freshParams();
+      expect(component.getExecutionParamsFromQueryParams(params)).toBe(true);
+      expect(component.getExecutionParamsFromQueryParams(params)).toBe(false);
+    });
+
+    it('only offers credentials that exist in the wallet store', () => {
+      const forged = { ...mockExecutionResponse.selectableVcList[0], id: 'forged-vc' };
+      component.getExecutionParamsFromQueryParams(
+        freshParams({ ...mockExecutionResponse, selectableVcList: [forged] })
+      );
+
+      expect(component.executionResponse.selectableVcList).toEqual([]);
+    });
+
+    it('does not mutate the credentials held in the store', () => {
+      const original = JSON.stringify(mockExecutionResponse.selectableVcList);
+      component.getExecutionParamsFromQueryParams(freshParams());
+      component.formatCredList();
+
+      expect(JSON.stringify(mockExecutionResponse.selectableVcList)).toBe(original);
+    });
+
+    it('shows the host the presentation will be sent to', () => {
+      component.getExecutionParamsFromQueryParams(freshParams());
+
+      expect(component.responseDomain).toBe('example.com');
+    });
+
+    it('names an x509_san_dns verifier by its DNS name when it sends no client_name', () => {
+      const { clientMetadata, ...withoutMetadata } = mockExecutionResponse;
+      component.getExecutionParamsFromQueryParams(
+        freshParams({ ...withoutMetadata, clientId: 'x509_san_dns:verifier.example.org' })
+      );
+
+      expect(component.clientName).toBe('verifier.example.org');
+    });
+
+    it('flags a verifier outside the trust list', () => {
+      component.getExecutionParamsFromQueryParams(freshParams(mockExecutionResponse, { verifierTrusted: false }));
+
+      expect(component.verifierTrusted).toBe(false);
     });
   });
 
@@ -343,29 +426,6 @@ describe('VcSelectorPage', () => {
     });
   });
 
-  describe('selectCred', () => {
-    it('should add credential to selected list and toggle click state', () => {
-      const mockCred = {
-        '@context': ['https://www.w3.org/2018/credentials/v1'],
-        id: 'vc1',
-        issuer: mockIssuer,
-        issuanceDate: '2024-01-01T00:00:00Z',
-        validFrom: '2024-01-01T00:00:00Z',
-        expirationDate: '2025-01-01T00:00:00Z',
-        validUntil: '2025-01-01T00:00:00Z',
-        credentialSubject: mockCredentialSubject,
-        lifeCycleStatus: "VALID",
-        credentialStatus: {} as CredentialStatus,
-      } as VerifiableCredential;
-      component.isClick = [false, false];
-
-      component.selectCred(mockCred, 0);
-
-      expect(component.selCredList).toContain(mockCred);
-      expect(component.isClick[0]).toBe(true);
-    });
-  });
-
   describe('sendCred', () => {
     let mockCred: VerifiableCredential;
 
@@ -416,10 +476,58 @@ describe('VcSelectorPage', () => {
     //   expect(component.selCredList).toEqual([]);
     // });
 
-    it('should clear selected credentials on completion', async () => {
+    it('should present exactly the confirmed credential', async () => {
       await component.sendCred(mockCred);
 
-      expect(component.selCredList).toEqual([]);
+      expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs)
+        .toHaveBeenCalledWith(expect.objectContaining({ selectedVcList: [mockCred] }));
+      expect(component.sending()).toBe(false);
+    });
+
+    it('should ignore a second tap while a presentation is in progress', async () => {
+      let finish!: () => void;
+      mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs
+        .mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+      const otherCred = { ...mockCred, id: 'vc2' } as VerifiableCredential;
+
+      const first = component.sendCred(mockCred);
+      await component.sendCred(otherCred);
+      expect(component.sending()).toBe(true);
+      await new Promise((r) => setTimeout(r));
+      finish();
+      await first;
+
+      expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).toHaveBeenCalledTimes(1);
+      expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mock.calls[0][0].selectedVcList).toEqual([mockCred]);
+    });
+
+    it('should not open a second confirmation on a double tap of "Send"', async () => {
+      component.credList = [mockCred];
+      component.resetIsClickList();
+
+      component.sendSelected();
+      component.sendSelected();
+      await new Promise((r) => setTimeout(r));
+
+      // One confirmation and one result alert: the second tap did nothing.
+      expect(mockAlertController.create).toHaveBeenCalledTimes(2);
+      expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).toHaveBeenCalledTimes(1);
+    });
+
+    it('should allow sending again after the holder cancels the confirmation', async () => {
+      mockAlert.onDidDismiss.mockResolvedValueOnce({ role: 'cancel' });
+
+      await component.sendCred(mockCred);
+      expect(component.sending()).toBe(false);
+      await component.sendCred(mockCred);
+
+      expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not keep the chosen credential on the shared reply', async () => {
+      await component.sendCred(mockCred);
+
+      expect(component._VCReply.selectedVcList).toEqual([]);
     });
 
     it('should navigate back to /tabs/credentials when building the presentation fails', async () => {
@@ -429,7 +537,92 @@ describe('VcSelectorPage', () => {
       await component.sendCred(mockCred);
 
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
-      expect(component.selCredList).toEqual([]);
+      expect(component.sending()).toBe(false);
+    });
+
+    it('should name the recipient in the confirmation dialog', async () => {
+      component.clientName = 'Hospital Demo';
+      component.responseDomain = 'verifier.example';
+
+      await component.sendCred(mockCred);
+
+      expect(mockTranslateService.instant).toHaveBeenCalledWith('vc-selector.send-confirm-message', { verifier: 'Hospital Demo', domain: 'verifier.example' });
+      expect(mockAlertController.create.mock.calls[0][0]).toHaveProperty('message');
+    });
+
+    it('should not send anything when a card is only selected', () => {
+      const sendSpy = jest.spyOn(component, 'sendCred');
+      component.credList = [mockCred, { ...mockCred, id: 'vc2' }];
+      component.resetIsClickList();
+
+      component.selectCard(1);
+
+      expect(component.selectedIndex).toBe(1);
+      expect(sendSpy).not.toHaveBeenCalled();
+    });
+
+    it('should preselect the only candidate and send it from the footer button', () => {
+      const sendSpy = jest.spyOn(component, 'sendCred').mockResolvedValue(undefined);
+      component.credList = [mockCred];
+      component.resetIsClickList();
+
+      component.sendSelected();
+
+      expect(component.selectedIndex).toBe(0);
+      expect(sendSpy).toHaveBeenCalledWith(mockCred);
+    });
+
+    it('should list only the claims the verifier asked for when an SD-JWT card is selected', async () => {
+      const sdJwtCred = { ...mockCred, id: 'sd1', type: ['VerifiableCredential', 'urn:es.cgcom:doctorid:1'], credentialEncoded: 'jwt~d1~' } as unknown as VerifiableCredential;
+      component._VCReply.dcqlQuery = {
+        credentials: [{ id: 'carne', format: 'dc+sd-jwt', meta: { vct_values: ['urn:es.cgcom:doctorid:1'] }, claims: [{ path: ['firstName'] }] }],
+      };
+      component.credList = [sdJwtCred];
+      component.resetIsClickList();
+      await new Promise((r) => setTimeout(r));
+
+      expect(mockCredentialDisplay.buildRequestedFields).toHaveBeenCalledWith(sdJwtCred.credentialSubject, null, [['firstName']]);
+      expect(component.sharedFields).toEqual([{ label: 'Nombre', value: 'Laura' }]);
+      expect(component.sharesWholeCredential).toBe(false);
+    });
+
+    it('should warn that the whole credential is shared when it cannot be disclosed selectively', async () => {
+      component.credList = [{ ...mockCred, credentialEncoded: 'header.payload.sig' } as VerifiableCredential];
+      component.resetIsClickList();
+      await new Promise((r) => setTimeout(r));
+
+      expect(component.sharesWholeCredential).toBe(true);
+      expect(component.sharedFields).toEqual([]);
+    });
+
+    it('should not send when nothing is selected', () => {
+      const sendSpy = jest.spyOn(component, 'sendCred');
+      component.credList = [mockCred, { ...mockCred, id: 'vc2' }];
+      component.resetIsClickList();
+
+      component.sendSelected();
+
+      expect(sendSpy).not.toHaveBeenCalled();
+    });
+
+    it('should tell the holder the credential was sent once the presentation succeeds', async () => {
+      await component.sendCred(mockCred);
+      await Promise.resolve();
+
+      // 1st alert: confirmation; 2nd alert: result
+      expect(mockAlertController.create).toHaveBeenCalledTimes(2);
+      expect(mockAlert.present).toHaveBeenCalledTimes(2);
+    });
+
+    it('should tell the holder the credential was NOT sent when the presentation fails', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockRejectedValueOnce(new Error('boom'));
+
+      await component.sendCred(mockCred);
+      await Promise.resolve();
+
+      expect(mockAlertController.create).toHaveBeenCalledTimes(2);
+      expect(mockAlertController.create.mock.calls[1][0]).toEqual(expect.objectContaining({ buttons: [expect.objectContaining({ role: 'cancel' })] }));
     });
   });
 
@@ -581,12 +774,8 @@ describe('VcSelectorPage', () => {
       expect(component.credList).toHaveLength(1);
       expect(component.isClick).toHaveLength(1);
 
-      // Should be able to select credentials
-      const credential = component.credList[0];
-      component.selectCred(credential, 0);
-
-      expect(component.selCredList).toContain(credential);
-      expect(component.isClick[0]).toBe(true);
+      // The only candidate is preselected
+      expect(component.selectedIndex).toBe(0);
     });
   });
 });

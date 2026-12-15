@@ -64,6 +64,24 @@ export class CredentialDisplayService {
     return fields;
   }
 
+  /** Label and value of each requested claim present in the credential. */
+  public buildRequestedFields(subject: unknown, meta: CredentialMetadata | null, paths: (string | number | null)[][]): DisplayField[] {
+    const fields: DisplayField[] = [];
+    const seen = new Set<string>();
+    for (const path of paths) {
+      const cut = path.findIndex((p) => typeof p !== 'string');
+      const keys = (cut === -1 ? path : path.slice(0, cut)) as string[];
+      const id = keys.join('.');
+      if (!keys.length || seen.has(id)) continue;
+      seen.add(id);
+      const value = resolveByPath(subject, keys);
+      if (value == null || value === '') continue;
+      const def = meta?.claims?.find((c) => c.path.length === keys.length && c.path.every((p, i) => p === keys[i]));
+      fields.push({ label: this.resolveDisplayName(def?.display, humanizeKey(keys[keys.length - 1])), value: stringifyValue(value) });
+    }
+    return fields;
+  }
+
   // ── Card view ────────────────────────────────────────
 
   /** Returns 2-3 summary fields for the card view (scalar values only). */

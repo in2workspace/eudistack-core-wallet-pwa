@@ -6,6 +6,7 @@ import { WalletService } from 'src/app/core/services/wallet.service';
 import { UrlResolverService } from 'src/app/core/services/url-resolver.service';
 import { Oid4vciError } from '../../models/error/Oid4vciError';
 import { wrapOid4vciHttpError } from 'src/app/shared/helpers/http-error-message';
+import { buildWellKnownUrl, isSameIdentifier } from './issuer-identifier.util';
 
 
 
@@ -26,11 +27,18 @@ export class CredentialIssuerMetadataService {
       });
     }
 
-    const credentialIssuerURL = this.buildWellKnownUrl(issuer);
+    const credentialIssuerURL = buildWellKnownUrl(issuer, 'openid-credential-issuer');
 
     try {
       const responseText = await this.fetchCredentialIssuerMetadata(credentialIssuerURL);
-      return this.parseCredentialIssuerMetadataResponse(responseText);
+      const metadata = this.parseCredentialIssuerMetadataResponse(responseText);
+      // The metadata must be the one of the issuer named in the offer (OID4VCI §12.2.4).
+      if (!isSameIdentifier(metadata.credentialIssuer, issuer)) {
+        throw new Oid4vciError(`Issuer metadata belongs to another issuer (${metadata.credentialIssuer ?? 'none'})`, {
+          translationKey: 'errors.invalid-issuerMetadata',
+        });
+      }
+      return metadata;
     } catch (e: unknown) {
       if (e instanceof Oid4vciError) throw e;
 
@@ -39,17 +47,6 @@ export class CredentialIssuerMetadataService {
         translationKey: 'errors.default',
       });
     }
-  }
-
-  /**
-   * Builds the metadata URL per OID4VCI 1.0 §12.2.2: the well-known path is
-   * inserted between the origin and the issuer's own path (not appended
-   * after it), e.g. "https://host/tenant" -> "https://host/.well-known/openid-credential-issuer/tenant".
-   */
-  private buildWellKnownUrl(issuer: string): string {
-    const issuerUrl = new URL(issuer);
-    const issuerPath = issuerUrl.pathname === '/' ? '' : issuerUrl.pathname;
-    return `${issuerUrl.origin}/.well-known/openid-credential-issuer${issuerPath}`;
   }
 
   private async fetchCredentialIssuerMetadata(credentialIssuerURL: string): Promise<string> {
@@ -103,7 +100,9 @@ export class CredentialIssuerMetadataService {
       });
     }
 
+    // The raw JSON goes first so it cannot overwrite the normalized fields.
     return {
+      ...root,
       credentialIssuer: root.credential_issuer ?? root.credentialIssuer,
       credentialEndpoint: root.credential_endpoint ?? root.credentialEndpoint,
       nonceEndpoint: root.nonce_endpoint ?? root.nonceEndpoint,
@@ -111,8 +110,6 @@ export class CredentialIssuerMetadataService {
       credentialsSupported: root.credentials_supported ?? root.credentialsSupported,
       authorizationServer: root.authorization_server ?? root.authorizationServer,
       credentialToken: root.credential_token ?? root.credentialToken,
-
-      ...root,
     };
   }
 }

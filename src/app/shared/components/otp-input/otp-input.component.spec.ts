@@ -177,4 +177,32 @@ describe('OtpInputComponent', () => {
       boxes().forEach(box => expect(box.classList.contains('error')).toBe(true));
     });
   });
+
+  describe('text input mode', () => {
+    beforeEach(() => {
+      component.inputMode = 'text';
+      fixture.detectChanges();
+    });
+
+    it('keeps letters typed in a box', () => {
+      component.onInput({ target: { value: 'a' } } as unknown as Event, 0);
+
+      expect(component.digits[0]).toBe('a');
+    });
+
+    it('keeps letters when pasting and drops only white space', () => {
+      const event = {
+        preventDefault: jest.fn(),
+        clipboardData: { getData: () => 'AB 12 cd' },
+      } as unknown as ClipboardEvent;
+
+      component.onPaste(event);
+
+      expect(component.value).toBe('AB12cd');
+    });
+
+    it('asks the keyboard for text', () => {
+      expect(boxes()[0].getAttribute('inputmode')).toBe('text');
+    });
+  });
 });

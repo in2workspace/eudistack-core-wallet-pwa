@@ -150,4 +150,71 @@ describe('TxCodeModalComponent', () => {
       expect(component.error).toBe('');
     });
   });
+
+  describe('tx_code of the offer', () => {
+    function freeInput(): HTMLInputElement | null {
+      return fixture.nativeElement.querySelector('.tx-code-free-input');
+    }
+
+    function boxes(): HTMLInputElement[] {
+      return Array.from(fixture.nativeElement.querySelectorAll('input.otp-box'));
+    }
+
+    it('shows one box per character for an 8 character code', () => {
+      component.txCodeLength = 8;
+      fixture.detectChanges();
+
+      expect(boxes()).toHaveLength(8);
+      expect(freeInput()).toBeNull();
+    });
+
+    it('accepts letters in the boxes when the input mode is text', () => {
+      component.txCodeLength = 4;
+      component.inputMode = 'text';
+      fixture.detectChanges();
+
+      expect(boxes()[0].getAttribute('inputmode')).toBe('text');
+    });
+
+    it('uses one field, enabled from the first character, when the length is unknown', () => {
+      component.txCodeLength = null;
+      fixture.detectChanges();
+      const input = freeInput()!;
+
+      input.value = '12';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(boxes()).toHaveLength(0);
+      expect(validateButton().disabled).toBe(false);
+      validateButton().click();
+      expect(modalCtrl.dismiss).toHaveBeenCalledWith({ txCode: '12' }, 'confirm');
+    });
+
+    it('uses one field limited to the length for a long code, and keeps only digits for a numeric one', () => {
+      component.txCodeLength = 12;
+      fixture.detectChanges();
+      const input = freeInput()!;
+
+      input.value = '12-34 ab';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(input.getAttribute('maxlength')).toBe('12');
+      expect(component.code).toBe('1234');
+      expect(validateButton().disabled).toBe(true);
+    });
+
+    it('keeps letters in the single field for a text code', () => {
+      component.txCodeLength = null;
+      component.inputMode = 'text';
+      fixture.detectChanges();
+      const input = freeInput()!;
+
+      input.value = 'Ab 12';
+      input.dispatchEvent(new Event('input'));
+
+      expect(component.code).toBe('Ab12');
+    });
+  });
 });

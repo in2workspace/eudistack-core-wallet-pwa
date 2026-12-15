@@ -16,6 +16,7 @@ describe('ServerSessionDataService', () => {
   let invalidatePendingSyncs: jest.Mock;
   let whenSyncWritesSettled: jest.Mock;
   let reset: jest.Mock;
+  let forgetLocalHistory: jest.Mock;
 
   beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -25,12 +26,13 @@ describe('ServerSessionDataService', () => {
     invalidatePendingSyncs = jest.fn();
     whenSyncWritesSettled = jest.fn().mockResolvedValue(undefined);
     reset = jest.fn();
+    forgetLocalHistory = jest.fn().mockResolvedValue(undefined);
     storage = { clearAllCredentials: jest.fn().mockResolvedValue(undefined) };
     TestBed.configureTestingModule({
       providers: [
         { provide: WalletService, useValue: { syncCredentials, invalidatePendingSyncs, whenSyncWritesSettled } },
         { provide: LocalCredentialStorageService, useValue: storage },
-        { provide: ActivityService, useValue: { syncFromServer: jest.fn().mockResolvedValue(undefined) } },
+        { provide: ActivityService, useValue: { syncFromServer: jest.fn().mockResolvedValue(undefined), forgetLocalHistory } },
         { provide: CredentialStatusCheckService, useValue: { checkAll, reset } },
       ],
     });
@@ -68,6 +70,12 @@ describe('ServerSessionDataService', () => {
 
     expect(storage.clearAllCredentials).toHaveBeenCalled();
     expect(cache.credentials()).toEqual([]);
+  });
+
+  it('drops the local activity history when the session ends', async () => {
+    await service.sessionEnded();
+
+    expect(forgetLocalHistory).toHaveBeenCalled();
   });
 
   it('forgets the synchronization state when the session ends', async () => {

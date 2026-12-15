@@ -12,9 +12,12 @@ import { Oid4vciError } from '../../models/error/Oid4vciError';
 import { wrapOid4vciHttpError } from 'src/app/shared/helpers/http-error-message';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TxCodeModalComponent } from 'src/app/shared/components/tx-code-modal/tx-code-modal.component';
+import { CredentialOfferTxCode } from '../../models/PreAuthorizedCodeGrant';
 
 
 const TIMEOUT_DURATION_S = 55;
+/** OID4VCI §4.1.1: the tx_code description is at most 300 characters. */
+const MAX_DESCRIPTION_LENGTH = 300;
 
 @Injectable({ providedIn: 'root' })
 export class PreAuthorizedTokenService {
@@ -39,7 +42,7 @@ export class PreAuthorizedTokenService {
 
     let code: string | null = null;
     if (needsCode) {
-      code = await this.openTxCodeModal();
+      code = await this.openTxCodeModal(preAuth?.txCode ?? null);
     }
 
     this.loader.addLoadingProcess();
@@ -104,9 +107,12 @@ export class PreAuthorizedTokenService {
     return parts.join('&');
   }
 
-  private async openTxCodeModal(): Promise<string> {
+  /** The field follows the tx_code of the offer (length, input_mode and description). */
+  private async openTxCodeModal(txCode: CredentialOfferTxCode | null): Promise<string> {
     const header = this.translate.instant('confirmation.pin');
-    const description = this.translate.instant('confirmation.description');
+    const issuerDescription = txCode?.description?.trim().slice(0, MAX_DESCRIPTION_LENGTH);
+    const description = issuerDescription || this.translate.instant('confirmation.description');
+    const length = txCode?.length != null && Number.isInteger(txCode.length) && txCode.length > 0 ? txCode.length : null;
 
     const modal = await this.modalController.create({
       component: TxCodeModalComponent,
@@ -114,7 +120,8 @@ export class PreAuthorizedTokenService {
       componentProps: {
         header,
         description,
-        txCodeLength: 6,
+        txCodeLength: length,
+        inputMode: txCode?.inputMode === 'text' ? 'text' : 'numeric',
         timeoutSeconds: TIMEOUT_DURATION_S,
       },
       backdropDismiss: false,

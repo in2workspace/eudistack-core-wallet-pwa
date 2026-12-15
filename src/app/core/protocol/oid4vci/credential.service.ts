@@ -11,6 +11,20 @@ import { WalletService } from 'src/app/core/services/wallet.service';
 import { Oid4vciError } from '../../models/error/Oid4vciError';
 import { wrapOid4vciHttpError } from 'src/app/shared/helpers/http-error-message';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AppError } from 'src/app/core/models/error/AppError';
+
+function isServerError(e: unknown): boolean {
+  return e instanceof Oid4vciError && e.cause instanceof HttpErrorResponse && e.cause.status >= 500;
+}
+
+/** The signed proofs that go with one credential request. */
+export interface CredentialRequestProofs {
+  jwtProof: string | null;
+  dpopJwt?: string;
+}
+
+/** Builds fresh proofs (new jti/iat/nonce) for a retry. */
+export type CredentialProofRefresher = (options: { dpopNonce?: string }) => Promise<CredentialRequestProofs>;
 
 @Injectable({ providedIn: 'root' })
 export class CredentialService {
@@ -24,6 +38,7 @@ export class CredentialService {
     format: string;
     credentialConfigurationId: string;
     dpopJwt?: string;
+    refreshProofs?: CredentialProofRefresher;
   }): Promise<CredentialResponseWithStatus> {
 
     const request = this.createCredentialRequest({
@@ -48,6 +63,12 @@ export class CredentialService {
       body: request,
       tokenType: params.tokenResponse.token_type,
       dpopJwt: params.dpopJwt,
+      refreshProofs: params.refreshProofs,
+      rebuildBody: (jwtProof) => this.createCredentialRequest({
+        jwtProof,
+        format: params.format,
+        credentialConfigurationId: params.credentialConfigurationId,
+      }),
     });
   }
 
@@ -90,35 +111,69 @@ export class CredentialService {
   private async postCredentialRequestWithRetry(params: {
     accessToken: string;
     endpoint: string;
-    body: unknown;
+    body: CredentialRequest;
     tokenType?: string;
     dpopJwt?: string;
+    refreshProofs?: CredentialProofRefresher;
+    rebuildBody: (jwtProof: string | null) => CredentialRequest;
   }): Promise<CredentialResponseWithStatus> {
-    let lastError: unknown;
+    let body = params.body;
+    let dpopJwt = params.dpopJwt;
+    let serverErrorRetries = 0;
+    let dpopNonce: string | undefined;
+    let dpopNonceAnswered = false;
+    // Signed proofs are never replayed: without a rebuild function, no retry.
+    const carriesProofs = !!body.proof || !!dpopJwt;
+    const canRetry = !!params.refreshProofs || !carriesProofs;
 
-    for (let attempt = 0; attempt <= CredentialService.MAX_RETRIES; attempt++) {
+    for (;;) {
       try {
-        return await this.postCredentialRequest(params);
+        return await this.postCredentialRequest({ ...params, body, dpopJwt });
       } catch (e: unknown) {
-        lastError = e;
-        const isServerError = e instanceof Oid4vciError && e.cause instanceof HttpErrorResponse && e.cause.status >= 500;
-        const hasRetriesLeft = attempt < CredentialService.MAX_RETRIES;
+        const askedNonce = dpopJwt ? this.dpopNonceChallenge(e) : null;
+        const retryForNonce = !!askedNonce && !dpopNonceAnswered && !!params.refreshProofs;
+        const retryForServer = isServerError(e) && serverErrorRetries < CredentialService.MAX_RETRIES && canRetry;
 
-        if (isServerError && hasRetriesLeft) {
-          await new Promise(r => setTimeout(r, CredentialService.RETRY_DELAYS_MS[attempt]));
-          continue;
+        if (!retryForNonce && !retryForServer) {
+          throw this.finalError(e);
         }
-        break;
+
+        if (retryForNonce) {
+          dpopNonceAnswered = true;
+          dpopNonce = askedNonce ?? undefined;
+        } else {
+          await new Promise(r => setTimeout(r, CredentialService.RETRY_DELAYS_MS[serverErrorRetries]));
+          serverErrorRetries++;
+        }
+
+        if (params.refreshProofs) {
+          const proofs = await params.refreshProofs({ dpopNonce });
+          body = params.rebuildBody(proofs.jwtProof);
+          dpopJwt = proofs.dpopJwt;
+        }
       }
     }
+  }
 
-    if (lastError instanceof Oid4vciError && lastError.cause instanceof HttpErrorResponse && lastError.cause.status >= 500) {
-      throw new Oid4vciError('Credential request failed after retries (possible signing issue)', {
-        cause: lastError.cause,
+  private finalError(e: unknown): unknown {
+    if (isServerError(e)) {
+      return new Oid4vciError('Credential request failed after retries (possible signing issue)', {
+        cause: (e as Oid4vciError).cause,
         translationKey: 'errors.signing-failed',
       });
     }
-    throw lastError;
+    return e;
+  }
+
+  /** DPoP-Nonce of a `use_dpop_nonce` error (RFC 9449 §9), or null. */
+  private dpopNonceChallenge(e: unknown): string | null {
+    const http = e instanceof AppError && e.cause instanceof HttpErrorResponse ? e.cause : null;
+    if (!http || (http.status !== 401 && http.status !== 400)) return null;
+    const body: unknown = http.error;
+    const inBody = typeof body === 'object' && body !== null && (body as { error?: unknown }).error === 'use_dpop_nonce';
+    const inHeader = (http.headers?.get('WWW-Authenticate') ?? '').includes('use_dpop_nonce');
+    if (!inBody && !inHeader) return null;
+    return http.headers?.get('DPoP-Nonce') ?? null;
   }
 
   private async postCredentialRequest(params: {

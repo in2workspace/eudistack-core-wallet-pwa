@@ -609,6 +609,20 @@ describe('CameraService', () => {
       expect(cameraService.isIOSVersionLowerThan(13)).toBe(false);
     });
     
+    // 14.3 is compared by major and minor, not by major only.
+    it.each([
+      ['14_2', true],
+      ['14_2_1', true],
+      ['14_3', false],
+      ['14_8', false],
+      ['13_7', true],
+      ['15_0', false],
+    ])('compares iOS %s against 14.3 by major and minor (lower: %s)', (version, lower) => {
+      jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Mozilla/5.0 (iPhone; CPU iPhone OS ${version} like Mac OS X)`);
+
+      expect(cameraService.isIOSVersionLowerThan(14, 3)).toBe(lower);
+    });
+
     it('should return false if no iOS version is identified', () => {
       jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
     

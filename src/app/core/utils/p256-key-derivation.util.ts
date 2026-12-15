@@ -24,13 +24,14 @@ export async function deriveP256KeyFromBytes(
   salt: Uint8Array,
   info: string
 ): Promise<DerivedP256Key> {
-  const masterKey = await globalThis.crypto.subtle.importKey(
-    'raw',
-    prfOutput.slice(), // .slice() ensures ArrayBuffer-backed Uint8Array
-    'HKDF',
-    false,
-    ['deriveBits']
-  );
+  const prfCopy = prfOutput.slice(); // .slice() ensures ArrayBuffer-backed Uint8Array
+  let masterKey: CryptoKey;
+  try {
+    masterKey = await globalThis.crypto.subtle.importKey('raw', prfCopy, 'HKDF', false, ['deriveBits']);
+  } finally {
+    // The internal copy is wiped once imported (the caller still owns `prfOutput`).
+    prfCopy.fill(0);
+  }
 
   return deriveValidKey(masterKey, salt, info, 0);
 }

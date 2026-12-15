@@ -2,7 +2,7 @@ import { CONTENT_TYPE } from './../constants/content-type.constants';
 
 import { HttpClient, HttpHeaders, HttpParams, HttpResponse} from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import {catchError, defer, finalize, from, map, Observable, of, switchMap, tap, timeout} from 'rxjs';
+import {catchError, defer, finalize, from, map, Observable, of, switchMap, tap, throwError, timeout} from 'rxjs';
 import { LifeCycleStatus, VerifiableCredential } from '../models/verifiable-credential';
 import { UrlResolverService } from './url-resolver.service';
 import { SERVER_PATH } from '../constants/api.constants';
@@ -293,6 +293,10 @@ export class WalletService {
     state: string,
     vpToken: string
   ): Observable<string> {
+    // Never post to the wallet's own origin or backend.
+    if (this.isWalletOwnOrigin(redirectUri)) {
+      return throwError(() => new Error('response_uri points to the wallet itself'));
+    }
     const body = new HttpParams()
       .set('state', state)
       .set('vp_token', vpToken);
@@ -313,6 +317,26 @@ export class WalletService {
       responseType: TEXT as 'text',
       withCredentials: true,
     });
+  }
+
+  /** True for a URL on the wallet's own origin or on its backend's origin (or unparseable). */
+  private isWalletOwnOrigin(url: string): boolean {
+    let target: URL;
+    try {
+      target = new URL(url);
+    } catch {
+      return true;
+    }
+    const ownOrigins = [globalThis.location?.origin, this.urlResolver.serverUrl()]
+      .filter((u): u is string => !!u)
+      .map((u) => {
+        try {
+          return new URL(u, globalThis.location?.href).origin;
+        } catch {
+          return null;
+        }
+      });
+    return ownOrigins.includes(target.origin);
   }
 
   // --- Private: browser-mode credential finalization ---

@@ -11,4 +11,9 @@ export const environment = {
   oid4vci_redirect_uri: window["env"]?.["oid4vci_redirect_uri"] || `${window.location.origin}/wallet/callback`,
   wia: window["env"]?.["wia"] || '',
   wia_instance_key_jwk: window["env"]?.["wia_instance_key_jwk"] || '',
+  verifier_trust_anchors: window["env"]?.["verifier_trust_anchors"] || '',
+  // Base64 DER CA certificates that issuer x5c chains must end in (comma-separated).
+  issuer_trust_anchors: window["env"]?.["issuer_trust_anchors"] || '',
+  // Issuer identifiers (https URL or did:key) whose own published keys are trusted (comma-separated).
+  trusted_issuers: window["env"]?.["trusted_issuers"] || '',
 };

@@ -12,11 +12,12 @@ import { CameraLogsService } from 'src/app/shared/services/camera-logs.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
-import { catchError, EMPTY, filter, finalize, forkJoin, from, fromEvent, map, Observable, of, Subscription, switchMap, take, tap } from 'rxjs';
+import { catchError, defer, EMPTY, filter, finalize, forkJoin, from, fromEvent, map, Observable, of, Subscription, switchMap, take, tap } from 'rxjs';
 import { ExtendedHttpErrorResponse } from 'src/app/core/models/errors';
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { Oid4vciEngineService } from 'src/app/core/protocol/oid4vci/oid4vci.engine.service';
 import { AuthorizationRequestService, InvalidQrError } from 'src/app/core/protocol/oid4vp/authorization-request.service';
+import { PresentationRequestStore } from 'src/app/core/protocol/oid4vp/presentation-request.store';
 import { CredentialCacheService } from 'src/app/shared/services/credential-cache.service';
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
@@ -65,6 +66,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   public readonly scanDisabled = computed(() => this.authService?.deviceUnavailable() ?? false);
 
   private readonly authorizationRequestService = inject(AuthorizationRequestService);
+  private readonly presentationRequestStore = inject(PresentationRequestStore);
   private readonly cameraLogsService = inject(CameraLogsService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly credentialCacheService = inject(CredentialCacheService);
@@ -205,11 +207,23 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
 
   private startPendingProtocolFlow(): void {
     if (this.credentialOfferUri) {
+      this.consumeProtocolParams();
       this.sameDeviceVcActivationFlow(this.credentialOfferUri);
     } else if (this.authorizationRequest) {
+      this.consumeProtocolParams();
       console.info('Processing authorization request via same-device flow.');
       this.verifiablePresentationFlow(this.authorizationRequest);
     }
+  }
+
+  /** Removes the consumed offer/request from the URL so Back cannot run it again. */
+  private consumeProtocolParams(): void {
+    void this.navigateToCredentials();
+  }
+
+  /** Flow navigations replace the history entry instead of adding one. */
+  private navigateToCredentials(): Promise<boolean> {
+    return this.router.navigate(['/tabs/credentials'], { replaceUrl: true });
   }
 
   /** Reloads the reactive store for display; the skeleton is driven by loadStatus(). */
@@ -338,7 +352,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
           return EMPTY;
         }),
         switchMap((flowResult: FinalizeIssuancePayload) => {
-          // Deferred credentials (202): save to backend without user decision
+          // Deferred (202): nothing to preview yet.
           if (flowResult.credentialResponseWithStatus.statusCode === 202) {
             return this.walletService.finalizeCredentialIssuance(flowResult)
               .pipe(switchMap(() => this.handleActivationSuccess()));
@@ -395,15 +409,10 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
 
   private registerIssuerMetadata(flowResult: FinalizeIssuancePayload): void {
     const issuerUrl = flowResult.issuerMetadata.credentialIssuer;
-    const configId = flowResult.credentialConfigurationId;
-    if (!issuerUrl || !configId) return;
+    if (!issuerUrl) return;
 
-    // Registration is fire-and-forget; credential ID will be mapped when refreshCredentials() runs
-    // We use a placeholder since we don't have the backend-assigned ID yet
-    // The actual mapping will happen when the credential list is reloaded
-    this.issuerMetadataCache.registerIssuance(
-      `pending-${Date.now()}`, issuerUrl, configId, flowResult.issuerMetadata
-    ).catch(console.warn);
+    // Only the issuer metadata is cached (fire-and-forget).
+    this.issuerMetadataCache.registerIssuerMetadata(issuerUrl, flowResult.issuerMetadata).catch(console.warn);
   }
 
   private handleCredentialRejected(flowResult: FinalizeIssuancePayload, decision: string): Observable<boolean> {
@@ -416,7 +425,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
 
     this.notifyIssuer(flowResult, event, description);
     this.credentialDecisionService.showTempMessage('home.rejected-msg', 'error');
-    return from(this.router.navigate(['/tabs/credentials']));
+    return from(this.navigateToCredentials());
   }
 
   private notifyIssuer(flowResult: FinalizeIssuancePayload, event: string, description: string): void {
@@ -443,7 +452,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
       switchMap(() => {
         // A load FAILURE is not an empty wallet — surface a load error, not "no credentials".
         if (this.credentialCacheService.status() === 'error') {
-          return from(this.router.navigate(['/tabs/credentials'])).pipe(
+          return from(this.navigateToCredentials()).pipe(
             switchMap(() =>
               this.toastServiceHandler
                 .showErrorAlertByTranslateLabel('errors.loading-VCs')
@@ -468,7 +477,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
             selectableVcList = selectableVcList.filter(c => c.lifeCycleStatus === 'VALID');
             if (selectableVcList.length === 0) {
               // Genuinely empty (store is loaded, no matching credentials).
-              return from(this.router.navigate(['/tabs/credentials'])).pipe(
+              return from(this.navigateToCredentials()).pipe(
                 switchMap(() =>
                   this.toastServiceHandler
                     .showErrorAlertByTranslateLabel('errors.no-credentials-available')
@@ -478,19 +487,20 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
               );
             }
 
-            const executionResponse = {
-              redirectUri: authRequest.responseUri,
+            const requestId = this.presentationRequestStore.put({
+              responseUri: authRequest.responseUri,
               state: authRequest.state,
               nonce: authRequest.nonce,
               clientId: authRequest.clientId,
               dcqlQuery: authRequest.dcqlQuery,
-              selectableVcList,
               clientMetadata: authRequest.clientMetadata,
-            };
+              credentialIds: selectableVcList.map((c) => c.id),
+              verifierTrusted: authRequest.verifierTrusted ?? false,
+            });
 
             return from(
               this.router.navigate(['/tabs/vc-selector/'], {
-                queryParams: { executionResponse: JSON.stringify(executionResponse) },
+                queryParams: { requestId },
               })
             );
           })
@@ -512,15 +522,14 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
 
 
   private handleActivationSuccess(): Observable<boolean> {
-    this.loader.addLoadingProcess();
-
-    return this.walletService.refreshCredentials()
-      .pipe(
-        switchMap(() => from(this.router.navigate(['/tabs/credentials']))),
-        tap(() => {
-          this.loader.removeLoadingProcess();
-        })
-      )
+    // One add per subscription and one remove however it ends (success, error or cancel).
+    return defer(() => {
+      this.loader.addLoadingProcess();
+      return this.walletService.refreshCredentials().pipe(
+        switchMap(() => from(this.navigateToCredentials())),
+        finalize(() => this.loader.removeLoadingProcess())
+      );
+    });
   }
 
   private requestPendingSignatures(): void {
@@ -594,10 +603,6 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
         .pipe(take(1))
         .subscribe();
     }
-
-    setTimeout(()=>{
-      void this.router.navigate(['/tabs/credentials'])
-    }, 1000);
   }
 
 }

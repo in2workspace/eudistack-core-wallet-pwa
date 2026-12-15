@@ -27,7 +27,10 @@
     "title": "Oferta de Credencial",
     "generate": "Crear Credencial",
     "ok-header": "Enhorabona.",
-    "vc-saved": "Credencial emmagatzemada"
+    "vc-saved": "Credencial emmagatzemada",
+    "consent-title": "Vols rebre una credencial?",
+    "consent-message": "Aquest emissor vol emetre't una credencial. Continua només si el reconeixes i has demanat aquesta credencial.",
+    "consent-accept": "Continua"
   },
   "credentials": {
     "title": "Les meves atestacions",
@@ -78,7 +81,8 @@
     "ok-msg": "S'ha afegit la credencial",
     "rejected-msg": "S'ha rebutjat l'oferta de credencial",
     "scan": "Escanejar QR",
-    "install-hint": "Instal·la l'app per a una millor experiència"
+    "install-hint": "Instal·la l'app per a una millor experiència",
+    "dismiss-install-banner": "Tanca l'avís d'instal·lació"
   },
   "language-selector": {
     "title": "Idioma",
@@ -213,6 +217,10 @@
       "passkey-not-supported": "Aquest dispositiu o navegador no admet el tipus de passkey necessari. Prova amb un altre navegador o dispositiu.",
       "passkey-security": "No s’ha pogut fer servir la passkey en aquesta adreça. Assegura’t d’obrir la wallet des de la seva adreça oficial (HTTPS).",
       "passkey-failed": "No s’ha pogut completar la verificació amb passkey. Torna-ho a provar."
+    },
+    "reauth": {
+      "subtitle": "Verifica el teu correu per recuperar la sessió",
+      "back-to-login": "Torna a l'inici de sessió"
     }
   },
   "otp-input": {
@@ -230,6 +238,7 @@
     "key-storage-unavailable": "Aquest navegador no pot desar claus de manera segura. No podràs activar ni fer servir credencials en aquest dispositiu.",
     "key-storage-public-only": "Aquest navegador no pot desar claus de manera segura. Pots afegir credencials, però podrien deixar de funcionar en tancar o recarregar l’app.",
     "credential-validation-failed": "No hem pogut validar la credencial. Torna-ho a provar.",
+    "credential-signature-invalid": "La signatura de la credencial rebuda no és vàlida, així que no s'ha desat. Contacta amb l'emissor.",
     "invalid-credentialOffer": "Aquesta oferta de credencial no és vàlida.",
     "invalid-issuerMetadata": "No hem pogut llegir la informació de l’emissor.",
     "cannot-download-auth-server-metadata": "No hem pogut connectar amb el servidor d’autorització. Torna-ho a provar.",
@@ -298,7 +307,14 @@
     },
     "prf-unsupported": "El teu autenticador no és compatible amb PRF. Aquest tenant requereix una passkey compatible amb PRF per completar el procés d'activació. Utilitza un altre dispositiu o contacta amb l'administrador.",
     "passkey-key-mismatch": "Aquesta credencial no es pot utilitzar amb la passkey amb què has iniciat sessió. Inicia sessió amb la passkey amb què la vas obtenir o sol·licita-la de nou.",
-    "credential-key-not-accepted": "No s'ha pogut desar la credencial perquè no està lligada a la clau d'aquest dispositiu. Sol·licita-la de nou."
+    "credential-key-not-accepted": "No s'ha pogut desar la credencial perquè no està lligada a la clau d'aquest dispositiu. Sol·licita-la de nou.",
+    "invalid-presentation-request": "La sol·licitud de presentació no és vàlida o ha caducat. Torna a escanejar el codi QR.",
+    "wia-not-configured": "Aquest wallet no té configurada la seva atestació (WIA), així que no pot sol·licitar credencials. Contacta amb suport.",
+    "wia-invalid": "L'atestació del wallet (WIA) configurada no és vàlida. Contacta amb suport.",
+    "authorization-failed": "No s'ha pogut completar l'autorització amb l'emissor. Torna-ho a provar.",
+    "par-failed": "No s'ha pogut iniciar l'autorització amb l'emissor. Torna-ho a provar.",
+    "nonce-failed": "No s'ha pogut preparar la sol·licitud de la credencial. Torna-ho a provar.",
+    "operation-not-supported": "Aquesta operació no està disponible amb aquest tipus de claus."
   },
   "settings": {
     "install-ios-browser-notice": "Les credencials que tinguis desades a Safari no passen a l'app instal·lada.",
@@ -382,7 +398,16 @@
     "credential-revoke-message": "La credencial proporcionada no és vàlida, ha estat revocada o no és vàlida per a aquesta operació",
     "privacy-policy": "Política de privacitat",
     "tds": "TdS",
-    "official-site": "Lloc oficial"
+    "official-site": "Lloc oficial",
+    "send-to": "S'enviarà a:",
+    "untrusted-verifier": "Aquest verificador no és a la llista de confiança del wallet. Comparteix les teves dades només si reconeixes el domini.",
+    "sent-message": "Les teves dades s'han enviat a {{verifier}}. El resultat de la verificació apareix a la seva pantalla.",
+    "send-failed-message": "No s'ha pogut enviar la credencial al verificador i les teves dades no s'han compartit. Genera un codi nou i torna-ho a provar.",
+    "send-confirm-message": "Les teves dades s'enviaran a {{verifier}} ({{domain}}).",
+    "send-confirm-message-domain": "Les teves dades s'enviaran a {{domain}}.",
+    "shared-data-title": "Dades que es compartiran",
+    "shared-data-all": "El verificador no ha demanat dades concretes: es compartirà la credencial completa.",
+    "shared-data-rest": "La resta de dades de la credencial no s'envia."
   },
   "vc-view": {
     "warning-header": "Credencial",
@@ -402,6 +427,8 @@
     "badge-verified": "Credencial verificada",
     "badge-expired": "Credencial caducada",
     "badge-revoked": "Credencial revocada",
+    "badge-unverified": "Emissor no verificat",
+    "badge-signature-invalid": "Signatura no vàlida",
     "preview-name": "Nom",
     "preview-issuer": "ID de l'emissor",
     "preview-status": "Estat",
@@ -605,6 +632,8 @@
     "result-revoked": "Credencial revocada",
     "result-expired": "Credencial caducada",
     "result-unknown": "Per un problema aliè a aquesta aplicació no s'ha pogut comprovar l'estat de revocació. Torna-ho a provar d'aquí a uns minuts.",
+    "result-issuer-unverified": "No s'ha pogut confirmar que aquesta credencial l'hagi emès un emissor de confiança.",
+    "result-no-status-list": "L'emissor no publica l'estat d'aquesta credencial, així que no es pot comprovar si està revocada.",
     "check-issuer": "Emissor",
     "check-issuance": "Data d'emissió",
     "check-expiration": "Data d'expiració",
@@ -613,6 +642,9 @@
     "detail-no-status-list": "Sense llista d'estat",
     "detail-no-expiry": "Sense data de caducitat",
     "detail-check-error": "No s'ha pogut verificar",
+    "detail-signature-invalid": "La signatura de l'emissor no és vàlida",
+    "detail-issuer-untrusted": "Emissor no inclòs a la llista de confiança",
+    "detail-signature-unverifiable": "No s'ha pogut comprovar la signatura de l'emissor",
     "card-title": "Verificació de la credencial",
     "row-issuance": "Data d'emissió",
     "row-expiration": "Data de caducitat",

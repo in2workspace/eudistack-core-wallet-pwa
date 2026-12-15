@@ -18,7 +18,8 @@ export class DpopService {
   private dpopKeyId: string | null = null;
   private dpopPublicKeyJwk: JsonWebKey | null = null;
 
-  async issueProof(httpMethod: string, httpUri: string, accessToken?: string): Promise<DpopProof> {
+  /** @param nonce the server's DPoP-Nonce (RFC 9449 §8/§9), when it asked for one. */
+  async issueProof(httpMethod: string, httpUri: string, accessToken?: string, nonce?: string): Promise<DpopProof> {
     if (!this.dpopKeyId || !this.dpopPublicKeyJwk) {
       await this.initDpopKey();
     }
@@ -42,6 +43,9 @@ export class DpopService {
     // yet, so accessToken is left undefined there and "ath" is omitted.
     if (accessToken) {
       payload['ath'] = await this.computeAth(accessToken);
+    }
+    if (nonce) {
+      payload['nonce'] = nonce;
     }
 
     const signingInput = this.composeSigningInput(header, payload);

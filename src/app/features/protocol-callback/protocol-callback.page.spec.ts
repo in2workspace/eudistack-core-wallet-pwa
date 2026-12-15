@@ -49,6 +49,7 @@ describe('ProtocolCallbackPage', () => {
 
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], {
       queryParams: { credentialOfferUri: 'https://issuer.example.com/offer/123' },
+      replaceUrl: true,
     });
   });
 
@@ -58,6 +59,7 @@ describe('ProtocolCallbackPage', () => {
 
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], {
       queryParams: { credentialOfferUri: 'openid-credential-offer://?credential_offer_uri=https%3A%2F%2Fissuer.example%2Fcredential-offer%2F3f2a' },
+      replaceUrl: true,
     });
   });
 
@@ -67,6 +69,7 @@ describe('ProtocolCallbackPage', () => {
 
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], {
       queryParams: { authorizationRequest: 'openid4vp://?client_id=did:key:z6Mk&request_uri=https://verifier/auth' },
+      replaceUrl: true,
     });
   });
 
@@ -79,6 +82,7 @@ describe('ProtocolCallbackPage', () => {
 
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], {
       queryParams: { credentialOfferUri: 'https://issuer.example.com/offer/123' },
+      replaceUrl: true,
     });
   });
 
@@ -86,6 +90,6 @@ describe('ProtocolCallbackPage', () => {
     queryParamsSubject.next({});
     fixture.detectChanges();
 
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
   });
 });

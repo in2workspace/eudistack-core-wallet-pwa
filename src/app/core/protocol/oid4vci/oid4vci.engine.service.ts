@@ -24,6 +24,12 @@ import { NonceService } from './nonce.service';
 import { DpopService } from './dpop.service';
 import { TokenResponse } from '../../models/dto/TokenResponse';
 import { environment } from 'src/environments/environment';
+import { IssuerSignatureService } from 'src/app/core/services/issuer-signature.service';
+import { IssuanceConsentService } from './issuance-consent.service';
+import { CredentialRequestProofs } from './credential.service';
+
+/** A proof of possession plus, when this app signed it, the key that signed it (to sign a fresh one). */
+type IssuedProof = ProofJwtContext & { localSigningKeyId?: string };
 
 @Injectable({ providedIn: 'root' })
 export class Oid4vciEngineService {
@@ -40,6 +46,8 @@ export class Oid4vciEngineService {
   private readonly nonceService = inject(NonceService);
   private readonly preAuthorizedTokenService = inject(PreAuthorizedTokenService);
   private readonly proofBuilderService = inject(ProofBuilderService);
+  private readonly issuerSignature = inject(IssuerSignatureService);
+  private readonly issuanceConsent = inject(IssuanceConsentService);
 
   private initPromise: Promise<void> | null = null;
 
@@ -69,21 +77,27 @@ export class Oid4vciEngineService {
       const profile = detectIssuanceProfile(authorisationServerMetadata);
       let tokenResponse: TokenResponse;
 
+      // Loader hidden while the user answers; shown again in `finally`.
       this.loader.removeLoadingProcess();
+      try {
+        // Nothing is redeemed until the user accepts this (already validated) issuer.
+        if (!(await this.issuanceConsent.confirmIssuer(credentialIssuerMetadata))) {
+          throw new Oid4vciError('User declined the credential offer', { code: 'user_cancelled' });
+        }
 
-      const usePreAuthorized = this.shouldUsePreAuthorizedGrant(credentialOffer);
-
-      if (usePreAuthorized) {
-        tokenResponse = await this.preAuthorizedTokenService.getPreAuthorizedToken(
-          credentialOffer, authorisationServerMetadata
-        );
-      } else {
-        tokenResponse = await this.authorizationCodeTokenService.getToken(
-          credentialOffer, authorisationServerMetadata, profile
-        );
+        if (this.shouldUsePreAuthorizedGrant(credentialOffer)) {
+          tokenResponse = await this.preAuthorizedTokenService.getPreAuthorizedToken(
+            credentialOffer, authorisationServerMetadata
+          );
+        } else {
+          tokenResponse = await this.authorizationCodeTokenService.getToken(
+            credentialOffer, authorisationServerMetadata, profile
+          );
+        }
+      } finally {
+        this.loader.addLoadingProcess();
       }
 
-      this.loader.addLoadingProcess();
       const cfg = this.findCredentialConfigurationContext(credentialOffer, credentialIssuerMetadata);
 
       // OID4VCI 1.0 Final section 12.2.4: the Nonce Endpoint is published in the
@@ -94,45 +108,54 @@ export class Oid4vciEngineService {
         ? await this.nonceService.fetchNonce(nonceEndpoint)
         : '';
 
-      let jwtProof = null;
-      let proofPublicJwk: JsonWebKey | null = null;
-      let holderKeyId: string | undefined;
-      let holderKid: string | undefined;
+      const credentialIssuer = credentialIssuerMetadata.credentialIssuer;
+      const proofParams = {
+        credentialIssuer: credentialIssuer ?? '',
+        credentialConfigurationId: cfg.credentialConfigurationId,
+        format: cfg.format,
+        supportedAlgs: cfg.supportedAlgs ?? ['ES256'],
+      };
+      let proof: IssuedProof | null = null;
 
-      if (cfg.isCryptographicBindingSupported && credentialIssuerMetadata.credentialIssuer) {
-        const credentialId = `holder-${crypto.randomUUID()}`;
-        const proofContext = await this.issueProofJwt({
-          nonce,
-          credentialIssuer: credentialIssuerMetadata.credentialIssuer,
-          credentialConfigurationId: cfg.credentialConfigurationId,
-          format: cfg.format,
-          supportedAlgs: cfg.supportedAlgs ?? ['ES256'],
-          credentialId,
-        });
-        jwtProof = proofContext.jwt;
-        proofPublicJwk = proofContext.publicKeyJwk;
-        holderKeyId = proofContext.holderKeyId;
-        holderKid = proofContext.thumbprint;
+      if (cfg.isCryptographicBindingSupported && credentialIssuer) {
+        proof = await this.issueProofJwt({ ...proofParams, nonce, credentialId: `holder-${crypto.randomUUID()}` });
       }
 
       const format = cfg.format;
       const credentialConfigurationId = cfg.credentialConfigurationId;
 
       // GET CREDENTIAL (with DPoP proof if token is DPoP-bound)
-      let credentialDpopJwt: string | undefined;
-      if (tokenResponse.token_type?.toLowerCase() === 'dpop' && credentialIssuerMetadata.credentialEndpoint) {
-        const dpopProof = await this.dpopService.issueProof('POST', credentialIssuerMetadata.credentialEndpoint, tokenResponse.access_token);
-        credentialDpopJwt = dpopProof.jwt;
-      }
+      const credentialEndpoint = credentialIssuerMetadata.credentialEndpoint;
+      const issueDpop = async (dpopNonce?: string): Promise<string | undefined> =>
+        tokenResponse.token_type?.toLowerCase() === 'dpop' && credentialEndpoint
+          ? (await this.dpopService.issueProof('POST', credentialEndpoint, tokenResponse.access_token, dpopNonce)).jwt
+          : undefined;
+
+      // Every retry gets fresh proofs (new nonce, iat and jti), never the ones already sent.
+      const refreshProofs = async (options: { dpopNonce?: string }): Promise<CredentialRequestProofs> => {
+        if (proof) {
+          const freshNonce = nonceEndpoint ? await this.nonceService.fetchNonce(nonceEndpoint) : '';
+          proof = await this.reissueProofJwt(proof, { ...proofParams, nonce: freshNonce });
+        }
+        return { jwtProof: proof?.jwt ?? null, dpopJwt: await issueDpop(options.dpopNonce) };
+      };
 
       const credentialResponseWithStatus = await this.credentialService.getCredential({
-        jwtProof,
+        jwtProof: proof?.jwt ?? null,
         tokenResponse,
         credentialIssuerMetadata,
         format,
         credentialConfigurationId,
-        dpopJwt: credentialDpopJwt,
+        dpopJwt: await issueDpop(),
+        refreshProofs,
       });
+
+      // The proof sent last is the one whose key the credential is bound to.
+      const sentProof = proof as IssuedProof | null;
+      const jwtProof = sentProof?.jwt ?? null;
+      const proofPublicJwk = sentProof?.publicKeyJwk ?? null;
+      const holderKeyId = sentProof?.holderKeyId;
+      const holderKid = sentProof?.thumbprint;
 
       // VALIDATE CNF FROM THE API RESPONSE
       if (jwtProof && proofPublicJwk) {
@@ -140,6 +163,9 @@ export class Oid4vciEngineService {
       }else{
         console.warn("Skipping cnf validation since no proof JWT was generated.");
       }
+
+      // Invalid signatures are rejected; untrusted issuers are accepted and shown as such.
+      await this.rejectForgedCredential(credentialResponseWithStatus);
 
       const credentialResponseWithStatusCode: CredentialResponseWithStatusCode = {
         statusCode: credentialResponseWithStatus.status, ...credentialResponseWithStatus
@@ -187,6 +213,17 @@ export class Oid4vciEngineService {
   }
   return 'errors.default';
 }
+
+  private async rejectForgedCredential(credentialResponseWithStatus: CredentialResponseWithStatus): Promise<void> {
+    const credential = credentialResponseWithStatus.credentialResponse.credentials?.[0]?.credential;
+    if (typeof credential !== 'string') return;
+    const signature = await this.issuerSignature.verifyEncoded(credential);
+    if (signature.status === 'invalid') {
+      throw new Oid4vciError(`Credential issuer signature is not valid (${signature.reason ?? 'unknown reason'})`, {
+        translationKey: 'errors.credential-signature-invalid',
+      });
+    }
+  }
 
   private async validateCredentialCnf(
     credentialResponseWithStatus: CredentialResponseWithStatus,
@@ -277,7 +314,28 @@ export class Oid4vciEngineService {
     };
   }
 
-  private async issueProofJwt(params: { nonce: string; credentialIssuer: string; credentialConfigurationId: string; format?: string; supportedAlgs?: string[]; credentialId: string }): Promise<ProofJwtContext> {
+  /** Fresh proof for a retry: same key if this app signed it, otherwise a new one. */
+  private async reissueProofJwt(
+    previous: IssuedProof,
+    params: { nonce: string; credentialIssuer: string; credentialConfigurationId: string; format?: string; supportedAlgs?: string[] }
+  ): Promise<IssuedProof> {
+    if (previous.localSigningKeyId) {
+      return {
+        ...previous,
+        jwt: await this.signProofJwt(previous.localSigningKeyId, previous.publicKeyJwk, params.nonce, params.credentialIssuer),
+      };
+    }
+    return this.issueProofJwt({ ...params, credentialId: `holder-${crypto.randomUUID()}` });
+  }
+
+  private async signProofJwt(keyId: string, publicKeyJwk: JsonWebKey, nonce: string, credentialIssuer: string): Promise<string> {
+    const headerAndPayload = this.proofBuilderService.createHeaderAndPayload(nonce, credentialIssuer, publicKeyJwk);
+    const signingInput = this.composeSigningInput(headerAndPayload);
+    const signature = await this.keyStorageProvider.sign(keyId, new TextEncoder().encode(signingInput));
+    return `${signingInput}.${this.jwtService.base64UrlEncode(signature)}`;
+  }
+
+  private async issueProofJwt(params: { nonce: string; credentialIssuer: string; credentialConfigurationId: string; format?: string; supportedAlgs?: string[]; credentialId: string }): Promise<IssuedProof> {
     const keyId = params.credentialId;
     const context: OID4VCIKeyGenContext | undefined = params.format
       ? {
@@ -302,19 +360,11 @@ export class Oid4vciEngineService {
 
     const publicKeyJwk = keyInfo.publicKeyJwk;
 
-    const headerAndPayload = this.proofBuilderService.createHeaderAndPayload(
-      params.nonce,
-      params.credentialIssuer,
-      publicKeyJwk
-    );
-    const signingInput = this.composeSigningInput(headerAndPayload);
-
-    const signature = await this.keyStorageProvider.sign(keyInfo.keyId, new TextEncoder().encode(signingInput));
-
     return {
-      jwt: `${signingInput}.${this.jwtService.base64UrlEncode(signature)}`,
+      jwt: await this.signProofJwt(keyInfo.keyId, publicKeyJwk, params.nonce, params.credentialIssuer),
       publicKeyJwk,
       thumbprint: keyInfo.kid,
+      localSigningKeyId: keyInfo.keyId,
     };
   }
 

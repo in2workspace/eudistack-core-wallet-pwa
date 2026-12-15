@@ -142,6 +142,18 @@ describe('deriveP256KeyFromBytes', () => {
     expect(Array.from(ikm)).toEqual(new Array(32).fill(8));
   });
 
+  it('zero-fills its internal copy of the PRF output once imported', async () => {
+    // Arrange
+    const importKey = jest.spyOn(crypto.subtle, 'importKey');
+
+    // Act
+    await deriveP256KeyFromBytes(prfOutput(5), NO_SALT, INFO);
+
+    // Assert
+    const rawCopy = importKey.mock.calls[0][1] as Uint8Array;
+    expect(Array.from(rawCopy)).toEqual(new Array(32).fill(0));
+  });
+
   describe('a scalar outside [1, n-1]', () => {
     function validScalar(): ArrayBuffer {
       const scalar = new Uint8Array(32);
