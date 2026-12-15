@@ -182,10 +182,12 @@ describe('PasskeyPrfService', () => {
       expect(storeSpy.setCredentialId).toHaveBeenCalledWith(expectedId);
 
       // EUD bug: Chrome/Edge showed different authenticator pickers because no
-      // `hints` was ever sent — assert the standardized, hybrid-first hint set
-      // for registration is present.
+      // `hints` was ever sent — assert the standardized hint set for
+      // registration is present, with this device first: hybrid-first opened
+      // the phone/QR picker and users did not know how to go back.
       const call = (navigator.credentials.create as jest.Mock).mock.calls[0][0];
       expect(call.publicKey.hints).toEqual(WEBAUTHN_CREATE_HINTS);
+      expect(call.publicKey.hints[0]).toBe('client-device');
     });
 
     it('should throw AppError if creation fails', async () => {

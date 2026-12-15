@@ -96,3 +96,44 @@ dialog.help-modal {
   margin-left: auto;
   margin-right: auto;
 }
+
+// "Mira cómo es": link to the passkey tour, under the create button.
+.access-tour-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  text-align: left;
+  text-decoration: underline;
+
+  ion-icon {
+    flex-shrink: 0;
+    font-size: 20px;
+  }
+}
+
+// The credentials are bound to the passkey: one line instead of a notice screen.
+.access-custody {
+  max-width: var(--auth-control-width);
+  margin: 12px auto 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--auth-ink-muted);
+  text-align: center;
+}
+
+.access-custody--why {
+  margin-top: 4px;
+  text-align: left;
+}
+
+.access-custody__why {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--auth-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}

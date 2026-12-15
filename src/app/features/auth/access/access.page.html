@@ -227,7 +227,7 @@
             @if (ticketFlow()) {
               <!-- Onboarding ticket (FR-27): no email was verified and there is no step indicator. -->
               <h1 #heading class="auth-title" tabindex="-1">{{ 'auth.passkey.setup-title' | translate }}</h1>
-              <p class="auth-subtitle">{{ 'auth.passkey.setup-subtitle' | translate }}</p>
+              <p class="auth-subtitle">{{ setupSubtitleKey | translate }}</p>
             } @else {
               <h1 #heading class="auth-title" tabindex="-1">
                 {{ 'auth.passkey.verified-title' | translate }}<br />
@@ -235,7 +235,7 @@
               </h1>
               <p class="auth-subtitle">
                 {{ 'auth.passkey.verified-subtitle' | translate }}<br />
-                {{ 'auth.passkey.setup-subtitle' | translate }}
+                {{ setupSubtitleKey | translate }}
               </p>
             }
 
@@ -254,6 +254,28 @@
             <button type="button" class="auth-button" [disabled]="busy()" (click)="createPasskey()">
               {{ 'auth.passkey.register-button' | translate }}
             </button>
+
+            <!-- How the system window looks on this equipment: the step users find hardest. -->
+            <button type="button" class="auth-link-button access-tour-link" (click)="showPasskeyTour.set(true)">
+              <ion-icon name="play-circle-outline" aria-hidden="true"></ion-icon>
+              {{ 'passkey-tour.open-link' | translate }}
+            </button>
+
+            @if (showCustodyLine()) {
+              <!-- Replaces the notice screen after the passkey: one line, with the reason on demand. -->
+              <p class="access-custody">
+                {{ 'wallet-access.create-passkey.custody-line' | translate }}
+                <button type="button" class="access-custody__why" [attr.aria-expanded]="showCustodyWhy()"
+                  aria-controls="access-custody-why" (click)="showCustodyWhy.set(!showCustodyWhy())">
+                  {{ 'passkey-prf-onboarding.learn-more' | translate }}
+                </button>
+              </p>
+              @if (showCustodyWhy()) {
+                <p class="access-custody access-custody--why" id="access-custody-why">
+                  {{ 'passkey-prf-onboarding.learn-more-body' | translate }}
+                </p>
+              }
+            }
           }
 
           @case ('passkey-incompatible') {
@@ -333,6 +355,17 @@
       <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
     </output>
   }
+
+  <ion-modal class="auth-help-modal" [isOpen]="showPasskeyTour()" (didDismiss)="showPasskeyTour.set(false)">
+    <ng-template>
+      <dialog class="help-modal" open aria-labelledby="passkey-tour-title">
+        <button type="button" class="help-modal__close" (click)="showPasskeyTour.set(false)" [attr.aria-label]="'passkey-tour.close' | translate">
+          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <app-passkey-tour [platform]="passkeyPlatform" (closed)="showPasskeyTour.set(false)"></app-passkey-tour>
+      </dialog>
+    </ng-template>
+  </ion-modal>
 
   <ion-modal class="auth-help-modal" [isOpen]="showIosSteps()" (didDismiss)="showIosSteps.set(false)">
     <ng-template>

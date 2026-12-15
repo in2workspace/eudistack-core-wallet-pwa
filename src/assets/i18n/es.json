@@ -199,7 +199,9 @@
       "setup-title": "Protege tu cartera",
       "verified-subtitle": "Hemos comprobado tu email.",
       "setup-subtitle": "Abrirás tu cartera con tu huella, tu cara o el PIN de este dispositivo. No necesitas contraseña.",
-      "edge-windows-hint": "En Microsoft Edge verás el PIN de Windows Hello para comprobar que eres tú. Si prefieres usar tu móvil como llave de acceso, abre esta página en Google Chrome."
+      "edge-windows-hint": "En Microsoft Edge verás el PIN de Windows Hello para comprobar que eres tú. Si prefieres usar tu móvil como llave de acceso, abre esta página en Google Chrome.",
+      "setup-subtitle-mac": "Abrirás tu cartera con Touch ID o con la contraseña de tu Mac. No necesitas otra contraseña.",
+      "setup-subtitle-windows": "Abrirás tu cartera con Windows Hello: el PIN, la huella o la cara con que entras en Windows. No necesitas otra contraseña."
     },
     "reauth": {
       "subtitle": "Comprueba tu email para recuperar tu sesión",
@@ -788,7 +790,8 @@
     },
     "create-passkey": {
       "attestations-warning": "Si creas una llave de acceso nueva, tendrás que pedir otra vez tus acreditaciones.",
-      "shared-device-tip": "¿Otra persona usa tu mismo usuario en este ordenador? Guarda la llave de acceso en tu móvil."
+      "shared-device-tip": "¿Otra persona usa tu mismo usuario en este ordenador? Guarda la llave de acceso en tu móvil.",
+      "custody-line": "Tus acreditaciones quedarán unidas a esta llave de acceso."
     },
     "passkey-incompatible": {
       "title": "Esta llave de acceso no sirve",
@@ -854,6 +857,46 @@
     "continue": "Continuar",
     "retry": "Reintentar",
     "failed": "No se ha podido registrar este dispositivo.",
-    "installed-app": "App instalada"
+    "installed-app": "App instalada",
+    "preparing": "Preparando tu cartera…"
+  },
+  "passkey-tour": {
+    "open-link": "¿Es la primera vez que creas una llave de acceso? Mira cómo es (30 s)",
+    "title-mac": "Así se crea la llave en tu Mac",
+    "title-windows": "Así se crea la llave en Windows",
+    "title-other": "Así se crea la llave de acceso",
+    "in-wallet": "En tu cartera",
+    "windows-security": "Seguridad de Windows",
+    "windows-hello": "Windows Hello: confirma que eres tú",
+    "windows-pin": "Escribe el PIN con el que entras en Windows",
+    "windows-alt": "O pon el dedo en el lector, o mira a la cámara, si tu ordenador los tiene",
+    "save-key": "¿Guardar una llave de acceso?",
+    "window-mac": "Toca Touch ID o escribe la contraseña de tu Mac",
+    "window-other": "Usa tu huella, tu cara o el PIN de tu dispositivo",
+    "touch-id-key": "La tecla de Touch ID está arriba a la derecha del teclado",
+    "done-title": "Listo. Tu cartera está protegida.",
+    "step-0-title": "Paso 1 de 3.",
+    "step-0-mac": "Pulsa «Crear llave de acceso».",
+    "step-0-windows": "Pulsa «Crear llave de acceso».",
+    "step-0-other": "Pulsa «Crear llave de acceso».",
+    "step-1-title": "Paso 2 de 3.",
+    "step-1-mac": "Tu Mac abre una ventana suya. Es del sistema: es normal.",
+    "step-1-windows": "Windows abre «Windows Hello». Es del sistema: es normal.",
+    "step-1-other": "Tu dispositivo abre una ventana suya. Es del sistema: es normal.",
+    "step-2-title": "Paso 3 de 3.",
+    "step-2-mac": "Pon el dedo en Touch ID o escribe la contraseña de tu Mac.",
+    "step-2-windows": "Escribe tu PIN de Windows, o usa tu huella o tu cara.",
+    "step-2-other": "Usa tu huella, tu cara o el PIN de tu dispositivo.",
+    "step-3-title": "Ya está.",
+    "step-3-mac": "No tienes que recordar nada nuevo.",
+    "step-3-windows": "No tienes que recordar nada nuevo.",
+    "step-3-other": "No tienes que recordar nada nuevo.",
+    "qr-tip": "¿Te sale un código QR para usar el móvil? Vuelve atrás o pulsa «Otras opciones» y elige este ordenador.",
+    "switch-to-windows": "¿No usas un Mac? Verlo en Windows",
+    "switch-to-mac": "¿No usas Windows? Verlo en un Mac",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "understood": "Entendido",
+    "close": "Cerrar"
   }
 }

@@ -199,7 +199,9 @@
       "setup-title": "Protegeix la teva cartera",
       "verified-subtitle": "Hem comprovat el teu email.",
       "setup-subtitle": "Obriràs la teva cartera amb la teva empremta, la teva cara o el PIN d'aquest dispositiu. No necessites contrasenya.",
-      "edge-windows-hint": "A Microsoft Edge veuràs el PIN de Windows Hello per comprovar que ets tu. Si prefereixes fer servir el mòbil com a clau d'accés, obre aquesta pàgina a Google Chrome."
+      "edge-windows-hint": "A Microsoft Edge veuràs el PIN de Windows Hello per comprovar que ets tu. Si prefereixes fer servir el mòbil com a clau d'accés, obre aquesta pàgina a Google Chrome.",
+      "setup-subtitle-mac": "Obriràs la cartera amb Touch ID o amb la contrasenya del teu Mac. No necessites cap altra contrasenya.",
+      "setup-subtitle-windows": "Obriràs la cartera amb Windows Hello: el PIN, l'empremta o la cara amb què entres a Windows. No necessites cap altra contrasenya."
     },
     "errors": {
       "too-many-attempts": "Massa intents. Torna-ho a provar més tard.",
@@ -788,7 +790,8 @@
     },
     "create-passkey": {
       "attestations-warning": "Si crees una clau d'accés nova, hauràs de tornar a demanar les teves acreditacions.",
-      "shared-device-tip": "Una altra persona fa servir el teu mateix usuari en aquest ordinador? Desa la clau d'accés al teu mòbil."
+      "shared-device-tip": "Una altra persona fa servir el teu mateix usuari en aquest ordinador? Desa la clau d'accés al teu mòbil.",
+      "custody-line": "Les teves acreditacions quedaran unides a aquesta clau d'accés."
     },
     "passkey-incompatible": {
       "title": "Aquesta clau d'accés no serveix",
@@ -854,6 +857,46 @@
     "continue": "Continua",
     "retry": "Torna-ho a provar",
     "failed": "No s'ha pogut registrar aquest dispositiu.",
-    "installed-app": "App instal·lada"
+    "installed-app": "App instal·lada",
+    "preparing": "Preparant la teva cartera…"
+  },
+  "passkey-tour": {
+    "open-link": "És la primera vegada que crees una clau d'accés? Mira com és (30 s)",
+    "title-mac": "Així es crea la clau al teu Mac",
+    "title-windows": "Així es crea la clau a Windows",
+    "title-other": "Així es crea la clau d'accés",
+    "in-wallet": "A la teva cartera",
+    "windows-security": "Seguretat de Windows",
+    "windows-hello": "Windows Hello: confirma que ets tu",
+    "windows-pin": "Escriu el PIN amb què entres a Windows",
+    "windows-alt": "O posa el dit al lector, o mira la càmera, si el teu ordinador els té",
+    "save-key": "Vols desar una clau d'accés?",
+    "window-mac": "Toca Touch ID o escriu la contrasenya del teu Mac",
+    "window-other": "Fes servir la teva empremta, la teva cara o el PIN del dispositiu",
+    "touch-id-key": "La tecla de Touch ID és a dalt a la dreta del teclat",
+    "done-title": "Fet. La teva cartera està protegida.",
+    "step-0-title": "Pas 1 de 3.",
+    "step-0-mac": "Prem «Crear clau d'accés».",
+    "step-0-windows": "Prem «Crear clau d'accés».",
+    "step-0-other": "Prem «Crear clau d'accés».",
+    "step-1-title": "Pas 2 de 3.",
+    "step-1-mac": "El teu Mac obre una finestra seva. És del sistema: és normal.",
+    "step-1-windows": "Windows obre «Windows Hello». És del sistema: és normal.",
+    "step-1-other": "El teu dispositiu obre una finestra seva. És del sistema: és normal.",
+    "step-2-title": "Pas 3 de 3.",
+    "step-2-mac": "Posa el dit a Touch ID o escriu la contrasenya del teu Mac.",
+    "step-2-windows": "Escriu el PIN de Windows, o fes servir l'empremta o la cara.",
+    "step-2-other": "Fes servir la teva empremta, la teva cara o el PIN del dispositiu.",
+    "step-3-title": "Ja està.",
+    "step-3-mac": "No has de recordar res de nou.",
+    "step-3-windows": "No has de recordar res de nou.",
+    "step-3-other": "No has de recordar res de nou.",
+    "qr-tip": "Et surt un codi QR per fer servir el mòbil? Torna enrere o prem «Altres opcions» i tria aquest ordinador.",
+    "switch-to-windows": "No fas servir un Mac? Veure-ho a Windows",
+    "switch-to-mac": "No fas servir Windows? Veure-ho en un Mac",
+    "previous": "Anterior",
+    "next": "Següent",
+    "understood": "Entesos",
+    "close": "Tancar"
   }
 }

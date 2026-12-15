@@ -559,6 +559,36 @@ describe('AccessPage (EUD-8)', () => {
       expect(text()).toContain('wallet-access.create-passkey.attestations-warning');
     });
 
+    it('says in one line that the credentials are bound to the passkey, with the reason on demand (custody)', async () => {
+      custody.mockReturnValue(true);
+      await reachCreate(false);
+
+      expect(text()).toContain('wallet-access.create-passkey.custody-line');
+      expect(text()).not.toContain('passkey-prf-onboarding.learn-more-body');
+      page.showCustodyWhy.set(true);
+      fixture.detectChanges();
+      expect(text()).toContain('passkey-prf-onboarding.learn-more-body');
+    });
+
+    it('has no custody line without passkey custody', async () => {
+      custody.mockReturnValue(false);
+      await reachCreate(false);
+
+      expect(text()).not.toContain('wallet-access.create-passkey.custody-line');
+    });
+
+    it('offers the tour of the system window, and the text names the window of this equipment', async () => {
+      await reachCreate(false);
+
+      expect(text()).toContain('passkey-tour.open-link');
+      const key = page.passkeyPlatform === 'other' ? 'auth.passkey.setup-subtitle' : `auth.passkey.setup-subtitle-${page.passkeyPlatform}`;
+      expect(page.setupSubtitleKey).toBe(key);
+      const link = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+        .find(b => b.textContent?.includes('passkey-tour.open-link')) as HTMLButtonElement;
+      link.click();
+      expect(page.showPasskeyTour()).toBe(true);
+    });
+
     it('does not warn without passkey custody', async () => {
       await reachCreate(true);
 
@@ -574,9 +604,8 @@ describe('AccessPage (EUD-8)', () => {
       expect(auth.registerPasskey).toHaveBeenCalledWith();
       expect(text()).not.toContain('auth.passkey.device-name-label');
       expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials');
-      // The notice that explains the new passkey is due; signing in never makes it due.
-      expect(TestBed.inject(PasskeyPrfOnboardingService).isAccepted()).toBe(false);
-      localStorage.removeItem('passkey-prf-onboarding-pending');
+      // The notice screen is gone: the create screen says it in one line.
+      expect(TestBed.inject(PasskeyPrfOnboardingService).isAccepted()).toBe(true);
     });
 
     it('offers to close the other sessions after adding a passkey to an account that had one (FR-11)', async () => {

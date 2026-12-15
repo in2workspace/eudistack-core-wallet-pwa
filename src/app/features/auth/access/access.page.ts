@@ -8,7 +8,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { RemoteAuthService } from 'src/app/core/services/auth.service';
 import { PasskeyCeremonyService, PasskeySession, PrfCheckNeedsGestureError } from 'src/app/core/services/passkey-ceremony.service';
-import { PasskeyPrfOnboardingService } from 'src/app/core/services/passkey-prf-onboarding.service';
 import { WebAuthnBrowserService } from 'src/app/core/services/webauthn-browser.service';
 import { SupportChannelService } from 'src/app/core/services/support-channel.service';
 import { PasskeyError } from 'src/app/core/models/error/PasskeyError';
@@ -22,6 +21,8 @@ import { IosInstallService } from 'src/app/shared/services/ios-install.service';
 import { OtpInputComponent } from 'src/app/shared/components/otp-input/otp-input.component';
 import { ThemeService } from 'src/app/core/services/theme.service';
 import { WatermarkShape, watermarkStyle } from '../auth-watermark';
+import { PasskeyTourComponent } from '../passkey-tour/passkey-tour.component';
+import { PasskeyPlatform, passkeyPlatform } from 'src/app/core/utils/device-proposal';
 
 /** Screens of the access flow (EUD-8 `annex/wireframes.md`). `checking` is the passkey support check. */
 export type AccessScreen =
@@ -116,7 +117,7 @@ export function hasEmailFormat(email: string): boolean {
   selector: 'app-access',
   templateUrl: './access.page.html',
   styleUrls: ['../login/login.page.scss', './access.page.scss'],
-  imports: [FormsModule, IonicModule, OtpInputComponent, TranslateModule],
+  imports: [FormsModule, IonicModule, OtpInputComponent, PasskeyTourComponent, TranslateModule],
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix
 export class AccessPage implements OnDestroy {
@@ -134,7 +135,6 @@ export class AccessPage implements OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly onboardingTickets = inject(OnboardingTicketService);
   private readonly discovery = inject(WalletDiscoveryService);
-  private readonly passkeyNotice = inject(PasskeyPrfOnboardingService);
   private readonly installable = toSignal(this.pwaInstall.installable$, { initialValue: false });
   private readonly theme = toSignal(inject(ThemeService).getTheme());
 
@@ -221,6 +221,15 @@ export class AccessPage implements OnDestroy {
   });
 
   /** Passkey custody (FR-09): a new passkey cannot open the attestations obtained with another one. */
+  /** The system window this equipment shows for the passkey: the texts and the tour follow it. */
+  readonly passkeyPlatform: PasskeyPlatform = passkeyPlatform();
+  readonly setupSubtitleKey = this.passkeyPlatform === 'other'
+    ? 'auth.passkey.setup-subtitle'
+    : `auth.passkey.setup-subtitle-${this.passkeyPlatform}`;
+  readonly showPasskeyTour = signal(false);
+  readonly showCustodyWhy = signal(false);
+  /** With passkey custody the credentials are bound to the passkey: said in one line, not on a screen of its own. */
+  readonly showCustodyLine = computed(() => this.ceremony.hasPasskeyCustody());
   readonly showAttestationsWarning = computed(() => this.accountHadPasskeys() && this.ceremony.hasPasskeyCustody());
 
   private readonly activeRateLimit = computed(() => {
@@ -573,7 +582,6 @@ export class AccessPage implements OnDestroy {
   }
 
   private async afterRegistration(): Promise<void> {
-    this.passkeyNotice.requireNotice();
     if (this.accountHadPasskeys()) {
       this.goTo('other-sessions');
     } else {

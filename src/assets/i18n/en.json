@@ -212,7 +212,9 @@
       "setup-title": "Protect your wallet",
       "verified-subtitle": "We checked your email.",
       "setup-subtitle": "You will open your wallet with your fingerprint, your face or the PIN of this device. You do not need a password.",
-      "edge-windows-hint": "In Microsoft Edge you'll see the Windows Hello PIN to verify your identity. If you'd rather use your phone as your security key, open this page in Google Chrome."
+      "edge-windows-hint": "In Microsoft Edge you'll see the Windows Hello PIN to verify your identity. If you'd rather use your phone as your security key, open this page in Google Chrome.",
+      "setup-subtitle-mac": "You will open your wallet with Touch ID or your Mac password. You need no other password.",
+      "setup-subtitle-windows": "You will open your wallet with Windows Hello: the PIN, fingerprint or face you use to sign in to Windows. You need no other password."
     },
     "reauth": {
       "subtitle": "Check your email to restore your session",
@@ -788,7 +790,8 @@
     },
     "create-passkey": {
       "attestations-warning": "If you create a new passkey, you will have to ask for your credentials again.",
-      "shared-device-tip": "Does another person use your same user account on this computer? Save the passkey on your phone."
+      "shared-device-tip": "Does another person use your same user account on this computer? Save the passkey on your phone.",
+      "custody-line": "Your credentials will be bound to this passkey."
     },
     "passkey-incompatible": {
       "title": "This passkey does not work",
@@ -854,6 +857,46 @@
     "continue": "Continue",
     "retry": "Retry",
     "failed": "This device could not be registered.",
-    "installed-app": "Installed app"
+    "installed-app": "Installed app",
+    "preparing": "Preparing your wallet…"
+  },
+  "passkey-tour": {
+    "open-link": "Is this your first time creating a passkey? See how it works (30 s)",
+    "title-mac": "How to create the passkey on your Mac",
+    "title-windows": "How to create the passkey on Windows",
+    "title-other": "How to create the passkey",
+    "in-wallet": "In your wallet",
+    "windows-security": "Windows Security",
+    "windows-hello": "Windows Hello: confirm it's you",
+    "windows-pin": "Enter the PIN you use to sign in to Windows",
+    "windows-alt": "Or touch the fingerprint reader, or look at the camera, if your computer has them",
+    "save-key": "Save a passkey?",
+    "window-mac": "Use Touch ID or enter your Mac password",
+    "window-other": "Use your fingerprint, your face or your device PIN",
+    "touch-id-key": "The Touch ID key is at the top right of the keyboard",
+    "done-title": "Done. Your wallet is protected.",
+    "step-0-title": "Step 1 of 3.",
+    "step-0-mac": "Tap «Create passkey».",
+    "step-0-windows": "Tap «Create passkey».",
+    "step-0-other": "Tap «Create passkey».",
+    "step-1-title": "Step 2 of 3.",
+    "step-1-mac": "Your Mac opens a window of its own. It belongs to the system: this is normal.",
+    "step-1-windows": "Windows opens «Windows Hello». It belongs to the system: this is normal.",
+    "step-1-other": "Your device opens a window of its own. It belongs to the system: this is normal.",
+    "step-2-title": "Step 3 of 3.",
+    "step-2-mac": "Touch Touch ID or enter your Mac password.",
+    "step-2-windows": "Enter your Windows PIN, or use your fingerprint or your face.",
+    "step-2-other": "Use your fingerprint, your face or your device PIN.",
+    "step-3-title": "That's it.",
+    "step-3-mac": "You have nothing new to remember.",
+    "step-3-windows": "You have nothing new to remember.",
+    "step-3-other": "You have nothing new to remember.",
+    "qr-tip": "Do you see a QR code to use your phone? Go back or tap «More options» and choose this computer.",
+    "switch-to-windows": "Not using a Mac? See it on Windows",
+    "switch-to-mac": "Not using Windows? See it on a Mac",
+    "previous": "Previous",
+    "next": "Next",
+    "understood": "Got it",
+    "close": "Close"
   }
 }
