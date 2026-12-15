@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, ActivatedRoute } from '@angular/router';
+import { AlertController } from '@ionic/angular';
 import { Component, EventEmitter, Input } from '@angular/core';
 import { LangChangeEvent, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -27,7 +28,7 @@ const TEXTS: Record<string, string> = {
   'vc-selector.choose-instruction': 'Elige cuál quieres compartir.',
   'vc-selector.choose-button': 'Elegir',
   'vc-selector.choose-button-named': 'Elegir {{credential}}',
-  'vc-selector.choose-another': 'Elegir otra',
+  'vc-selector.share-title': '¿Compartir tu {{credential}}?',
   'vc-selector.share-message': 'Vas a compartir tu {{credential}} con {{verifier}}.',
   'vc-selector.share-button': 'Compartir con {{verifier}}',
   'vc-selector.share-button-fallback': 'Compartir',
@@ -149,6 +150,9 @@ describe('VcSelectorPage', () => {
   let mockToast: jest.Mocked<ToastServiceHandler>;
   let mockBrowserNavigation: { follow: jest.Mock };
   let mockDisplayService: { getDisplayName: jest.Mock };
+  let mockAlertController: { create: jest.Mock };
+  /** The role the next confirmation alert is dismissed with. */
+  let alertRole: string;
 
   beforeEach(async () => {
     // Create mocks with Jest
@@ -190,6 +194,13 @@ describe('VcSelectorPage', () => {
 
     mockBrowserNavigation = { follow: jest.fn() };
     mockDisplayService = { getDisplayName: jest.fn().mockResolvedValue('DoctorID') };
+    alertRole = 'cancel';
+    mockAlertController = {
+      create: jest.fn().mockImplementation(async () => ({
+        present: jest.fn().mockResolvedValue(undefined),
+        onDidDismiss: jest.fn().mockImplementation(async () => ({ role: alertRole })),
+      })),
+    };
 
     mockUserPrefs = {
       darkMode: jest.fn().mockReturnValue(false)
@@ -205,7 +216,8 @@ describe('VcSelectorPage', () => {
         { provide: BrowserNavigationService, useValue: mockBrowserNavigation },
         { provide: CredentialDisplayService, useValue: mockDisplayService },
         { provide: LoaderService, useValue: mockLoader },
-        { provide: ToastServiceHandler, useValue: mockToast }
+        { provide: ToastServiceHandler, useValue: mockToast },
+        { provide: AlertController, useValue: mockAlertController }
       ]
     })
       .overrideComponent(VcSelectorPage, { remove: { imports: [VcViewComponent] }, add: { imports: [StubVcViewComponent] } })
@@ -336,6 +348,7 @@ describe('VcSelectorPage', () => {
 
     /** Opens the page with `valid` valid credentials and the given client metadata. */
     const open = async (valid: number, clientMetadata: any = mockExecutionResponse.clientMetadata) => {
+      await settle();
       fixture.destroy();
       mockActivatedRoute.queryParams = of({
         executionResponse: JSON.stringify({
@@ -344,6 +357,8 @@ describe('VcSelectorPage', () => {
           clientMetadata,
         }),
       });
+      mockAlertController.create.mockClear();
+      mockRouter.navigate.mockClear();
       fixture = TestBed.createComponent(VcSelectorPage);
       component = fixture.componentInstance;
       await settle();
@@ -376,43 +391,48 @@ describe('VcSelectorPage', () => {
       });
 
       it('comes back when the success screen is shown', async () => {
+        alertRole = 'confirm';
         await open(1);
-        await click('.share-button');
         expect(component.done()).toBe(true);
         expect(tabBar.hidden()).toBe(false);
       });
     });
 
+    const alertOptions = (call = 0) => mockAlertController.create.mock.calls[call][0];
+
     describe('one valid credential', () => {
-      beforeEach(() => open(1));
+      it('opens the confirmation alert at once, with nothing to choose', async () => {
+        await open(1);
 
-      it('asks with the verifier and the credential, and shows the card without a choose button', () => {
+        expect(mockAlertController.create).toHaveBeenCalledTimes(1);
+        expect(alertOptions()).toEqual(expect.objectContaining({
+          header: '¿Compartir tu DoctorID?',
+          message: 'Vas a compartir tu DoctorID con Cliente Test.',
+          backdropDismiss: false,
+        }));
+        expect(alertOptions().buttons.map((b: any) => [b.text, b.role])).toEqual([
+          ['Cancelar', 'cancel'],
+          ['Compartir con Cliente Test', 'confirm'],
+        ]);
+      });
+
+      it('shows only the request behind the alert: no card and no choose button', async () => {
+        await open(1);
+
         expect(title().textContent?.replace(/\s+/g, ' ').trim()).toBe('Cliente Test te pide tu DoctorID');
-        expect(el().querySelectorAll('app-vc-view')).toHaveLength(1);
-        expect((el().querySelector('app-vc-view') as any)).toBeTruthy();
+        expect(el().querySelector('app-vc-view')).toBeNull();
         expect(el().querySelector('.choose-button')).toBeNull();
-        expect(el().querySelector('.choose-another')).toBeNull();
       });
 
-      it('shows the sentence and the primary and secondary buttons', () => {
-        expect(el().querySelector('.share-message')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Vas a compartir tu DoctorID con Cliente Test.');
-        expect(el().querySelector('.share-button')?.textContent?.trim()).toBe('Compartir con Cliente Test');
-        expect(el().querySelector('.cancel-button')?.textContent?.trim()).toBe('Cancelar');
-      });
-
-      it('does not mark the card as an action', () => {
-        const card = el().querySelector('app-vc-view') as HTMLElement;
-        expect(card.getAttribute('role')).toBeNull();
-        expect(card.getAttribute('tabindex')).toBeNull();
-      });
-
-      it('shields the verifier and credential names from the browser translation', () => {
+      it('shields the verifier and credential names from the browser translation', async () => {
+        await open(1);
         const shielded = Array.from(title().querySelectorAll('[translate="no"]')).map((n) => n.textContent?.trim());
         expect(shielded).toEqual(['Cliente Test', 'DoctorID']);
       });
 
-      it('shares at once, with no confirmation alert', async () => {
-        await click('.share-button');
+      it('shares the credential when the alert is confirmed', async () => {
+        alertRole = 'confirm';
+        await open(1);
 
         expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).toHaveBeenCalledTimes(1);
         expect(component._VCReply.selectedVcList.map((c) => c.id)).toEqual(['vc1']);
@@ -420,16 +440,68 @@ describe('VcSelectorPage', () => {
       });
 
       it('follows the Verifier redirect_uri with a full page navigation', async () => {
+        alertRole = 'confirm';
         mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockResolvedValueOnce({ redirectUri: 'https://verifier.example.com/ok' });
 
-        await component.share();
+        await open(1);
 
         expect(mockBrowserNavigation.follow).toHaveBeenCalledWith('https://verifier.example.com/ok');
         expect(component.done()).toBe(false);
         expect(mockRouter.navigate).not.toHaveBeenCalled();
       });
 
-      it('sends once when the button is pressed twice', async () => {
+      it('closes the alert when the page is left, and does not navigate', async () => {
+        let resolveDismiss!: (value: { role: string }) => void;
+        const dismiss = jest.fn((_data: unknown, role: string) => { resolveDismiss({ role }); return Promise.resolve(true); });
+        mockAlertController.create.mockImplementationOnce(async () => ({
+          present: jest.fn().mockResolvedValue(undefined),
+          onDidDismiss: () => new Promise((resolve) => { resolveDismiss = resolve; }),
+          dismiss,
+        }));
+        await open(1);
+        mockRouter.navigate.mockClear();
+
+        fixture.destroy();
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(dismiss).toHaveBeenCalledWith(undefined, 'page-left');
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
+      });
+
+      it('leaves the request without sending when the alert is cancelled', async () => {
+        await open(1);
+
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+        expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
+      });
+
+      it('goes to the credentials and allows sharing again when building the presentation fails', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        alertRole = 'confirm';
+        mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockRejectedValueOnce(new Error('boom'));
+
+        await open(1);
+
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+        expect(component.sharing()).toBe(false);
+        expect(component.selectedIndex()).toBeNull();
+        expect(mockLoader.removeLoadingProcess).toHaveBeenCalled();
+      });
+
+      it('goes to the credentials from the success screen', async () => {
+        await open(1);
+        mockRouter.navigate.mockClear();
+        component.goToCredentials();
+
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      });
+    });
+
+    describe('sending', () => {
+      it('sends once when it is asked twice', async () => {
+        await open(2);
+        component.selectedIndex.set(0);
         let release!: () => void;
         mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockReturnValueOnce(
           new Promise((resolve) => { release = () => resolve({ redirectUri: null }); }),
@@ -444,6 +516,8 @@ describe('VcSelectorPage', () => {
       });
 
       it('does not allow a second send after a redirect', async () => {
+        await open(2);
+        component.selectedIndex.set(0);
         mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockResolvedValue({ redirectUri: 'https://verifier.example.com/ok' });
 
         await component.share();
@@ -451,76 +525,45 @@ describe('VcSelectorPage', () => {
 
         expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).toHaveBeenCalledTimes(1);
       });
-
-      it('goes to the credentials and allows pressing again when building the presentation fails', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockRejectedValueOnce(new Error('boom'));
-
-        await component.share();
-
-        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
-        expect(component.sharing()).toBe(false);
-        expect(mockLoader.removeLoadingProcess).toHaveBeenCalled();
-      });
-
-      it('cancel goes to the credentials without sending', async () => {
-        await click('.cancel-button');
-
-        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
-        expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
-      });
-
-      it('goes to the credentials from the success screen', () => {
-        component.goToCredentials();
-
-        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
-      });
     });
 
     describe('several valid credentials', () => {
       beforeEach(() => open(2));
 
-      it('asks for an accreditation and has a visible, named "Elegir" button on each card', () => {
+      it('asks for an accreditation and has a visible, named "Elegir" button on each card, with no alert yet', () => {
         expect(title().textContent?.replace(/\s+/g, ' ').trim()).toBe('Cliente Test te pide una acreditación');
         expect(el().textContent).toContain('Elige cuál quieres compartir.');
         const buttons = Array.from(el().querySelectorAll('.choose-button'));
         expect(buttons).toHaveLength(2);
         expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Elegir', 'Elegir']);
         expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Elegir DoctorID', 'Elegir DoctorID']);
-        expect(el().querySelector('.share-button')).toBeNull();
+        expect(mockAlertController.create).not.toHaveBeenCalled();
       });
 
-      it('moves to the confirmation of the chosen credential, with a link to choose another', async () => {
+      it('"Elegir" opens the confirmation alert of that credential', async () => {
         await click('.choose-button', 1);
 
-        expect(title().textContent?.replace(/\s+/g, ' ').trim()).toBe('Cliente Test te pide tu DoctorID');
-        expect(el().querySelectorAll('app-vc-view')).toHaveLength(1);
-        expect(el().querySelector('.share-button')).toBeTruthy();
-        expect(el().querySelector('.choose-another')?.textContent?.trim()).toBe('Elegir otra');
+        expect(mockAlertController.create).toHaveBeenCalledTimes(1);
+        expect(alertOptions().header).toBe('¿Compartir tu DoctorID?');
         expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
       });
 
       it('shares the chosen credential only', async () => {
+        alertRole = 'confirm';
         // The list is shown in reverse order: the second card is vc1.
         await click('.choose-button', 1);
-        await click('.share-button');
 
         expect(component._VCReply.selectedVcList.map((c) => c.id)).toEqual(['vc1']);
       });
 
-      it('goes back to the choice with "Elegir otra"', async () => {
+      it('stays on the choice when the alert is cancelled, with the focus on the title', async () => {
         await click('.choose-button', 0);
-        await click('.choose-another');
 
         expect(component.view).toBe('choose');
+        expect(component.selectedIndex()).toBeNull();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
         expect(el().querySelectorAll('.choose-button')).toHaveLength(2);
         expect(tabBar.hidden()).toBe(true);
-      });
-
-      it('moves the focus to the title when the view changes', async () => {
-        await click('.choose-button', 0);
-        expect(document.activeElement).toBe(title());
-        await click('.choose-another');
         expect(document.activeElement).toBe(title());
       });
     });
@@ -547,8 +590,8 @@ describe('VcSelectorPage', () => {
         await open(1, {});
 
         expect(title().textContent?.replace(/\s+/g, ' ').trim()).toBe('client.example.com te pide tu DoctorID');
-        expect(el().querySelector('.share-message')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Vas a compartir tu DoctorID con esta plataforma.');
-        expect(el().querySelector('.share-button')?.textContent?.trim()).toBe('Compartir');
+        expect(alertOptions().message).toBe('Vas a compartir tu DoctorID con esta plataforma.');
+        expect(alertOptions().buttons[1].text).toBe('Compartir');
       });
 
       it('uses "acreditación" when the credential has no display name', async () => {

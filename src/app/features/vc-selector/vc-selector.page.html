@@ -41,7 +41,7 @@
         <h1 #viewTitle tabindex="-1" class="header-title"><ng-container *ngTemplateOutlet="titleTpl"></ng-container></h1>
         <p class="header-subtitle">{{ "vc-selector.choose-instruction" | translate }}</p>
       }
-      @case ('confirm') {
+      @case ('single') {
         <h1 #viewTitle tabindex="-1" class="header-title"><ng-container *ngTemplateOutlet="titleTpl"></ng-container></h1>
       }
     }
@@ -78,38 +78,18 @@
         @for (cred of credList; track cred; let i = $index) {
           <li class="credential-item">
             <app-vc-view [credentialInput$]="cred" [enableDetailView$]="false"></app-vc-view>
-            <ion-button expand="block" class="choose-button" [attr.aria-label]="chooseLabel(i)" (click)="choose(i)">
+            <ion-button expand="block" class="choose-button" [attr.aria-label]="chooseLabel(i)" [disabled]="sharing()" (click)="choose(i)">
               {{ "vc-selector.choose-button" | translate }}
             </ion-button>
           </li>
         }
       </ul>
     }
-    @case ('confirm') {
-      <div class="credential-list">
-        <div class="credential-item">
-          @if (selectedCred; as cred) {
-            <app-vc-view [credentialInput$]="cred" [enableDetailView$]="false"></app-vc-view>
-          }
-        </div>
-        <p class="share-message"><ng-container *ngTemplateOutlet="partsTpl; context: { $implicit: messageParts }"></ng-container></p>
-        @if (hasSeveral) {
-          <ion-button fill="clear" size="small" class="choose-another" [disabled]="sharing()" (click)="chooseAnother()">
-            {{ "vc-selector.choose-another" | translate }}
-          </ion-button>
-        }
-      </div>
-    }
   }
 </ion-content>
 
 <ion-footer [translucent]="false">
   <ion-toolbar>
-    @if (view === 'confirm') {
-      <ion-button expand="block" color="primary" class="share-button" [disabled]="sharing()" (click)="share()">
-        {{ shareButtonLabel }}
-      </ion-button>
-    }
     <ion-button expand="block" fill="outline" color="medium" (click)="goBack()" class="cancel-button">
       {{ "vc-selector.cancel" | translate }}
     </ion-button>

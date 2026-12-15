@@ -1,7 +1,7 @@
 import { Component, ElementRef, HostListener, Injector, OnDestroy, ViewChild, afterNextRender, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { IonContent, IonicModule } from '@ionic/angular';
+import { AlertController, IonContent, IonicModule } from '@ionic/angular';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { VcViewComponent } from '../../shared/components/vc-view/vc-view.component';
@@ -26,8 +26,9 @@ interface TextPart {
 
 /**
  * The presentation screen is a request, not a list: the bottom tab bar is hidden while it is shown.
- * One valid credential: shown for information, with the share button (this screen is the consent).
- * Several: the holder chooses one first and can go back to choose another.
+ * One valid credential: there is nothing to choose, so the confirmation alert opens at once over the request.
+ * Several: the holder chooses one with its "Elegir" button, then confirms it in the same alert.
+ * The alert is the consent; cancelling it with one credential leaves the request.
  */
 @Component({
     selector: 'app-vc-selector',
@@ -46,7 +47,7 @@ export class VcSelectorPage implements OnDestroy {
   public credList: VerifiableCredential[] = [];
   /** Display name of each credential in `credList` (same order); empty until resolved. */
   public readonly credLabels = signal<string[]>([]);
-  /** Index in `credList` of the credential the holder is about to share; null while choosing. */
+  /** Index in `credList` of the credential in the confirmation alert; null while choosing. */
   public readonly selectedIndex = signal<number | null>(null);
   /** The share was started: ignores a second press while the presentation is built and sent. */
   public readonly sharing = signal(false);
@@ -92,6 +93,10 @@ export class VcSelectorPage implements OnDestroy {
   private readonly injector = inject(Injector);
   private readonly browserNavigation = inject(BrowserNavigationService);
   private readonly displayService = inject(CredentialDisplayService);
+  private readonly alertController = inject(AlertController);
+  /** The confirmation alert while it is open: closed with the page, so it never outlives the request. */
+  private confirmAlert?: HTMLIonAlertElement;
+  private destroyed = false;
 
   public constructor() {
       this.tabBar.hide();
@@ -179,6 +184,8 @@ export class VcSelectorPage implements OnDestroy {
   }
 
   public ngOnDestroy(): void {
+    this.destroyed = true;
+    void this.confirmAlert?.dismiss(undefined, 'page-left');
     this.tabBar.show();
   }
 
@@ -223,7 +230,7 @@ export class VcSelectorPage implements OnDestroy {
     }
   }
 
-  /** Resolves the display name of every credential, then opens the confirmation view when there is only one. */
+  /** Resolves the display name of every credential, then asks for the confirmation at once when there is only one. */
   private loadLabels(): void {
     const list = this.credList;
     this.selectedIndex.set(null);
@@ -231,8 +238,8 @@ export class VcSelectorPage implements OnDestroy {
     void Promise.all(list.map((cred) => this.credentialLabel(cred))).then((labels) => {
       if (list !== this.credList) return; // a newer list replaced this one
       this.credLabels.set(labels);
-      if (list.length === 1) this.selectedIndex.set(0);
-      this.afterViewChange(list.length === 1);
+      this.afterViewChange(false);
+      if (list.length === 1) void this.choose(0);
     });
   }
 
@@ -246,11 +253,11 @@ export class VcSelectorPage implements OnDestroy {
     return name || this.translate.instant('vc-selector.credential-fallback');
   }
 
-  /** What the screen shows: the empty state, the choice among several, or the confirmation of one. */
-  public get view(): 'empty' | 'loading' | 'choose' | 'confirm' {
+  /** What the screen shows: the empty state, the choice among several, or the request of the only one. */
+  public get view(): 'empty' | 'loading' | 'choose' | 'single' {
     if (this.credList.length === 0) return 'empty';
     if (this.credLabels().length !== this.credList.length) return 'loading';
-    return this.selectedIndex() === null ? 'choose' : 'confirm';
+    return this.hasSeveral ? 'choose' : 'single';
   }
 
   public get selectedCred(): VerifiableCredential | undefined {
@@ -283,20 +290,15 @@ export class VcSelectorPage implements OnDestroy {
    * (credential provenance, EUD-142 AD-3/AD-4) and are never rendered as HTML.
    */
   public get titleParts(): TextPart[] {
-    const key = this.view === 'confirm' ? 'vc-selector.request-title-one' : 'vc-selector.request-title-many';
-    return this.shieldedParts(key, this.clientName || this.translate.instant('vc-selector.request-title-fallback'));
+    const key = this.view === 'single' ? 'vc-selector.request-title-one' : 'vc-selector.request-title-many';
+    return this.shieldedParts(key, this.clientName || this.translate.instant('vc-selector.request-title-fallback'), this.credLabels()[0] ?? '');
   }
 
-  /** The sentence "Vas a compartir tu X con Y", with the same shielding. */
-  public get messageParts(): TextPart[] {
-    return this.shieldedParts('vc-selector.share-message', this.verifierLabel);
-  }
-
-  private shieldedParts(key: string, verifierText: string): TextPart[] {
+  private shieldedParts(key: string, verifierText: string, credentialText: string): TextPart[] {
     const verifier = '\u0001V\u0001';
     const credential = '\u0001C\u0001';
     const raw: string = this.translate.instant(key, { verifier, credential }) ?? '';
-    const names: Record<string, string> = { [verifier]: verifierText, [credential]: this.selectedLabel };
+    const names: Record<string, string> = { [verifier]: verifierText, [credential]: credentialText };
     return raw
       .split(/(\u0001[VC]\u0001)/)
       .filter((part) => part !== '')
@@ -307,15 +309,36 @@ export class VcSelectorPage implements OnDestroy {
     return this.translate.instant('vc-selector.choose-button-named', { credential: this.credLabels()[index] });
   }
 
-  public choose(index: number): void {
+  /**
+   * Opens the confirmation alert for the credential at `index`. "Compartir con …" shares it;
+   * "Cancelar" goes back to the choice, or leaves the request when it was the only credential.
+   */
+  public async choose(index: number): Promise<void> {
+    if (this.sharing() || this.selectedIndex() !== null) return;
     this.selectedIndex.set(index);
-    this.afterViewChange(true);
-  }
-
-  public chooseAnother(): void {
-    if (this.sharing()) return;
+    const credential = this.selectedLabel;
+    const alert = await this.alertController.create({
+      header: this.translate.instant('vc-selector.share-title', { credential }),
+      message: this.translate.instant('vc-selector.share-message', { credential, verifier: this.verifierLabel }),
+      backdropDismiss: false,
+      buttons: [
+        { text: this.translate.instant('vc-selector.cancel'), role: 'cancel' },
+        { text: this.shareButtonLabel, role: 'confirm' },
+      ],
+    });
+    if (this.destroyed) return;
+    this.confirmAlert = alert;
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    this.confirmAlert = undefined;
+    if (this.destroyed) return;
+    if (role === 'confirm') {
+      await this.share();
+      return;
+    }
     this.selectedIndex.set(null);
-    this.afterViewChange(true);
+    if (this.hasSeveral) this.afterViewChange(true);
+    else this.goBack();
   }
 
   /** Re-measures the scroll indicator and, when the view changed, moves focus to the title. */
@@ -326,7 +349,7 @@ export class VcSelectorPage implements OnDestroy {
     }, { injector: this.injector });
   }
 
-  /** Pressing "Share" is the consent: the presentation is built and sent at once, with no second alert. */
+  /** Builds and sends the presentation of the confirmed credential; ignores a second call while it runs. */
   public async share(): Promise<void> {
     const cred = this.selectedCred;
     if (!cred || this.sharing()) return;
@@ -346,6 +369,7 @@ export class VcSelectorPage implements OnDestroy {
       }
     } catch (err) {
       this.sharing.set(false);
+      this.selectedIndex.set(null);
       this.handleError(err);
     } finally {
       this.loader.removeLoadingProcess();
