@@ -57,18 +57,6 @@
   line-height: 1.4;
 }
 
-.credential-count {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--text-secondary, #6B7280);
-  margin: 0 0 12px;
-}
-
-.credential-count-value {
-  font-weight: 700;
-  color: var(--status-info, #2563EB);
-}
-
 // ── Scroll indicator (mobile scrollbar surrogate, M-02) ──────────────
 // iOS Safari never renders a persistent/styleable scrollbar (overlay-only,
 // shown briefly during the gesture), so a single tall card can look like the
@@ -151,108 +139,71 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
+  margin: 0;
   padding: 16px 20px;
+  list-style: none;
 
   @include respond-to(lg) {
     padding-inline: clamp(32px, 8vw, 120px);
   }
-
-  .selectable-card {
-    opacity: 0;
-    animation: card-slide-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-
-    @for $i from 1 through 10 {
-      &:nth-child(#{$i}) {
-        animation-delay: #{($i - 1) * 0.07}s;
-      }
-    }
-  }
 }
 
-.selectable-card {
-  all: unset;
-  box-sizing: border-box;
-  display: block;
-  position: relative;
+.credential-item {
   width: 100%;
   max-width: 400px;
-  cursor: pointer;
-  border-radius: 24px;
 
   @include respond-to(lg) {
     max-width: 900px;
   }
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.3s ease;
 
-  // Let the inner card keep its own gradient & styling
+  // Shown for information only: the card is not an action.
+  app-vc-view {
+    display: block;
+    pointer-events: none;
+  }
+
   .credential-card {
     margin: 0;
     width: 100%;
     max-width: none;
     min-width: 0;
-    transition: box-shadow 0.3s ease;
+    cursor: default;
   }
 
-  &:hover,
-  &:focus-visible {
-    transform: scale(1.03);
-
-    .credential-card {
-      box-shadow:
-        0 16px 48px rgba(0, 0, 0, 0.28),
-        0 0 0 2px rgba(255, 255, 255, 0.4);
-    }
-
-    .card-action-hint {
-      opacity: 1;
-      transform: translateY(-50%) translateX(0);
-    }
-  }
-
-  &:active {
-    transform: scale(0.98);
-    transition:
-      transform 0.1s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.15s ease;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--ui-focus-ring);
-    outline-offset: 3px;
-    border-radius: 22px;
+  .choose-button {
+    margin: 12px 0 0;
   }
 }
 
-.card-action-hint {
-  position: absolute;
-  right: 16px;
-  top: 50%;
-  transform: translateY(-50%) translateX(-4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--touch-min);
-  height: var(--touch-min);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: var(--primary-contrast-color, #fff);
+.credential-list > .credential-item {
   opacity: 0;
-  transition: opacity 0.25s ease, transform 0.25s ease, background 0.25s ease;
-  z-index: 3;
+  animation: card-slide-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 
-  ion-icon {
-    font-size: 18px;
+  @for $i from 1 through 10 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{($i - 1) * 0.07}s;
+    }
   }
+}
+
+.share-message {
+  max-width: 400px;
+  margin: 0;
+  text-align: center;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--text-primary, #1A1A2E);
 }
 
 // ── Footer ───────────────────────────────────────────
 
 ion-footer ion-toolbar {
   padding: 8px 16px;
+}
+
+.share-button {
+  margin-bottom: 8px;
+  font-weight: 600;
 }
 
 .cancel-button {
