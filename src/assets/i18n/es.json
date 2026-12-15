@@ -672,6 +672,8 @@
     "title-already-open": "Tu cartera ya está abierta",
     "subtitle-deep-link": "La acreditación se ha enviado a la {{type}} donde tienes abierta tu cartera. Puedes cerrar esta {{type}}.",
     "subtitle-already-open": "Ya tienes tu cartera abierta en otra {{type}}. Puedes cerrar esta.",
+    "title-moved": "Tu cartera sigue en otra {{type}}",
+    "subtitle-moved": "Has abierto tu cartera en otra {{type}} y sigue allí. Puedes cerrar esta.",
     "title-continued": "Sigue en tu cartera abierta",
     "subtitle-continued": "Tu cartera ya está abierta en otra {{type}}. Ve a ella para seguir.",
     "title-offer-ready": "Acreditación lista para guardar",

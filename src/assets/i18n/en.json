@@ -672,6 +672,8 @@
     "title-already-open": "Your wallet is already open",
     "subtitle-deep-link": "The credential has been sent to the active {{type}} of EUDI Wallet. You can close this {{type}}.",
     "subtitle-already-open": "EUDI Wallet is already open in another {{type}}. You can close this one.",
+    "title-moved": "Your wallet continues in another {{type}}",
+    "subtitle-moved": "You opened your wallet in another {{type}} and it continues there. You can close this one.",
     "title-continued": "Continue in your open wallet",
     "subtitle-continued": "We have carried on in the EUDI Wallet {{type}} you already had open. Go to it to continue.",
     "title-offer-ready": "Credential ready to save",

@@ -672,6 +672,8 @@
     "title-already-open": "La teva cartera ja és oberta",
     "subtitle-deep-link": "L'acreditació s'ha enviat a la {{type}} on tens oberta la teva cartera. Pots tancar aquesta {{type}}.",
     "subtitle-already-open": "Ja tens la teva cartera oberta en una altra {{type}}. Pots tancar aquesta.",
+    "title-moved": "La teva cartera continua en una altra {{type}}",
+    "subtitle-moved": "Has obert la teva cartera en una altra {{type}} i continua allà. Pots tancar aquesta.",
     "title-continued": "Continua a la teva cartera oberta",
     "subtitle-continued": "La teva cartera ja és oberta en una altra {{type}}. Ves-hi per continuar.",
     "title-offer-ready": "Acreditació a punt per desar",
