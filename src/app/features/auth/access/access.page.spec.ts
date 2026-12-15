@@ -544,12 +544,20 @@ describe('AccessPage (EUD-8)', () => {
       fixture.detectChanges();
     }
 
-    it('always shows the shared-device tip, and no attestation warning on a new account', async () => {
+    it('shows the shared-device tip outside the onboarding link, and no attestation warning on a new account', async () => {
       custody.mockReturnValue(true);
       await reachCreate(false);
 
       expect(text()).toContain('wallet-access.create-passkey.shared-device-tip');
       expect(text()).not.toContain('wallet-access.create-passkey.attestations-warning');
+    });
+
+    it('has no shared-device tip when the doctor comes from the onboarding link: the portal already warned', async () => {
+      await reachCreate(false);
+      page.ticketFlow.set(true);
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('wallet-access.create-passkey.shared-device-tip');
     });
 
     it('warns about the attestations only when the account had passkeys and the tenant has passkey custody', async () => {
@@ -559,22 +567,12 @@ describe('AccessPage (EUD-8)', () => {
       expect(text()).toContain('wallet-access.create-passkey.attestations-warning');
     });
 
-    it('says in one line that the credentials are bound to the passkey, with the reason on demand (custody)', async () => {
+    it('has no notice of the passkey custody on a first passkey: the warning comes when another passkey is created', async () => {
       custody.mockReturnValue(true);
       await reachCreate(false);
 
-      expect(text()).toContain('wallet-access.create-passkey.custody-line');
-      expect(text()).not.toContain('passkey-prf-onboarding.learn-more-body');
-      page.showCustodyWhy.set(true);
-      fixture.detectChanges();
-      expect(text()).toContain('passkey-prf-onboarding.learn-more-body');
-    });
-
-    it('has no custody line without passkey custody', async () => {
-      custody.mockReturnValue(false);
-      await reachCreate(false);
-
-      expect(text()).not.toContain('wallet-access.create-passkey.custody-line');
+      expect(text()).not.toContain('passkey-prf-onboarding');
+      expect(text()).not.toContain('wallet-access.create-passkey.attestations-warning');
     });
 
     it('offers the tour of the system window, and the text names the window of this equipment', async () => {
@@ -604,7 +602,7 @@ describe('AccessPage (EUD-8)', () => {
       expect(auth.registerPasskey).toHaveBeenCalledWith();
       expect(text()).not.toContain('auth.passkey.device-name-label');
       expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials');
-      // The notice screen is gone: the create screen says it in one line.
+      // The notice screen is gone: the warning shows when another passkey is created (attestations-warning).
       expect(TestBed.inject(PasskeyPrfOnboardingService).isAccepted()).toBe(true);
     });
 

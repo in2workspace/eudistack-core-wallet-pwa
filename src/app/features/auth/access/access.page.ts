@@ -227,9 +227,6 @@ export class AccessPage implements OnDestroy {
     ? 'auth.passkey.setup-subtitle'
     : `auth.passkey.setup-subtitle-${this.passkeyPlatform}`;
   readonly showPasskeyTour = signal(false);
-  readonly showCustodyWhy = signal(false);
-  /** With passkey custody the credentials are bound to the passkey: said in one line, not on a screen of its own. */
-  readonly showCustodyLine = computed(() => this.ceremony.hasPasskeyCustody());
   readonly showAttestationsWarning = computed(() => this.accountHadPasskeys() && this.ceremony.hasPasskeyCustody());
 
   private readonly activeRateLimit = computed(() => {

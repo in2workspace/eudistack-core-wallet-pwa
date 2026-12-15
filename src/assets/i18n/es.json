@@ -198,10 +198,10 @@
       "verified-title": "¡Email comprobado!",
       "setup-title": "Protege tu cartera",
       "verified-subtitle": "Hemos comprobado tu email.",
-      "setup-subtitle": "Abrirás tu cartera con tu huella, tu cara o el PIN de este dispositivo. No necesitas contraseña.",
+      "setup-subtitle": "Entrarás con tu huella, tu cara o el PIN de este dispositivo.",
       "edge-windows-hint": "En Microsoft Edge verás el PIN de Windows Hello para comprobar que eres tú. Si prefieres usar tu móvil como llave de acceso, abre esta página en Google Chrome.",
-      "setup-subtitle-mac": "Abrirás tu cartera con Touch ID o con la contraseña de tu Mac. No necesitas otra contraseña.",
-      "setup-subtitle-windows": "Abrirás tu cartera con Windows Hello: el PIN, la huella o la cara con que entras en Windows. No necesitas otra contraseña."
+      "setup-subtitle-mac": "Entrarás con Touch ID o con la contraseña de tu Mac.",
+      "setup-subtitle-windows": "Entrarás con Windows Hello: tu PIN, tu huella o tu cara."
     },
     "reauth": {
       "subtitle": "Comprueba tu email para recuperar tu sesión",
@@ -790,8 +790,7 @@
     },
     "create-passkey": {
       "attestations-warning": "Si creas una llave de acceso nueva, tendrás que pedir otra vez tus acreditaciones.",
-      "shared-device-tip": "¿Otra persona usa tu mismo usuario en este ordenador? Guarda la llave de acceso en tu móvil.",
-      "custody-line": "Tus acreditaciones quedarán unidas a esta llave de acceso."
+      "shared-device-tip": "¿Otra persona usa tu mismo usuario en este ordenador? Guarda la llave de acceso en tu móvil."
     },
     "passkey-incompatible": {
       "title": "Esta llave de acceso no sirve",
@@ -861,7 +860,7 @@
     "preparing": "Preparando tu cartera…"
   },
   "passkey-tour": {
-    "open-link": "¿Es la primera vez que creas una llave de acceso? Mira cómo es (30 s)",
+    "open-link": "¿Cómo es? Míralo en 30 s",
     "title-mac": "Así se crea la llave en tu Mac",
     "title-windows": "Así se crea la llave en Windows",
     "title-other": "Así se crea la llave de acceso",

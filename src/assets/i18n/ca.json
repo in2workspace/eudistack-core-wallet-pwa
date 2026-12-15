@@ -198,10 +198,10 @@
       "verified-title": "Email comprovat!",
       "setup-title": "Protegeix la teva cartera",
       "verified-subtitle": "Hem comprovat el teu email.",
-      "setup-subtitle": "Obriràs la teva cartera amb la teva empremta, la teva cara o el PIN d'aquest dispositiu. No necessites contrasenya.",
+      "setup-subtitle": "Entraràs amb la teva empremta, la teva cara o el PIN d'aquest dispositiu.",
       "edge-windows-hint": "A Microsoft Edge veuràs el PIN de Windows Hello per comprovar que ets tu. Si prefereixes fer servir el mòbil com a clau d'accés, obre aquesta pàgina a Google Chrome.",
-      "setup-subtitle-mac": "Obriràs la cartera amb Touch ID o amb la contrasenya del teu Mac. No necessites cap altra contrasenya.",
-      "setup-subtitle-windows": "Obriràs la cartera amb Windows Hello: el PIN, l'empremta o la cara amb què entres a Windows. No necessites cap altra contrasenya."
+      "setup-subtitle-mac": "Entraràs amb Touch ID o amb la contrasenya del teu Mac.",
+      "setup-subtitle-windows": "Entraràs amb Windows Hello: el teu PIN, la teva empremta o la teva cara."
     },
     "errors": {
       "too-many-attempts": "Massa intents. Torna-ho a provar més tard.",
@@ -790,8 +790,7 @@
     },
     "create-passkey": {
       "attestations-warning": "Si crees una clau d'accés nova, hauràs de tornar a demanar les teves acreditacions.",
-      "shared-device-tip": "Una altra persona fa servir el teu mateix usuari en aquest ordinador? Desa la clau d'accés al teu mòbil.",
-      "custody-line": "Les teves acreditacions quedaran unides a aquesta clau d'accés."
+      "shared-device-tip": "Una altra persona fa servir el teu mateix usuari en aquest ordinador? Desa la clau d'accés al teu mòbil."
     },
     "passkey-incompatible": {
       "title": "Aquesta clau d'accés no serveix",
@@ -861,7 +860,7 @@
     "preparing": "Preparant la teva cartera…"
   },
   "passkey-tour": {
-    "open-link": "És la primera vegada que crees una clau d'accés? Mira com és (30 s)",
+    "open-link": "Com és? Mira-ho en 30 s",
     "title-mac": "Així es crea la clau al teu Mac",
     "title-windows": "Així es crea la clau a Windows",
     "title-other": "Així es crea la clau d'accés",

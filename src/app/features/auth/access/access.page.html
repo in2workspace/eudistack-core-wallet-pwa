@@ -246,10 +246,13 @@
               </p>
             }
 
-            <p class="access-callout access-callout--tip">
-              <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
-              <span>{{ 'wallet-access.create-passkey.shared-device-tip' | translate }}</span>
-            </p>
+            @if (!ticketFlow()) {
+              <!-- From the issuance portal the doctor already read this warning when choosing "En este ordenador". -->
+              <p class="access-callout access-callout--tip">
+                <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+                <span>{{ 'wallet-access.create-passkey.shared-device-tip' | translate }}</span>
+              </p>
+            }
 
             <button type="button" class="auth-button" [disabled]="busy()" (click)="createPasskey()">
               {{ 'auth.passkey.register-button' | translate }}
@@ -261,21 +264,6 @@
               {{ 'passkey-tour.open-link' | translate }}
             </button>
 
-            @if (showCustodyLine()) {
-              <!-- Replaces the notice screen after the passkey: one line, with the reason on demand. -->
-              <p class="access-custody">
-                {{ 'wallet-access.create-passkey.custody-line' | translate }}
-                <button type="button" class="access-custody__why" [attr.aria-expanded]="showCustodyWhy()"
-                  aria-controls="access-custody-why" (click)="showCustodyWhy.set(!showCustodyWhy())">
-                  {{ 'passkey-prf-onboarding.learn-more' | translate }}
-                </button>
-              </p>
-              @if (showCustodyWhy()) {
-                <p class="access-custody access-custody--why" id="access-custody-why">
-                  {{ 'passkey-prf-onboarding.learn-more-body' | translate }}
-                </p>
-              }
-            }
           }
 
           @case ('passkey-incompatible') {

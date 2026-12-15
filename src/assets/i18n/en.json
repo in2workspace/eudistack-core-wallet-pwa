@@ -211,10 +211,10 @@
       "verified-title": "Email checked!",
       "setup-title": "Protect your wallet",
       "verified-subtitle": "We checked your email.",
-      "setup-subtitle": "You will open your wallet with your fingerprint, your face or the PIN of this device. You do not need a password.",
+      "setup-subtitle": "You will sign in with your fingerprint, your face or this device's PIN.",
       "edge-windows-hint": "In Microsoft Edge you'll see the Windows Hello PIN to verify your identity. If you'd rather use your phone as your security key, open this page in Google Chrome.",
-      "setup-subtitle-mac": "You will open your wallet with Touch ID or your Mac password. You need no other password.",
-      "setup-subtitle-windows": "You will open your wallet with Windows Hello: the PIN, fingerprint or face you use to sign in to Windows. You need no other password."
+      "setup-subtitle-mac": "You will sign in with Touch ID or your Mac password.",
+      "setup-subtitle-windows": "You will sign in with Windows Hello: your PIN, fingerprint or face."
     },
     "reauth": {
       "subtitle": "Check your email to restore your session",
@@ -790,8 +790,7 @@
     },
     "create-passkey": {
       "attestations-warning": "If you create a new passkey, you will have to ask for your credentials again.",
-      "shared-device-tip": "Does another person use your same user account on this computer? Save the passkey on your phone.",
-      "custody-line": "Your credentials will be bound to this passkey."
+      "shared-device-tip": "Does another person use your same user account on this computer? Save the passkey on your phone."
     },
     "passkey-incompatible": {
       "title": "This passkey does not work",
@@ -861,7 +860,7 @@
     "preparing": "Preparing your wallet…"
   },
   "passkey-tour": {
-    "open-link": "Is this your first time creating a passkey? See how it works (30 s)",
+    "open-link": "What is it like? See it in 30 s",
     "title-mac": "How to create the passkey on your Mac",
     "title-windows": "How to create the passkey on Windows",
     "title-other": "How to create the passkey",
