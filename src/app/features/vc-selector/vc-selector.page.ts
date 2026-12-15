@@ -17,6 +17,7 @@ import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
 import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
 import { PresentationDoneComponent } from '../presentation-done/presentation-done.component';
+import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 import {UserPreferencesService} from "../../shared/services/user-preferences.service";
 
 // todo: show only VCs with powers to login
@@ -55,6 +56,8 @@ export class VcSelectorPage {
   public errorAlertOpen = false;
   public sendCredentialAlert = false;
   public clientName = '';
+  /** Verifier name from client_metadata.client_name only (no domain fallback). */
+  private verifierName = '';
   public clientLogo = '';
   public needsFallback = false;
   public policyUri = '';
@@ -84,6 +87,7 @@ export class VcSelectorPage {
   private readonly userPrefs = inject(UserPreferencesService);
   private readonly injector = inject(Injector);
   private readonly browserNavigation = inject(BrowserNavigationService);
+  private readonly displayService = inject(CredentialDisplayService);
 
   public constructor() {
       this.route.queryParams.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -121,6 +125,7 @@ export class VcSelectorPage {
     }
     const metadataClientName = this.getMetadataValue(metadata, 'client_name', currentLocale, '');
     this._VCReply.clientName = metadataClientName;
+    this.verifierName = metadataClientName;
     this.clientName = metadataClientName || this.requesterDomain;
     this.clientUri = this.getMetadataValue(metadata, 'client_uri', currentLocale, this.requesterDomain);
     this.policyUri = this.getMetadataValue(metadata, 'policy_uri', currentLocale, '');
@@ -215,15 +220,29 @@ export class VcSelectorPage {
 
   public async sendCred(cred: VerifiableCredential) {
 
+    let credentialName = '';
+    try {
+      credentialName = await this.displayService.getDisplayName(cred);
+    } catch {
+      credentialName = '';
+    }
+    const credentialLabel = credentialName || this.translate.instant('vc-selector.credential-fallback');
+    const verifier = this.verifierName;
     const alert = await this.alertController.create({
       header: this.translate.instant('confirmation.header'),
+      message: this.translate.instant('vc-selector.share-message', {
+        credential: credentialLabel,
+        verifier: verifier || this.translate.instant('vc-selector.verifier-fallback'),
+      }),
       buttons: [
         {
           text: this.translate.instant('confirmation.cancel'),
           role: 'cancel',
         },
         {
-          text: this.translate.instant('confirmation.ok'),
+          text: verifier
+            ? this.translate.instant('vc-selector.share-button', { verifier })
+            : this.translate.instant('vc-selector.share-button-fallback'),
           role: 'ok',
         },
       ],

@@ -11,6 +11,7 @@ import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
 import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
+import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 import { UserPreferencesService} from "../../shared/services/user-preferences.service";
 
 describe('VcSelectorPage', () => {
@@ -124,6 +125,7 @@ describe('VcSelectorPage', () => {
   let mockToast: jest.Mocked<ToastServiceHandler>;
   let mockCredentialDecisionService: { showTempMessage: jest.Mock };
   let mockBrowserNavigation: { follow: jest.Mock };
+  let mockDisplayService: { getDisplayName: jest.Mock };
 
   beforeEach(async () => {
     // Create mocks with Jest
@@ -178,6 +180,7 @@ describe('VcSelectorPage', () => {
     };
 
     mockBrowserNavigation = { follow: jest.fn() };
+    mockDisplayService = { getDisplayName: jest.fn().mockResolvedValue('DoctorID') };
 
     mockUserPrefs = {
       darkMode: jest.fn().mockReturnValue(false)
@@ -197,6 +200,7 @@ describe('VcSelectorPage', () => {
         { provide: Oid4vpEngineService, useValue: mockOid4vpEngineService },
         { provide: CredentialDecisionService, useValue: mockCredentialDecisionService },
         { provide: BrowserNavigationService, useValue: mockBrowserNavigation },
+        { provide: CredentialDisplayService, useValue: mockDisplayService },
         { provide: LoaderService, useValue: mockLoader },
         { provide: ToastServiceHandler, useValue: mockToast }
       ]
@@ -420,6 +424,28 @@ describe('VcSelectorPage', () => {
     //   expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
     //   expect(component.selCredList).toEqual([]);
     // });
+
+    it('says what is shared and with whom, with the verifier name on the button', async () => {
+      mockTranslateService.instant.mockImplementation(((key: any, params?: any) => params ? `${key}|${JSON.stringify(params)}` : key) as any);
+
+      await component.sendCred(mockCred);
+
+      const options = mockAlertController.create.mock.calls[0][0] as any;
+      expect(options.message).toBe('vc-selector.share-message|' + JSON.stringify({ credential: 'DoctorID', verifier: 'Cliente Test' }));
+      expect(options.buttons[1].text).toBe('vc-selector.share-button|' + JSON.stringify({ verifier: 'Cliente Test' }));
+    });
+
+    it('uses the fallbacks when the verifier or the credential has no name', async () => {
+      mockTranslateService.instant.mockImplementation(((key: any, params?: any) => params ? `${key}|${JSON.stringify(params)}` : key) as any);
+      mockDisplayService.getDisplayName.mockRejectedValueOnce(new Error('no metadata'));
+      (component as any).verifierName = '';
+
+      await component.sendCred(mockCred);
+
+      const options = mockAlertController.create.mock.calls[0][0] as any;
+      expect(options.message).toBe('vc-selector.share-message|' + JSON.stringify({ credential: 'vc-selector.credential-fallback', verifier: 'vc-selector.verifier-fallback' }));
+      expect(options.buttons[1].text).toBe('vc-selector.share-button-fallback');
+    });
 
     it('should clear selected credentials on completion', async () => {
       await component.sendCred(mockCred);
