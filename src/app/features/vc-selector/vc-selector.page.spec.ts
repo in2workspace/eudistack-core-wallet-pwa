@@ -35,8 +35,7 @@ const TEXTS: Record<string, string> = {
   'vc-selector.verifier-fallback': 'esta plataforma',
   'vc-selector.credential-fallback': 'acreditación',
   'vc-selector.presentation-request': 'Solicitud de acreditación',
-  'vc-selector.presentation-request-verifier': 'Elige la acreditación que quieres presentar',
-  'vc-selector.select-instruction': 'Pulsa la acreditación que quieres presentar',
+  'vc-selector.no-valid-credential': 'No tienes ninguna acreditación válida para esta petición.',
 };
 const translateText = (key: string, params?: Record<string, string>): string =>
   (TEXTS[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => params?.[name] ?? '');
@@ -531,7 +530,7 @@ describe('VcSelectorPage', () => {
 
       it('shows the verifier name and the request subtitle, with no card and only Cancel', () => {
         expect(title().textContent?.trim()).toBe('Cliente Test');
-        expect(el().textContent).toContain('Elige la acreditación que quieres presentar');
+        expect(el().textContent).toContain('No tienes ninguna acreditación válida para esta petición.');
         expect(el().querySelectorAll('app-vc-view')).toHaveLength(0);
         expect(el().querySelector('.share-button')).toBeNull();
         expect(el().querySelector('.cancel-button')).toBeTruthy();

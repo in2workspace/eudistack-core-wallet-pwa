@@ -303,8 +303,7 @@
   },
   "vc-selector": {
     "presentation-request": "Solicitud de acreditación",
-    "presentation-request-verifier": "Elige la acreditación que quieres presentar",
-    "select-instruction": "Pulsa la acreditación que quieres presentar",
+    "no-valid-credential": "No tienes ninguna acreditación válida para esta petición.",
     "request-title-one": "{{verifier}} te pide tu {{credential}}",
     "request-title-many": "{{verifier}} te pide una acreditación",
     "request-title-fallback": "Una plataforma",

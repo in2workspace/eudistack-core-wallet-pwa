@@ -379,8 +379,7 @@
   },
   "vc-selector": {
     "presentation-request": "Sol·licitud d'acreditació",
-    "presentation-request-verifier": "Tria l'acreditació que vols presentar",
-    "select-instruction": "Prem l'acreditació que vols presentar",
+    "no-valid-credential": "No tens cap acreditació vàlida per a aquesta petició.",
     "request-title-one": "{{verifier}} et demana: {{credential}}",
     "request-title-many": "{{verifier}} et demana una acreditació",
     "request-title-fallback": "Una plataforma",
@@ -391,7 +390,7 @@
     "cancel": "Cancel·lar",
     "share-button": "Compartir amb {{verifier}}",
     "share-button-fallback": "Compartir",
-    "share-message": "Aniràs a compartir la teva {{credential}} amb {{verifier}}.",
+    "share-message": "Compartiràs {{credential}} amb {{verifier}}.",
     "verifier-fallback": "aquesta plataforma",
     "credential-fallback": "acreditació",
     "close": "Tancar",

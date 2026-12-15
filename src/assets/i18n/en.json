@@ -316,8 +316,7 @@
   },
   "vc-selector": {
     "presentation-request": "Credential request",
-    "presentation-request-verifier": "Choose the credential you want to present",
-    "select-instruction": "Tap the credential you want to present",
+    "no-valid-credential": "You have no valid credential for this request.",
     "request-title-one": "{{verifier}} asks for your {{credential}}",
     "request-title-many": "{{verifier}} asks for a credential",
     "request-title-fallback": "A platform",
