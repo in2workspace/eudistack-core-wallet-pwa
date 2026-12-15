@@ -8,7 +8,9 @@
   align-self: center;
   font-size: 56px;
   margin-bottom: 16px;
-  color: var(--ion-color-primary);
+  // The action color, not the tenant primary: the primary is for the header and may not contrast with the page
+  // (CGCOM's is white, so the icon was invisible in the light theme; EUD-334 QA).
+  color: var(--action-color);
 }
 
 .register-device__form {

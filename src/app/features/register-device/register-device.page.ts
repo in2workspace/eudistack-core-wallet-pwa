@@ -14,6 +14,7 @@ import {
   DeviceProposal,
   deviceName,
   isValidDeviceName,
+  limitDeviceName,
   proposeDevice,
 } from 'src/app/core/utils/device-proposal';
 import { deviceTypeIcon } from 'src/app/features/devices/device-type-icon';
@@ -63,6 +64,13 @@ export class RegisterDevicePage implements OnInit {
           name.setValue(deviceName(this.proposal, installedApp));
         }
       });
+    // The field never holds more than the maximum: what is typed or pasted beyond it is dropped (EUD-334 QA).
+    this.form.controls.name.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => {
+      const limited = limitDeviceName(value);
+      if (limited !== value) {
+        this.form.controls.name.setValue(limited);
+      }
+    });
     setTimeout(() => this.heading?.nativeElement.focus());
   }
 
