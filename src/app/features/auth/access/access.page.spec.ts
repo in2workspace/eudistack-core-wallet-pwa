@@ -837,13 +837,24 @@ describe('AccessPage (EUD-8)', () => {
       expect(text()).toContain('wallet-access.access.restricted-email-prompt');
       expect(text()).not.toContain('wallet-access.access.email-prompt');
       expect(text()).toContain('wallet-access.access.restricted-title');
-      expect(page.signupSite()).toBe('portal.example.org');
+      expect(text()).not.toContain('portal.example.org');
 
       const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
         .find(b => b.textContent?.includes('wallet-access.access.restricted-button'));
       button?.click();
 
       expect(open).toHaveBeenCalledWith('https://www.portal.example.org/alta', '_blank', 'noopener');
+    });
+
+    it('names the unlock of this equipment on the sign-in button, with no subtitle repeating it', async () => {
+      await create();
+
+      const key = page.passkeyPlatform === 'other'
+        ? 'wallet-access.access.passkey-button'
+        : `wallet-access.access.passkey-button-${page.passkeyPlatform}`;
+      expect(page.passkeyButtonKey).toBe(key);
+      expect(text()).toContain(key);
+      expect(text()).not.toContain('wallet-access.access.subtitle');
     });
 
     it('shows the notice without the button when there is no signup address (EC-09)', async () => {

@@ -199,7 +199,6 @@ export class AccessPage implements OnDestroy {
   /** EUD-315, FR-36: onboarding mode of the tenant, from its metadata. */
   readonly restrictedMode = computed(() => this.discovery.snapshot()()?.onboardingMode === 'restricted');
   readonly signupUrl = computed(() => this.discovery.snapshot()()?.signupUrl ?? null);
-  readonly signupSite = computed(() => signupSiteName(this.signupUrl()));
   readonly noWalletSignupSite = computed(() => signupSiteName(this.noWalletSignupUrl()));
 
   /** Screens with the top-left back button (see goBack). */
@@ -226,6 +225,10 @@ export class AccessPage implements OnDestroy {
   readonly setupSubtitleKey = this.passkeyPlatform === 'other'
     ? 'auth.passkey.setup-subtitle'
     : `auth.passkey.setup-subtitle-${this.passkeyPlatform}`;
+  /** The sign-in button names the system's own unlock (Touch ID, Windows Hello) when the equipment is known. */
+  readonly passkeyButtonKey = this.passkeyPlatform === 'other'
+    ? 'wallet-access.access.passkey-button'
+    : `wallet-access.access.passkey-button-${this.passkeyPlatform}`;
   readonly showPasskeyTour = signal(false);
   readonly showAttestationsWarning = computed(() => this.accountHadPasskeys() && this.ceremony.hasPasskeyCustody());
 

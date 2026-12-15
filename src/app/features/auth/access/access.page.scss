@@ -91,12 +91,6 @@ dialog.help-modal {
 }
 
 // EUD-315, FR-36: notice for whoever has no wallet yet, in restricted onboarding mode.
-.access-signup {
-  max-width: var(--auth-control-width);
-  margin-left: auto;
-  margin-right: auto;
-}
-
 // "Mira cómo es": link to the passkey tour, under the create button.
 .access-tour-link {
   display: flex;

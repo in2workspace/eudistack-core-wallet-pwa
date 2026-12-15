@@ -84,10 +84,9 @@
             }
 
             <h1 #heading class="auth-title" tabindex="-1">{{ 'wallet-access.access.title' | translate }}</h1>
-            <p class="auth-subtitle">{{ 'wallet-access.access.subtitle' | translate }}</p>
 
             <button type="button" class="auth-button" [disabled]="busy()" (click)="signInWithPasskey()">
-              {{ 'wallet-access.access.passkey-button' | translate }}
+              {{ passkeyButtonKey | translate }}
             </button>
 
             <p class="auth-subtitle access-secondary">
@@ -98,17 +97,17 @@
             </button>
 
             @if (restrictedMode()) {
-              <aside class="auth-notice access-signup" aria-labelledby="access-signup-title">
-                <p class="auth-notice__title" id="access-signup-title">{{ 'wallet-access.access.restricted-title' | translate }}</p>
-                @if (signupUrl()) {
-                  <p class="auth-notice__text">{{ 'wallet-access.access.restricted-text' | translate: { site: signupSite() } }}</p>
-                  <button type="button" class="auth-notice__link" (click)="openSignup(signupUrl())">
-                    {{ 'wallet-access.access.restricted-button' | translate }}
-                  </button>
-                } @else {
-                  <p class="auth-notice__text">{{ 'wallet-access.access.restricted-text-no-url' | translate }}</p>
-                }
-              </aside>
+              @if (signupUrl()) {
+                <p class="auth-subtitle access-secondary">{{ 'wallet-access.access.restricted-title' | translate }}</p>
+                <button type="button" class="auth-link-button" (click)="openSignup(signupUrl())">
+                  {{ 'wallet-access.access.restricted-button' | translate }}
+                </button>
+              } @else {
+                <p class="auth-subtitle access-secondary">
+                  {{ 'wallet-access.access.restricted-title' | translate }}
+                  {{ 'wallet-access.access.restricted-text-no-url' | translate }}
+                </p>
+              }
             }
           }
 
