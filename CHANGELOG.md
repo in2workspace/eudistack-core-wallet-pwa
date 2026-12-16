@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Migrated (legacy) credentials are shown like the current ones**: a credential with an old type name (`LEARCredentialEmployee`, `LEARCredentialMachine`, `gx:LabelCredential`) takes its name, card fields and detail sections from the newest W3C version of its type that the issuer publishes, and shares its entry in the type filter. Before, it depended on the old versions enabled in the tenant: `dome` showed "LEAR Credential Employee (DOME v2)", and `dome-dev2` the raw type with no detail sections.
 - **Mandator email of the oldest credentials**: `emailAddress` is read as `email`.
+- **Compliant credentials of a label**: the detail shows each one with its ID, type and digest SRI. They were drawn as powers: only the digest was shown, overlapping its name. A claim whose list is empty is no longer shown as an empty field.
 
 ### Tests (EUD-334)
 

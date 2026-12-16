@@ -10,6 +10,8 @@ export interface DisplayFieldItem {
   value: string;
   /** Individual entries behind `value` when it is a joined list (e.g. power actions). */
   values?: string[];
+  /** Every attribute of an object that is not a power (e.g. a compliant credential), in the order it is shown. */
+  entries?: DisplayField[];
 }
 
 export interface DisplayField {
