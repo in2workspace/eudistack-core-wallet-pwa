@@ -91,17 +91,19 @@
 
             <p class="auth-subtitle access-secondary">
               {{ (restrictedMode() ? 'wallet-access.access.restricted-email-prompt' : 'wallet-access.access.email-prompt') | translate }}
+              <button type="button" class="auth-link-button access-inline-link" [disabled]="busy()" (click)="startEmailFlow()">
+                {{ 'wallet-access.access.email-button' | translate }}
+              </button>
             </p>
-            <button type="button" class="auth-link-button" [disabled]="busy()" (click)="startEmailFlow()">
-              {{ 'wallet-access.access.email-button' | translate }}
-            </button>
 
             @if (restrictedMode()) {
               @if (signupUrl()) {
-                <p class="auth-subtitle access-secondary">{{ 'wallet-access.access.restricted-title' | translate }}</p>
-                <button type="button" class="auth-link-button" (click)="openSignup(signupUrl())">
-                  {{ 'wallet-access.access.restricted-button' | translate }}
-                </button>
+                <p class="auth-subtitle access-secondary">
+                  {{ 'wallet-access.access.restricted-title' | translate }}
+                  <button type="button" class="auth-link-button access-inline-link" (click)="openSignup(signupUrl())">
+                    {{ 'wallet-access.access.restricted-button' | translate }}
+                  </button>
+                </p>
               } @else {
                 <p class="auth-subtitle access-secondary">
                   {{ 'wallet-access.access.restricted-title' | translate }}

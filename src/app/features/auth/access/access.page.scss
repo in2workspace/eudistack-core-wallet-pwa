@@ -10,10 +10,15 @@
   margin-bottom: 0;
 }
 
-// 5px between the prompt and its link (login.page.scss gives the link 28px + 8px padding).
-.access-secondary + .auth-link-button {
-  margin-top: 5px;
-  padding-top: 0;
+// The link follows its question on the same line, and wraps under it on a narrow screen.
+.access-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: inherit;
+  vertical-align: middle;
 }
 
 .access-callout {

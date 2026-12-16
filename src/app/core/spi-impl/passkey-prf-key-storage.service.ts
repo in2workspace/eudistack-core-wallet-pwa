@@ -19,6 +19,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  */
 @Injectable()
 export class PasskeyPrfKeyStorageProvider extends KeyStorageProvider {
+  override readonly asksForPasskey = true;
+
   private readonly DB_NAME = 'wallet-prf-key-metadata';
   private readonly STORE_NAME = 'keys';
   private readonly DB_VERSION = 1;

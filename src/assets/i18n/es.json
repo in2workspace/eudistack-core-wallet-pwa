@@ -316,6 +316,8 @@
     "issued-on": "del {{date}}",
     "share-title": "¿Compartir tu {{credential}}?",
     "share-message": "Vas a compartir tu {{credential}} con {{verifier}}.",
+    "share-message-passkey": "Vas a compartir tu {{credential}} con {{verifier}}. Te pediremos {{unlock}} para firmarlo.",
+    "choose-message-passkey": "Te pediremos {{unlock}} para firmarlo.",
     "verifier-fallback": "esta plataforma",
     "credential-fallback": "acreditación",
     "close": "Cerrar",
@@ -897,5 +899,10 @@
     "next": "Siguiente",
     "understood": "Entendido",
     "close": "Cerrar"
+  },
+  "passkey-unlock": {
+    "mac": "Touch ID o la contraseña de tu Mac",
+    "windows": "Windows Hello (tu PIN, tu huella o tu cara)",
+    "other": "tu huella, tu cara o tu PIN"
   }
 }

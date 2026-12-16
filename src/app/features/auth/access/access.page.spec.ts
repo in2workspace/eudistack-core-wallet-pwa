@@ -857,6 +857,17 @@ describe('AccessPage (EUD-8)', () => {
       expect(text()).not.toContain('wallet-access.access.subtitle');
     });
 
+    it('puts each link on the line of its question', async () => {
+      setOnboarding('restricted', 'https://www.portal.example.org/alta');
+      await create();
+
+      const lines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('p.access-secondary'));
+      expect(lines.map(p => p.querySelector('button.access-inline-link')?.textContent?.trim())).toEqual([
+        'wallet-access.access.email-button',
+        'wallet-access.access.restricted-button',
+      ]);
+    });
+
     it('shows the notice without the button when there is no signup address (EC-09)', async () => {
       setOnboarding('restricted', null);
       await create();

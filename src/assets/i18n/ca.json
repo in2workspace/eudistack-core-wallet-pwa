@@ -392,6 +392,8 @@
     "issued-on": "del {{date}}",
     "share-title": "Compartir {{credential}}?",
     "share-message": "Compartiràs {{credential}} amb {{verifier}}.",
+    "share-message-passkey": "Compartiràs {{credential}} amb {{verifier}}. Et demanarem {{unlock}} per signar-ho.",
+    "choose-message-passkey": "Et demanarem {{unlock}} per signar-ho.",
     "verifier-fallback": "aquesta plataforma",
     "credential-fallback": "acreditació",
     "close": "Tancar",
@@ -897,5 +899,10 @@
     "next": "Següent",
     "understood": "Entesos",
     "close": "Tancar"
+  },
+  "passkey-unlock": {
+    "mac": "Touch ID o la contrasenya del teu Mac",
+    "windows": "Windows Hello (el teu PIN, la teva empremta o la teva cara)",
+    "other": "la teva empremta, la teva cara o el teu PIN"
   }
 }

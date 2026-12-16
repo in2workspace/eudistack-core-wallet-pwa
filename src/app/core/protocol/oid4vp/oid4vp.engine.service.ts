@@ -35,6 +35,11 @@ export class Oid4vpEngineService {
   private readonly credentialCacheService = inject(CredentialCacheService);
   private readonly activityService = inject(ActivityService);
 
+  /** True when signing the presentation asks the holder for the passkey (PRF custody). */
+  public get asksForPasskey(): boolean {
+    return this.keyStorageProvider.asksForPasskey;
+  }
+
   public async buildVerifiablePresentationWithSelectedVCs(selectorResponse: VCReply): Promise<PresentationOutcome> {
     console.info('Starting OID4VP flow.');
 

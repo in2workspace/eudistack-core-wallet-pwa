@@ -18,6 +18,7 @@ import { BrowserNavigationService } from 'src/app/core/services/browser-navigati
 import { PresentationDoneComponent } from '../presentation-done/presentation-done.component';
 import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 import {UserPreferencesService} from "../../shared/services/user-preferences.service";
+import { passkeyPlatform } from 'src/app/core/utils/device-proposal';
 
 interface TextPart {
   text: string;
@@ -285,6 +286,20 @@ export class VcSelectorPage implements OnDestroy {
     return this.verifierName || this.translate.instant('vc-selector.verifier-fallback');
   }
 
+  /**
+   * The confirmation says before the click that the passkey will be asked to sign: the system window
+   * that follows only says "Sign in", so the holder learns its purpose here.
+   */
+  private confirmMessage(several: boolean, credential: string): string | undefined {
+    const passkey = this.oid4vpEngineService.asksForPasskey;
+    const unlock = this.translate.instant(`passkey-unlock.${passkeyPlatform()}`);
+    if (several) {
+      return passkey ? this.translate.instant('vc-selector.choose-message-passkey', { unlock }) : undefined;
+    }
+    return this.translate.instant(passkey ? 'vc-selector.share-message-passkey' : 'vc-selector.share-message',
+      { credential, verifier: this.verifierLabel, unlock });
+  }
+
   public get shareButtonLabel(): string {
     return this.verifierName
       ? this.translate.instant('vc-selector.share-button', { verifier: this.verifierName })
@@ -324,9 +339,7 @@ export class VcSelectorPage implements OnDestroy {
       header: several
         ? this.translate.instant('vc-selector.choose-title', { verifier: this.verifierLabel })
         : this.translate.instant('vc-selector.share-title', { credential }),
-      message: several
-        ? undefined
-        : this.translate.instant('vc-selector.share-message', { credential, verifier: this.verifierLabel }),
+      message: this.confirmMessage(several, credential),
       inputs: several
         ? this.credOptions.map((label, i) => ({ type: 'radio' as const, label, value: i, checked: i === 0 }))
         : undefined,

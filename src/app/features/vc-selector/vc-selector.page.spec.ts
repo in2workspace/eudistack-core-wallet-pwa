@@ -22,6 +22,9 @@ const TEXTS: Record<string, string> = {
   'vc-selector.issued-on': 'del {{date}}',
   'vc-selector.share-title': '¿Compartir tu {{credential}}?',
   'vc-selector.share-message': 'Vas a compartir tu {{credential}} con {{verifier}}.',
+  'vc-selector.share-message-passkey': 'Vas a compartir tu {{credential}} con {{verifier}}. Te pediremos {{unlock}} para firmarlo.',
+  'vc-selector.choose-message-passkey': 'Te pediremos {{unlock}} para firmarlo.',
+  'passkey-unlock.other': 'tu huella, tu cara o tu PIN',
   'vc-selector.share-button': 'Compartir con {{verifier}}',
   'vc-selector.share-button-fallback': 'Compartir',
   'vc-selector.cancel': 'Cancelar',
@@ -430,6 +433,25 @@ describe('VcSelectorPage', () => {
         expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).toHaveBeenCalledTimes(1);
         expect(component._VCReply.selectedVcList.map((c) => c.id)).toEqual(['vc1']);
         expect(component.done()).toBe(true);
+      });
+
+      describe('when signing asks for the passkey', () => {
+        beforeEach(() => {
+          (mockOid4vpEngineService as { asksForPasskey: boolean }).asksForPasskey = true;
+        });
+
+        it('says in the confirmation that the passkey will be asked to sign', async () => {
+          await open(1);
+
+          expect(alertOptions().message)
+            .toBe('Vas a compartir tu DoctorID con Cliente Test. Te pediremos tu huella, tu cara o tu PIN para firmarlo.');
+        });
+
+        it('says it too when there are several to choose from', async () => {
+          await open(2);
+
+          expect(alertOptions().message).toBe('Te pediremos tu huella, tu cara o tu PIN para firmarlo.');
+        });
       });
 
       it('follows the Verifier redirect_uri with a full page navigation', async () => {
