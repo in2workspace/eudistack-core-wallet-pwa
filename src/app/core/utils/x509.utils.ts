@@ -1,5 +1,7 @@
 // Minimal X.509 chain validation for x5c. No name constraints, policies or revocation.
 
+import { base64UrlEncode } from './base64url';
+
 const OID_SAN = '2.5.29.17';
 const OID_BASIC_CONSTRAINTS = '2.5.29.19';
 const OID_EC_PUBLIC_KEY = '1.2.840.10045.2.1';
@@ -86,7 +88,7 @@ function childrenOf(buf: Uint8Array, tlv: Tlv): Tlv[] {
 }
 
 function expectTag(tlv: Tlv | undefined, tag: number, what: string): Tlv {
-  if (!tlv || tlv.tag !== tag) throw new X509Error(`Malformed certificate: ${what}`);
+  if (tlv?.tag !== tag) throw new X509Error(`Malformed certificate: ${what}`);
   return tlv;
 }
 
@@ -130,7 +132,7 @@ function decodeTime(buf: Uint8Array, tlv: Tlv): Date {
 export function base64ToBytes(b64: string): Uint8Array {
   const binary = atob(b64.replace(/\s+/g, ''));
   const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.codePointAt(i) ?? 0;
   return bytes;
 }
 
@@ -158,29 +160,7 @@ export function parseCertificate(der: Uint8Array): ParsedCertificate {
   const publicKeyAlgorithm = oidAt(der, expectTag(spkiAlgChildren[0], 0x06, 'spki algorithm oid'));
   const publicKeyCurve = spkiAlgChildren[1]?.tag === 0x06 ? oidAt(der, spkiAlgChildren[1]) : undefined;
 
-  const dnsNames: string[] = [];
-  const uris: string[] = [];
-  let isCa = false;
-  const extensionsWrapper = tbs.slice(i).find((t) => t.tag === 0xa3);
-  if (extensionsWrapper) {
-    const [extensions] = childrenOf(der, extensionsWrapper);
-    for (const ext of childrenOf(der, expectTag(extensions, 0x30, 'extensions'))) {
-      const parts = childrenOf(der, ext);
-      const oid = oidAt(der, expectTag(parts[0], 0x06, 'extension oid'));
-      const value = expectTag(parts[parts.length - 1], 0x04, 'extension value');
-      const inner = readTlv(der, value.start);
-      if (oid === OID_SAN) {
-        for (const name of childrenOf(der, inner)) {
-          const text = new TextDecoder().decode(der.slice(name.start, name.end));
-          if (name.tag === 0x82) dnsNames.push(text.toLowerCase());
-          if (name.tag === 0x86) uris.push(text);
-        }
-      } else if (oid === OID_BASIC_CONSTRAINTS) {
-        const bc = childrenOf(der, inner);
-        isCa = bc[0]?.tag === 0x01 && der[bc[0].start] !== 0x00;
-      }
-    }
-  }
+  const { dnsNames, uris, isCa } = parseExtensions(der, tbs.slice(i).find((t) => t.tag === 0xa3));
 
   const sigBits = der.slice(sigTlv.start, sigTlv.end);
   return {
@@ -199,6 +179,33 @@ export function parseCertificate(der: Uint8Array): ParsedCertificate {
     uris,
     isCa,
   };
+}
+
+/** Subject alternative names (DNS, URI) and the CA flag of basic constraints. */
+function parseExtensions(
+  der: Uint8Array,
+  wrapper: Tlv | undefined,
+): { dnsNames: string[]; uris: string[]; isCa: boolean } {
+  const result = { dnsNames: [] as string[], uris: [] as string[], isCa: false };
+  if (!wrapper) return result;
+  const [extensions] = childrenOf(der, wrapper);
+  for (const ext of childrenOf(der, expectTag(extensions, 0x30, 'extensions'))) {
+    const parts = childrenOf(der, ext);
+    const oid = oidAt(der, expectTag(parts[0], 0x06, 'extension oid'));
+    const value = expectTag(parts[parts.length - 1], 0x04, 'extension value');
+    const inner = readTlv(der, value.start);
+    if (oid === OID_SAN) {
+      for (const name of childrenOf(der, inner)) {
+        const text = new TextDecoder().decode(der.slice(name.start, name.end));
+        if (name.tag === 0x82) result.dnsNames.push(text.toLowerCase());
+        if (name.tag === 0x86) result.uris.push(text);
+      }
+    } else if (oid === OID_BASIC_CONSTRAINTS) {
+      const bc = childrenOf(der, inner);
+      result.isCa = bc[0]?.tag === 0x01 && der[bc[0].start] !== 0x00;
+    }
+  }
+  return result;
 }
 
 // ── signatures ──────────────────────────────────────────────────────────────
@@ -291,8 +298,5 @@ export async function validateCertificateChain(
 }
 
 export async function sha256Base64Url(bytes: Uint8Array): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  let binary = '';
-  digest.forEach((b) => (binary += String.fromCharCode(b)));
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return base64UrlEncode(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
 }

@@ -196,7 +196,7 @@
   }
 
   &:hover,
-  &:focus-visible {
+  &:has(input:focus-visible) {
     transform: scale(1.03);
 
     .credential-card {
@@ -218,7 +218,7 @@
       box-shadow 0.15s ease;
   }
 
-  &:focus-visible {
+  &:has(input:focus-visible) {
     outline: 2px solid var(--ui-focus-ring);
     outline-offset: 3px;
     border-radius: 22px;
@@ -361,7 +361,7 @@ ion-toolbar .send-button {
   &:last-child { border-bottom: none; }
 
   dt { color: var(--text-secondary, #6B7280); }
-  dd { margin: 0; font-weight: 600; color: var(--text-primary, #1A1A2E); text-align: right; word-break: break-word; }
+  dd { margin: 0; font-weight: 600; color: var(--text-primary, #1A1A2E); text-align: right; overflow-wrap: anywhere; }
 }
 
 .shared-data-note {

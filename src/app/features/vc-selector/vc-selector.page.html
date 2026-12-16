@@ -61,16 +61,15 @@
 
   <div class="credential-list" role="radiogroup" [attr.aria-label]="'vc-selector.select-cred' | translate" (animationend)="onEntranceAnimationEnd()">
     @for (cred of credList; track cred; let i = $index) {
-      <div role="radio" class="selectable-card" tabindex="0"
-           [class.selected]="selectedIndex === i" [attr.aria-checked]="selectedIndex === i"
-           (click)="selectCard(i)" (keydown.enter)="selectCard(i)" (keydown.space)="$event.preventDefault()" (keyup.space)="selectCard(i)">
+      <label class="selectable-card" [class.selected]="selectedIndex === i">
+        <input type="radio" class="sr-only" name="credential" [checked]="selectedIndex === i" (change)="selectCard(i)" />
         <app-vc-view [credentialInput$]="cred" [enableDetailView$]="false"></app-vc-view>
         @if (selectedIndex === i) {
           <div class="card-selected-mark" aria-hidden="true">
             <ion-icon name="checkmark-circle"></ion-icon>
           </div>
         }
-      </div>
+      </label>
     }
   </div>
 

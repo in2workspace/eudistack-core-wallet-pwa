@@ -27,7 +27,7 @@ export class PresentationRequestStore {
 
   /** Returns the request for `id` once; any later call, or an unknown id, gets undefined. */
   public take(id: string | null | undefined): PendingPresentationRequest | undefined {
-    if (!id || !this.pending || this.pending.id !== id) return undefined;
+    if (!id || this.pending?.id !== id) return undefined;
     const { request } = this.pending;
     this.pending = null;
     return request;

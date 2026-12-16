@@ -130,17 +130,20 @@ export class CredentialService {
       try {
         return await this.postCredentialRequest({ ...params, body, dpopJwt });
       } catch (e: unknown) {
-        const askedNonce = dpopJwt ? this.dpopNonceChallenge(e) : null;
-        const retryForNonce = !!askedNonce && !dpopNonceAnswered && !!params.refreshProofs;
-        const retryForServer = isServerError(e) && serverErrorRetries < CredentialService.MAX_RETRIES && canRetry;
-
-        if (!retryForNonce && !retryForServer) {
+        const retry = this.retryFor(e, {
+          dpopJwt,
+          dpopNonceAnswered,
+          serverErrorRetries,
+          canRetry,
+          canRefresh: !!params.refreshProofs,
+        });
+        if (!retry) {
           throw this.finalError(e);
         }
 
-        if (retryForNonce) {
+        if (retry.dpopNonce) {
           dpopNonceAnswered = true;
-          dpopNonce = askedNonce ?? undefined;
+          dpopNonce = retry.dpopNonce;
         } else {
           await new Promise(r => setTimeout(r, CredentialService.RETRY_DELAYS_MS[serverErrorRetries]));
           serverErrorRetries++;
@@ -153,6 +156,23 @@ export class CredentialService {
         }
       }
     }
+  }
+
+  /** A retry with the nonce the server asked for, a retry after a server error, or null. */
+  private retryFor(
+    e: unknown,
+    state: {
+      dpopJwt?: string;
+      dpopNonceAnswered: boolean;
+      serverErrorRetries: number;
+      canRetry: boolean;
+      canRefresh: boolean;
+    },
+  ): { dpopNonce?: string } | null {
+    const askedNonce = state.dpopJwt ? this.dpopNonceChallenge(e) : null;
+    if (askedNonce && !state.dpopNonceAnswered && state.canRefresh) return { dpopNonce: askedNonce };
+    if (isServerError(e) && state.serverErrorRetries < CredentialService.MAX_RETRIES && state.canRetry) return {};
+    return null;
   }
 
   private finalError(e: unknown): unknown {

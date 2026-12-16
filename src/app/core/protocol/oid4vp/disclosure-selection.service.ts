@@ -66,7 +66,7 @@ export class DisclosureSelectionService {
     for (const path of paths) visitPath(payload, path, byDigest, kept);
 
     const selected = disclosures.filter((d) => kept.has(d));
-    return `${issuerJwt}~${selected.map((d) => `${d}~`).join('')}`;
+    return [issuerJwt, ...selected, ''].join('~');
   }
 }
 
@@ -79,11 +79,7 @@ function visitPath(node: unknown, path: ClaimPath, byDigest: Map<string, Decoded
   const [head, ...rest] = path;
 
   if (Array.isArray(node)) {
-    const indices = head === null || head === '*'
-      ? node.map((_, i) => i)
-      : typeof head === 'number' ? [head] : [];
-    for (const i of indices) {
-      if (i < 0 || i >= node.length) continue;
+    for (const i of arrayIndices(node, head)) {
       const hidden = arrayElementDisclosure(node[i], byDigest);
       if (hidden) {
         kept.add(hidden.encoded);
@@ -94,7 +90,23 @@ function visitPath(node: unknown, path: ClaimPath, byDigest: Map<string, Decoded
     }
     return;
   }
+  visitObject(node, head, rest, byDigest, kept);
+}
 
+/** The indices a path element selects in an array: all for null or '*', one for a valid index. */
+function arrayIndices(node: unknown[], head: ClaimPathElement): number[] {
+  if (head === null || head === '*') return node.map((_, i) => i);
+  if (typeof head === 'number' && head >= 0 && head < node.length) return [head];
+  return [];
+}
+
+function visitObject(
+  node: unknown,
+  head: ClaimPathElement,
+  rest: ClaimPath,
+  byDigest: Map<string, DecodedDisclosure>,
+  kept: Set<string>,
+): void {
   if (!isObject(node) || typeof head !== 'string') return;
   if (head in node && head !== '_sd') {
     visitPath(node[head], rest, byDigest, kept);

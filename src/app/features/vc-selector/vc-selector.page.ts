@@ -272,7 +272,7 @@ export class VcSelectorPage {
     try {
       const meta = await this.credentialDisplay.resolveMetadata(cred);
       fields = this.credentialDisplay.buildRequestedFields(cred.credentialSubject, meta, paths);
-    } catch (err) {
+    } catch {
       this.logger.warn('[VC-selector] Could not label the requested claims');
     }
     // The holder may have picked another card while the metadata was loading.
@@ -344,7 +344,7 @@ export class VcSelectorPage {
     }
   }
 
-  private async handleError(err: unknown) {
+  private handleError(err: unknown): void {
     this.logger.error('[VC-selector] Presentation failed', err instanceof Error ? err.name : typeof err);
     void this.router.navigate(['/tabs/credentials']);
     void this.showResultAlert('vc-selector.bad-request-error-message', this.translate.instant('vc-selector.send-failed-message'));

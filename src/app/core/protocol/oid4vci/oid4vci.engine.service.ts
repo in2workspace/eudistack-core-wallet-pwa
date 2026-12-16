@@ -9,7 +9,7 @@ import { ProofBuilderService } from './proof-builder.service';
 import { KeyStorageProvider, OID4VCIKeyGenContext } from '../../spi/key-storage.provider.service';
 import { JwtService } from './jwt.service';
 import { LoaderService } from 'src/app/shared/services/loader.service';
-import { CredentialService } from './credential.service';
+import { CredentialRequestProofs, CredentialService } from './credential.service';
 import { CredentialResponseWithStatus, CredentialResponseWithStatusCode } from '../../models/CredentialResponseWithStatus';
 import { CredentialConfigurationContext } from '../../models/CredentialConfigurationContext';
 import { FinalizeIssuancePayload } from '../../models/FinalizeIssuancePayload';
@@ -26,7 +26,6 @@ import { TokenResponse } from '../../models/dto/TokenResponse';
 import { environment } from 'src/environments/environment';
 import { IssuerSignatureService } from 'src/app/core/services/issuer-signature.service';
 import { IssuanceConsentService } from './issuance-consent.service';
-import { CredentialRequestProofs } from './credential.service';
 
 /** A proof of possession plus, when this app signed it, the key that signed it (to sign a fresh one). */
 type IssuedProof = ProofJwtContext & { localSigningKeyId?: string };

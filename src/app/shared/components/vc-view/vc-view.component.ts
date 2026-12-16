@@ -133,7 +133,7 @@ export class VcViewComponent implements OnDestroy {
   private readonly _issuerSignatureEffect = effect(() => {
     const cred = this.credentialInput$();
     this.issuerSignatureStatus.set(null);
-    this.issuerSignature.verifyCredential(cred)
+    void this.issuerSignature.verifyCredential(cred)
       .then((result) => result.status, (): IssuerSignatureStatus => 'unverifiable')
       .then((status) => {
         if (this.credentialInput$() !== cred) return;

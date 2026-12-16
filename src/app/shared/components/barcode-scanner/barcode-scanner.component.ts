@@ -276,7 +276,7 @@ export class BarcodeScannerComponent implements OnInit {
     console.warn('Logging library error');
     // A real Error, so its message is kept (spreading an Error copies neither message nor name).
     const err = new Error(formatLogMessage(message, optionalParams));
-    err.name = String(optionalParams[1] ?? 'Error');
+    err.name = typeof optionalParams[1] === 'string' ? optionalParams[1] : 'Error';
     const errorType = optionalParams[0] === "Can't get user media, this is not supported." ?
       'noMediaError' :
       'undefinedError';

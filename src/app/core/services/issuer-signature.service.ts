@@ -178,8 +178,12 @@ export class IssuerSignatureService {
       }
     }
     if (!keys?.length) throw new UnverifiableError('issuer metadata publishes no keys');
-    const key = kid ? keys.find((k) => (k as { kid?: string }).kid === kid) : keys.length === 1 ? keys[0] : undefined;
-    if (!key) throw new UnverifiableError(kid ? `issuer key ${kid} not published` : 'several issuer keys and no kid');
+    if (!kid) {
+      if (keys.length !== 1) throw new UnverifiableError('several issuer keys and no kid');
+      return keys[0];
+    }
+    const key = keys.find((k) => (k as { kid?: string }).kid === kid);
+    if (!key) throw new UnverifiableError(`issuer key ${kid} not published`);
     return key;
   }
 

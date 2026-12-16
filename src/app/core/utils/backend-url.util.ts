@@ -9,6 +9,7 @@ export function isBackendUrl(url: string, serverUrl: string): boolean {
     return false;
   }
   if (target.origin !== backend.origin) return false;
-  const basePath = backend.pathname.replace(/\/+$/, '');
+  let basePath = backend.pathname;
+  while (basePath.endsWith('/')) basePath = basePath.slice(0, -1);
   return basePath === '' || target.pathname === basePath || target.pathname.startsWith(`${basePath}/`);
 }

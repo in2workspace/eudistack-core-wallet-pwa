@@ -10,11 +10,6 @@ export class StorageService {
   /** Every method waits for the database to be created. */
   private readonly ready: Promise<Storage> = this.createDatabase();
 
-  public constructor() {
-    // Callers see the rejection; this only keeps it from being reported as unhandled.
-    this.ready.catch(() => undefined);
-  }
-
   public async set(key: string, value: unknown): Promise<void> {
     const db = await this.ready;
     await db.set(key, value);
@@ -41,7 +36,10 @@ export class StorageService {
     await db.remove(key);
   }
 
-  private async createDatabase(): Promise<Storage> {
-    return this.storage.create();
+  private createDatabase(): Promise<Storage> {
+    const ready = this.storage.create();
+    // Callers see the rejection; this only keeps it from being reported as unhandled.
+    ready.catch(() => undefined);
+    return ready;
   }
 }

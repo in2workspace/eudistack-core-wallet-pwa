@@ -129,9 +129,9 @@ export class VerifierValidationService {
   private verifyAudience(payload: Record<string, unknown>): void {
     const aud = payload['aud'];
     if (aud === undefined) return;
-    const accepted = [SELF_ISSUED_AUDIENCE, globalThis.location?.origin].filter(Boolean);
+    const accepted = new Set([SELF_ISSUED_AUDIENCE, globalThis.location?.origin].filter(Boolean));
     const values = Array.isArray(aud) ? aud : [aud];
-    if (!values.some((v) => typeof v === 'string' && accepted.includes(v))) {
+    if (!values.some((v) => typeof v === 'string' && accepted.has(v))) {
       throw new Error(`Authorization Request audience is not this wallet: ${JSON.stringify(aud)}`);
     }
   }

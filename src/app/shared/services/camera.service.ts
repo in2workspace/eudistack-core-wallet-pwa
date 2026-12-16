@@ -278,8 +278,8 @@ public async getCameraFromAvailables(): Promise<MediaDeviceInfo|'NO_CAMERA_AVAIL
     if (!match) {
       return false;
     }
-    const iosMajor = parseInt(match[1], 10);
-    const iosMinor = match[2] ? parseInt(match[2], 10) : 0;
+    const iosMajor = Number.parseInt(match[1], 10);
+    const iosMinor = match[2] ? Number.parseInt(match[2], 10) : 0;
     return iosMajor < major || (iosMajor === major && iosMinor < minor);
   }
 
