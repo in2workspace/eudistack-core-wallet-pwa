@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The menu and dialogs of "Dispositivos" have the wallet's look in both themes**: the [...] menu is a popover like the main menu (the Ionic action sheet drew white text on white in the light theme), and "Renombrar dispositivo" and "Revocar" are wallet modals (the shared `ConfirmModalComponent` and the new `RenameDeviceModalComponent`) instead of Ionic alerts. They keep the behaviour of the wireframes: counter under the field, Guardar disabled while the name is not valid, "Revocando" with a wait indicator, the dialog open with a message on a failure. `ConfirmModalComponent` gains optional `titleParams`, an async `action` with `busyKey` / `errorKey`, a danger icon, and its primary button uses the action color instead of the tenant primary (a white button on the white modal in cgcom).
 - **"Revisar mis dispositivos" of the "Nuevo dispositivo" email opens "Dispositivos" when the wallet is already open in another tab**: the new tab used to hand any non-offer link to the open one, which ignored it. `/tabs/devices` is now handed over like the onboarding links: the open wallet shows "Dispositivos", or keeps it for after login, and the new tab says it went on there. In a single tab the destination was already kept through login and device registration.
 
+### Fixed (EUD-392)
+
+- **Migrated (legacy) credentials are shown like the current ones**: a credential with an old type name (`LEARCredentialEmployee`, `LEARCredentialMachine`, `gx:LabelCredential`) takes its name, card fields and detail sections from the newest W3C version of its type that the issuer publishes, and shares its entry in the type filter. Before, it depended on the old versions enabled in the tenant: `dome` showed "LEAR Credential Employee (DOME v2)", and `dome-dev2` the raw type with no detail sections.
+- **Mandator email of the oldest credentials**: `emailAddress` is read as `email`.
+
 ### Tests (EUD-334)
 
 - Unit tests for `WalletInstanceService`, the device proposal, the device guards, `RegisterDevicePage`, the new `DevicesPage`, the device state of `RemoteAuthService` and the interceptor (`instance_required` retry, `Accept-Language`).
