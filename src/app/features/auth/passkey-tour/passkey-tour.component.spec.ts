@@ -51,7 +51,7 @@ describe('PasskeyTourComponent ("Mira cómo es")', () => {
 
   it('draws the first window generic, because it depends on the browser', async () => {
     await create('mac');
-    tour.next();
+    tour.goTo(1);
     fixture.detectChanges();
 
     expect(text()).toContain('passkey-tour.browser-window');
@@ -61,8 +61,7 @@ describe('PasskeyTourComponent ("Mira cómo es")', () => {
 
   it('shows Windows Hello on Windows after the browser window', async () => {
     await create('windows');
-    tour.next();
-    tour.next();
+    tour.goTo(2);
     fixture.detectChanges();
 
     expect(text()).toContain('passkey-tour.windows-hello');
@@ -77,37 +76,55 @@ describe('PasskeyTourComponent ("Mira cómo es")', () => {
     expect(text()).not.toContain('passkey-tour.switch-to');
   });
 
-  it('advances on its own and stops on the last screen, about 30 seconds in all', async () => {
+  it('plays once on its own and stops on the last screen, in 12 seconds', async () => {
     await create('mac');
+    expect(tour.playing()).toBe(true);
 
     jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS * (PASSKEY_TOUR_STEPS + 2));
 
     expect(tour.step()).toBe(PASSKEY_TOUR_STEPS - 1);
-    expect(PASSKEY_TOUR_STEP_MS * PASSKEY_TOUR_STEPS).toBeLessThanOrEqual(30000);
+    expect(tour.playing()).toBe(false);
+    expect(PASSKEY_TOUR_STEP_MS * PASSKEY_TOUR_STEPS).toBeLessThanOrEqual(12000);
   });
 
-  it('does not advance on its own with reduced motion', async () => {
+  it('has one short line per screen, without step titles', async () => {
+    await create('mac');
+
+    expect(text()).toContain('passkey-tour.step-0-mac');
+    expect(text()).not.toContain('-title');
+    expect(text()).not.toContain('passkey-tour.next');
+  });
+
+  it('does not play on its own with reduced motion, and announces the line', async () => {
     setReducedMotion(true);
     await create('mac');
 
     jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS * 3);
 
     expect(tour.step()).toBe(0);
+    const caption = (fixture.nativeElement as HTMLElement).querySelector('.passkey-tour__caption');
+    expect(caption?.getAttribute('aria-live')).toBe('polite');
   });
 
-  it('stops advancing once the user moves, and closes on the last screen', async () => {
+  it('does not announce the line while it plays', async () => {
+    await create('mac');
+
+    const caption = (fixture.nativeElement as HTMLElement).querySelector('.passkey-tour__caption');
+    expect(caption?.getAttribute('aria-live')).toBe('off');
+  });
+
+  it('a dot shows its screen and stops the play; «Entendido» closes', async () => {
     await create('windows');
     const closed = jest.fn();
     tour.closed.subscribe(closed);
 
-    tour.next();
+    const dots = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.passkey-tour__dot');
+    expect(dots).toHaveLength(PASSKEY_TOUR_STEPS);
+    dots[2].click();
     jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS * 3);
-    expect(tour.step()).toBe(1);
+    expect(tour.step()).toBe(2);
 
-    tour.previous();
-    expect(tour.step()).toBe(0);
-
-    for (let i = 0; i < PASSKEY_TOUR_STEPS; i++) tour.next();
+    tour.close();
     expect(closed).toHaveBeenCalledTimes(1);
   });
 });

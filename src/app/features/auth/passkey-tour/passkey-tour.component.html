@@ -26,11 +26,9 @@
         <div class="passkey-tour__scene passkey-tour__window passkey-tour__window--windows">
           <span class="passkey-tour__window-caption">{{ 'passkey-tour.windows-security' | translate }}</span>
           <strong>{{ 'passkey-tour.windows-hello' | translate }}</strong>
-          <span>{{ 'passkey-tour.windows-pin' | translate }}</span>
           <span class="passkey-tour__pin">
             @for (d of dots; track d) { <span class="passkey-tour__pin-dot passkey-tour__pin-dot--typing"></span> }
           </span>
-          <span>{{ 'passkey-tour.windows-alt' | translate }}</span>
         </div>
       } @else if (shown() === 'mac') {
         <div class="passkey-tour__scene">
@@ -57,16 +55,21 @@
   }
 </div>
 
-<div class="passkey-tour__caption">
-  <span class="passkey-tour__dots" aria-hidden="true">
-    @for (d of dots; track d) {
-      <span class="passkey-tour__dot" [class.passkey-tour__dot--on]="d === step()"></span>
-    }
-  </span>
-  <p aria-live="polite">
-    <strong>{{ 'passkey-tour.step-' + step() + '-title' | translate }}</strong>
-    {{ 'passkey-tour.step-' + step() + '-' + shown() | translate }}
-  </p>
+<p class="passkey-tour__caption" [attr.aria-live]="playing() ? 'off' : 'polite'">
+  {{ 'passkey-tour.step-' + step() + '-' + shown() | translate }}
+</p>
+
+<div class="passkey-tour__dots">
+  @for (d of dots; track d) {
+    <button
+      type="button"
+      class="passkey-tour__dot"
+      [class.passkey-tour__dot--on]="d === step()"
+      [attr.aria-current]="d === step() ? 'step' : null"
+      [attr.aria-label]="'passkey-tour.go-to' | translate: { n: d + 1, total: dots.length }"
+      (click)="goTo(d)"
+    ></button>
+  }
 </div>
 
 <p class="passkey-tour__tip">
@@ -80,12 +83,7 @@
       {{ 'passkey-tour.switch-to-' + switchTo | translate }}
     </button>
   }
-  @if (step() > 0) {
-    <button type="button" class="auth-link-button passkey-tour__back" (click)="previous()">
-      {{ 'passkey-tour.previous' | translate }}
-    </button>
-  }
-  <button type="button" class="auth-button passkey-tour__next" (click)="next()">
-    {{ (last() ? 'passkey-tour.understood' : 'passkey-tour.next') | translate }}
+  <button type="button" class="auth-button passkey-tour__next" (click)="close()">
+    {{ 'passkey-tour.understood' | translate }}
   </button>
 </div>

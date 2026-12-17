@@ -189,31 +189,48 @@
 }
 
 .passkey-tour__caption {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-
-  p {
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.45;
-  }
+  margin: 0;
+  min-height: 2.9em; // two lines, so the dots do not jump when the line changes
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
 }
 
 .passkey-tour__dots {
   display: flex;
-  gap: 6px;
-  padding-top: 7px;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 4px;
 }
 
+// The button is the 24 px target; the dot is drawn inside it.
 .passkey-tour__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--auth-border);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--auth-border);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tour-ink);
+    outline-offset: 1px;
+    border-radius: 50%;
+  }
 }
 
-.passkey-tour__dot--on {
+.passkey-tour__dot--on::before {
   background: var(--tour-ink);
 }
 
