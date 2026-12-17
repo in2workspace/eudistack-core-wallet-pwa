@@ -1036,4 +1036,89 @@ describe('SingleInstanceService', () => {
       await expect(service.whenLeaderDecided()).resolves.toBe(true);
     });
   });
+
+  describe('screen links from emails: "Revisar mis dispositivos" (EUD-334 QA)', () => {
+    describe('leader', () => {
+      let received: SentMessage[];
+
+      beforeEach(() => {
+        (service as any).isLeader = true;
+        (service as any).channel = new BroadcastChannelMock('wallet-single-instance');
+        received = [];
+        const followerChannel = new BroadcastChannelMock('wallet-single-instance');
+        followerChannel.onmessage = (ev: MessageEvent) => received.push(ev.data as SentMessage);
+      });
+
+      it('opens Dispositivos with a session and acknowledges it as continued', () => {
+        (service as any).handleMessage({ type: 'NAVIGATE', tabId: 'follower-tab', url: '/wallet/tabs/devices' });
+
+        expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/tabs/devices');
+        expect(received).toEqual([{
+          type: 'NAVIGATE_ACK',
+          tabId: (service as any).tabId,
+          replyTo: 'follower-tab',
+          outcome: 'continued',
+          leaderStandalone: false,
+        }]);
+      });
+
+      it('keeps Dispositivos for after login without a session', () => {
+        authServiceMock.isLoggedIn.mockReturnValue(false);
+
+        (service as any).handleMessage({ type: 'NAVIGATE', tabId: 'follower-tab', url: '/wallet/tabs/devices' });
+
+        expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
+        expect(sessionStorage.getItem(PENDING_DEEP_LINK_KEY)).toBe('/tabs/devices');
+        expect(received[0]).toMatchObject({ outcome: 'continued' });
+      });
+
+      it('does not take a path that only starts like it', () => {
+        (service as any).handleMessage({ type: 'NAVIGATE', tabId: 'follower-tab', url: '/wallet/tabs/devicesx' });
+
+        expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
+        expect(received).toHaveLength(0);
+      });
+    });
+
+    describe('duplicate tab', () => {
+      let sentToLeader: SentMessage[];
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+        jest.spyOn(window, 'close').mockImplementation(() => undefined);
+        sentToLeader = [];
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+        window.history.replaceState({}, '', '/');
+      });
+
+      it('hands Dispositivos over to the open wallet and says it carried on there, never that a credential was sent', async () => {
+        window.history.pushState({}, '', '/wallet/tabs/devices');
+        installFakeLeader(sentToLeader, { ackOutcome: 'continued' });
+
+        const isLeader = await service.elect();
+        await flushMicrotasks();
+
+        expect(isLeader).toBe(false);
+        expect(sentToLeader).toContainEqual({ type: 'NAVIGATE', tabId: (service as any).tabId, url: '/wallet/tabs/devices' });
+        expect(document.body.innerHTML).toContain('Continúa en EUDI Wallet');
+        expect(document.body.innerHTML).not.toContain('Credencial');
+      });
+
+      it('only says the wallet is open when the leader does not acknowledge it', async () => {
+        window.history.pushState({}, '', '/wallet/tabs/devices');
+        installFakeLeader(sentToLeader, { ackOutcome: null });
+
+        await service.elect();
+        await flushMicrotasks();
+        jest.advanceTimersByTime(500);
+        await flushMicrotasks();
+
+        expect(document.body.innerHTML).toContain('EUDI Wallet ya está abierto');
+        expect(document.body.innerHTML).not.toContain('Credencial');
+      });
+    });
+  });
 });
