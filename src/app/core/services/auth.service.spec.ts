@@ -419,13 +419,22 @@ describe('RemoteAuthService (EUD-8)', () => {
       expect(service.isLoggedIn()).toBe(false);
     });
 
-    it('ends every other session of the account (FR-11)', async () => {
-      const ended = firstValueFrom(service.endOtherSessions(), { defaultValue: undefined });
-      const request = harness.http.expectOne(`${AUTH_BASE}/sessions/others`);
-      request.flush(null, { status: 204, statusText: 'No Content' });
-      await ended;
+    it('signals the remaining passkeys after the holder removed one', async () => {
+      harness.ceremony.signIn.mockResolvedValue(passkeySession());
+      await service.signInWithPasskey();
+      await settle();
+      harness.webAuthn.signalAllAcceptedCredentials.mockClear();
 
-      expect(request.request.method).toBe('DELETE');
+      await service.signalAcceptedPasskeys(['cred-2']);
+
+      expect(harness.webAuthn.signalAllAcceptedCredentials)
+        .toHaveBeenCalledWith('sandbox.stg.eudistack.net', 'dXNlcg', ['cred-2']);
+    });
+
+    it('signals nothing when no sign-in of this app run gave the user handle', async () => {
+      await service.signalAcceptedPasskeys(['cred-2']);
+
+      expect(harness.webAuthn.signalAllAcceptedCredentials).not.toHaveBeenCalled();
     });
   });
 

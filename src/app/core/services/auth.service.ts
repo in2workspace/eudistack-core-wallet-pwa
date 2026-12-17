@@ -209,6 +209,8 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
   private disposed = false;
   /** `sub` of the session's account: the key of its device in IndexedDB (never the email). */
   private accountSub: string | null = null;
+  /** Relying party and user handle of the last sign-in or registration, to keep the Signal API in step. */
+  private signalTarget: { rpId: string; userId: string } | null = null;
   /** Binding of the session to its device, once per session (epoch). */
   private deviceState: { epoch: number; account: string; state: Promise<DeviceState> } | null = null;
   /** One recovery after `instance_required` at a time, shared by the calls that got it. */
@@ -301,11 +303,6 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
   /** Finishes a registration whose PRF check needed a fresh user gesture, and opens the session. */
   async completeRegistration(resume: () => Promise<PasskeySession>): Promise<void> {
     this.openSession(await resume());
-  }
-
-  /** Ends every other session of the account (FR-11). */
-  endOtherSessions(): Observable<void> {
-    return this.http.delete<void>(`${this.authBase}/sessions/others`);
   }
 
   /** Resolves once the attestations of the session that just started are in the local store. */
@@ -873,6 +870,7 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
     this.authenticated$.next(false);
     this.registrationTicket.clear();
     this.sessionPasskey.clear();
+    this.signalTarget = null;
     writeSessionInTab(false);
     if (wasActive) {
       void this.serverSessionData.sessionEnded();
@@ -919,9 +917,25 @@ export class RemoteAuthService extends AuthService implements OnDestroy {
     }
   }
 
+  /**
+   * Signal API: tells the passkey manager which passkeys the account has after the holder removed one. Needs the
+   * relying party and the user handle that a sign-in or a registration of this app run gave; a session resumed
+   * after a reload has none, and then nothing is signalled. Best effort.
+   */
+  public async signalAcceptedPasskeys(credentialIds: string[]): Promise<void> {
+    const target = this.signalTarget;
+    if (!target) return;
+    try {
+      await this.webAuthnBrowser.signalAllAcceptedCredentials(target.rpId, target.userId, credentialIds);
+    } catch (err) {
+      console.warn('[RemoteAuthService] Could not signal the remaining passkeys', err);
+    }
+  }
+
   /** Signal API (FR-17), best effort: which passkeys the account has and its current email. */
   private async signalPasskeyState(result: PasskeySession): Promise<void> {
     if (!result.userId) return;
+    this.signalTarget = { rpId: result.rpId, userId: result.userId };
     try {
       const passkeys = await firstValueFrom(this.passkeyApi.listPasskeys());
       // A list without the session's passkey is not this account's current one: signalling it

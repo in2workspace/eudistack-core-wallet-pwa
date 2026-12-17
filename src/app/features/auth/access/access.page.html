@@ -113,6 +113,24 @@
             }
           }
 
+          @case ('ticket-return') {
+            <output class="error-box error-box--notice access-banner">
+              <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
+              <span>{{ 'wallet-access.ticket-return.banner' | translate }}</span>
+            </output>
+
+            <h1 #heading class="auth-title" tabindex="-1">{{ 'wallet-access.access.title' | translate }}</h1>
+
+            <button type="button" class="auth-button" [disabled]="busy()" (click)="signInWithTicket()">
+              {{ passkeyButtonKey | translate }}
+            </button>
+
+            <p class="auth-subtitle access-secondary">{{ 'wallet-access.ticket-return.first-time-prompt' | translate }}</p>
+            <button type="button" class="auth-link-button" [disabled]="busy()" (click)="startFirstTimeHere()">
+              {{ 'wallet-access.ticket-return.first-time-button' | translate }}
+            </button>
+          }
+
           @case ('rejected') {
             <h1 #heading class="auth-title" tabindex="-1">{{ 'wallet-access.rejected.title' | translate }}</h1>
             <p class="auth-subtitle">{{ 'wallet-access.rejected.body' | translate }}</p>
@@ -228,7 +246,7 @@
             @if (ticketFlow()) {
               <!-- Onboarding ticket (FR-27): no email was verified and there is no step indicator. -->
               <h1 #heading class="auth-title" tabindex="-1">{{ 'auth.passkey.setup-title' | translate }}</h1>
-              <p class="auth-subtitle">{{ setupSubtitleKey | translate }}</p>
+              <p class="auth-subtitle">{{ 'wallet-access.create-passkey.ticket-subtitle' | translate }}</p>
             } @else {
               <h1 #heading class="auth-title" tabindex="-1">
                 {{ 'auth.passkey.verified-title' | translate }}<br />
@@ -241,14 +259,21 @@
             }
 
             @if (showAttestationsWarning()) {
-              <p class="access-callout access-callout--warning">
-                <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
-                <span>{{ 'wallet-access.create-passkey.attestations-warning' | translate }}</span>
-              </p>
+              @if (ticketFlow()) {
+                <p class="access-callout access-callout--tip">
+                  <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+                  <span>{{ 'wallet-access.create-passkey.other-key-notice' | translate }}</span>
+                </p>
+              } @else {
+                <p class="access-callout access-callout--warning">
+                  <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+                  <span>{{ 'wallet-access.create-passkey.attestations-warning' | translate }}</span>
+                </p>
+              }
             }
 
-            @if (!ticketFlow()) {
-              <!-- From the issuance portal the doctor already read this warning when choosing "En este ordenador". -->
+            @if (!ticketFlow() || isComputer) {
+              <!-- An onboarding ticket shows the tip only on a computer: a phone is the holder's own. -->
               <p class="access-callout access-callout--tip">
                 <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
                 <span>{{ 'wallet-access.create-passkey.shared-device-tip' | translate }}</span>
@@ -260,10 +285,16 @@
             </button>
 
             <!-- How the system window looks on this equipment: the step users find hardest. -->
-            <button type="button" class="auth-link-button access-tour-link" (click)="showPasskeyTour.set(true)">
-              <ion-icon name="play-circle-outline" aria-hidden="true"></ion-icon>
-              {{ 'passkey-tour.open-link' | translate }}
-            </button>
+            @if (ticketFlow()) {
+              <button type="button" class="auth-link-button access-tour-link" (click)="showPasskeyTour.set(true)">
+                {{ 'wallet-access.create-passkey.help-link' | translate }}
+              </button>
+            } @else {
+              <button type="button" class="auth-link-button access-tour-link" (click)="showPasskeyTour.set(true)">
+                <ion-icon name="play-circle-outline" aria-hidden="true"></ion-icon>
+                {{ 'passkey-tour.open-link' | translate }}
+              </button>
+            }
 
           }
 
@@ -315,18 +346,6 @@
               {{ 'wallet-access.no-wallet.back' | translate }}
             </button>
           }
-
-          @case ('other-sessions') {
-            <h1 #heading class="auth-title" tabindex="-1">{{ 'wallet-access.other-sessions.title' | translate }}</h1>
-            <p class="auth-subtitle">{{ 'wallet-access.other-sessions.email-sent' | translate }}</p>
-            <p class="auth-subtitle">{{ 'wallet-access.other-sessions.body' | translate }}</p>
-            <button type="button" class="auth-link-button" [disabled]="busy()" (click)="keepOtherSessions()">
-              {{ 'wallet-access.other-sessions.keep' | translate }}
-            </button>
-            <button type="button" class="auth-button" [disabled]="busy()" (click)="closeOtherSessions()">
-              {{ 'wallet-access.other-sessions.close' | translate }}
-            </button>
-          }
         }
 
         @if (errorMessage() && screen() !== 'code') {
@@ -339,7 +358,7 @@
     </div>
   </div>
 
-  @if (busy() && (screen() === 'access' || screen() === 'choose-passkey' || screen() === 'create-passkey' || screen() === 'check-passkey')) {
+  @if (busy() && (screen() === 'access' || screen() === 'ticket-return' || screen() === 'choose-passkey' || screen() === 'create-passkey' || screen() === 'check-passkey')) {
     <output class="auth-overlay" [attr.aria-label]="'wallet-access.waiting-passkey' | translate">
       <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
     </output>

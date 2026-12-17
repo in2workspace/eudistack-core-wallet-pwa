@@ -3,6 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterModule } from '@angular/router';
 import { filter } from 'rxjs';
 import { ACCESS_ROUTE, AuthService } from 'src/app/core/services/auth.service';
+import { AccountEmailsService } from 'src/app/core/services/account-emails.service';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
 import { AlertController, IonicModule, PopoverController } from '@ionic/angular';
 import { CommonModule } from '@angular/common';
@@ -25,6 +26,8 @@ export class MenuComponent {
 
   private readonly discoverySnapshot = inject(WalletDiscoveryService).snapshot();
 
+  private readonly accountEmails = inject(AccountEmailsService);
+
   readonly userName = toSignal(this.authService.getName$(), { initialValue: '' });
 
   readonly showConnectedDevices = computed(() => {
@@ -32,7 +35,15 @@ export class MenuComponent {
     return !(snapshot?.mode === 'browser' && snapshot.source === 'discovery');
   });
 
+  /** "Mis correos" where the devices are shown (server mode) and unless the service answered 404 to the list (an older service). */
+  readonly showEmails = computed(() =>
+    this.showConnectedDevices() && this.accountEmails.availability() !== 'unavailable');
+
   public constructor() {
+    // The entry needs to know whether the service has the emails: one list call, the first time the menu opens.
+    if (this.showConnectedDevices() && this.accountEmails.availability() === 'unknown') {
+      this.accountEmails.list().pipe(takeUntilDestroyed()).subscribe({ error: () => undefined });
+    }
     // The entries navigate through routerLink, which does not close the popover:
     // dismiss it (and its backdrop) as soon as any navigation starts. It may already
     // be closed (e.g. logout dismisses it first), so a rejected dismiss is ignored.

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EventEmitter, NO_ERRORS_SCHEMA } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { ActionSheetController, AlertController } from '@ionic/angular';
 import { LangChangeEvent, TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -361,6 +362,22 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       expect(lastAlert.message).toBe('devices.revoke-failed');
       expect(auth.forceLogout).not.toHaveBeenCalled();
       expect(instances.forget).not.toHaveBeenCalled();
+    });
+
+    it('shows the lock notice and removes nothing when the service answers 403 passkey_locked', async () => {
+      instances.revoke.mockReturnValue(throwError(() => new HttpErrorResponse({
+        status: 403, error: { type: 'passkey_locked', status: 403, availableAt: '2026-12-25T12:00:00Z' },
+      })));
+      await create();
+      await page.revoke(MAC);
+
+      expect(await button('devices.revoke-confirm')()).toBe(true);
+      expect(alerts.create).toHaveBeenLastCalledWith(expect.objectContaining({
+        header: 'passkey-lock.title-devices',
+        message: 'passkey-lock.message:{"date":"25/12/2026"}',
+      }));
+      expect(page.devices().map(d => d.id)).toContain('wi-2');
+      expect(auth.forceLogout).not.toHaveBeenCalled();
     });
   });
 });

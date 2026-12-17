@@ -10,6 +10,7 @@ import { RemoteAuthService } from 'src/app/core/services/auth.service';
 import { WalletInstance, WalletInstanceService } from 'src/app/core/services/wallet-instance.service';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
 import { DEVICE_NAME_MAX_LENGTH, isValidDeviceName } from 'src/app/core/utils/device-proposal';
+import { PasskeyLockAlertService } from 'src/app/shared/services/passkey-lock-alert.service';
 import { deviceTypeIcon } from './device-type-icon';
 
 export const DEVICE_LIST_TIMEOUT_MS = 10_000;
@@ -50,6 +51,7 @@ export class DevicesPage implements OnInit {
   private readonly alertController = inject(AlertController);
   private readonly actionSheetController = inject(ActionSheetController);
   private readonly translate = inject(TranslateService);
+  private readonly lockAlert = inject(PasskeyLockAlertService);
   private readonly router = inject(Router);
   private readonly discovery = inject(WalletDiscoveryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -177,8 +179,12 @@ export class DevicesPage implements OnInit {
             const restore = showRevoking(alert, this.translate.instant('devices.revoking'));
             try {
               await firstValueFrom(this.walletInstances.revoke(device.id), { defaultValue: undefined });
-            } catch {
+            } catch (err: unknown) {
               restore();
+              // 403 `passkey_locked`: the key of the session is new. Nothing is removed from the list.
+              if (await this.lockAlert.showIfLocked(err, 'devices')) {
+                return true;
+              }
               alert.message = this.translate.instant('devices.revoke-failed');
               return false;
             } finally {

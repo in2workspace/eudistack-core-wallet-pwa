@@ -22,7 +22,7 @@ import { OtpInputComponent } from 'src/app/shared/components/otp-input/otp-input
 import { ThemeService } from 'src/app/core/services/theme.service';
 import { WatermarkShape, watermarkStyle } from '../auth-watermark';
 import { PasskeyTourComponent } from '../passkey-tour/passkey-tour.component';
-import { PasskeyPlatform, passkeyPlatform } from 'src/app/core/utils/device-proposal';
+import { PasskeyPlatform, passkeyPlatform, proposeDevice } from 'src/app/core/utils/device-proposal';
 
 /** Screens of the access flow (EUD-8 `annex/wireframes.md`). `checking` is the passkey support check. */
 export type AccessScreen =
@@ -38,7 +38,7 @@ export type AccessScreen =
   | 'create-passkey'
   | 'passkey-incompatible'
   | 'check-passkey'
-  | 'other-sessions'
+  | 'ticket-return'
   | 'invalid-ticket'
   | 'no-wallet';
 
@@ -154,6 +154,11 @@ export class AccessPage implements OnDestroy {
   readonly ticketFlow = signal(false);
   /** EUD-315, FR-28: Acceso entered from a ticket whose account already has passkeys. */
   readonly ticketHasWallet = signal(false);
+  /**
+   * C4: "Abre tu cartera", entered from a ticket whose account has passkeys and that also carries a registration
+   * ticket. The holder signs in, or creates a key on this equipment (`ticketFlow` then shows Crear passkey).
+   */
+  readonly ticketReturn = signal(false);
   /** EUD-315, Sin wallet: masked email, onboarding address and whether an offer was discarded. */
   readonly noWalletEmail = signal('');
   readonly noWalletSignupUrl = signal<string | null>(null);
@@ -165,7 +170,7 @@ export class AccessPage implements OnDestroy {
   readonly emailMaxLength = EMAIL_MAX_LENGTH;
 
   /** Screen the "Retry" of a rejected sign-in goes back to. */
-  private rejectedFrom: 'access' | 'choose-passkey' = 'access';
+  private rejectedFrom: 'access' | 'choose-passkey' | 'ticket-return' = 'access';
   private focusTimer: ReturnType<typeof setTimeout> | null = null;
   /** Registration waiting for a tap to run its PRF check (Safari, see checkCreatedPasskey). */
   private pendingPrfCheck: (() => Promise<PasskeySession>) | null = null;
@@ -230,6 +235,8 @@ export class AccessPage implements OnDestroy {
     ? 'wallet-access.access.passkey-button'
     : `wallet-access.access.passkey-button-${this.passkeyPlatform}`;
   readonly showPasskeyTour = signal(false);
+  /** The shared-computer tip only makes sense on a computer. */
+  readonly isComputer = proposeDevice().type === 'desktop';
   readonly showAttestationsWarning = computed(() => this.accountHadPasskeys() && this.ceremony.hasPasskeyCustody());
 
   private readonly activeRateLimit = computed(() => {
@@ -263,12 +270,14 @@ export class AccessPage implements OnDestroy {
     const entry = this.onboardingTickets.takeAccessEntry();
     // A ticket from an earlier visit must not leak into this one (it is in memory
     // only). The one an onboarding ticket has just given is kept (EUD-315).
-    if (entry !== 'ticket-create-passkey') {
+    if (entry !== 'ticket-create-passkey' && entry !== 'ticket-return') {
       this.authService.leaveEmailFlow();
     }
     this.ticketFlow.set(entry === 'ticket-create-passkey');
     this.ticketHasWallet.set(entry === 'ticket-has-wallet');
-    this.accountHadPasskeys.set(false);
+    this.ticketReturn.set(entry === 'ticket-return');
+    // The account of a ticket with a return has other keys: a new one cannot open what they saved.
+    this.accountHadPasskeys.set(entry === 'ticket-return');
     this.pendingPrfCheck = null;
     this.busy.set(false);
     this.errorMessage.set('');
@@ -287,6 +296,8 @@ export class AccessPage implements OnDestroy {
         this.goTo('requirements');
       } else if (entry === 'ticket-create-passkey') {
         this.goTo('create-passkey');
+      } else if (entry === 'ticket-return') {
+        this.goTo('ticket-return');
       } else if (entry === 'invalid-ticket') {
         this.goTo('invalid-ticket');
       } else {
@@ -333,7 +344,19 @@ export class AccessPage implements OnDestroy {
     this.authService.leaveEmailFlow();
     this.accountHadPasskeys.set(false);
     this.ticketFlow.set(false);
+    this.ticketReturn.set(false);
     this.goTo('access');
+  }
+
+  /** C4: "Entrar con huella, cara o PIN" of "Abre tu cartera": signs in, passing the registration ticket. */
+  async signInWithTicket(): Promise<void> {
+    await this.signIn('ticket-return');
+  }
+
+  /** C4: "Es la primera vez en este equipo": Crear passkey with the same registration ticket. */
+  startFirstTimeHere(): void {
+    this.ticketFlow.set(true);
+    this.goTo('create-passkey');
   }
 
   /** FR-34, FR-36: opens the tenant's onboarding address. */
@@ -350,6 +373,11 @@ export class AccessPage implements OnDestroy {
    * and so does Crear passkey of an onboarding ticket, which had no email (EUD-315).
    */
   goBack(): void {
+    if (this.ticketFlow() && this.ticketReturn()) {
+      this.ticketFlow.set(false);
+      this.goTo('ticket-return');
+      return;
+    }
     if (this.ticketFlow()) {
       this.backToAccess();
       return;
@@ -520,31 +548,9 @@ export class AccessPage implements OnDestroy {
     }
   }
 
-  // --- Otras sesiones ---
-
-  closeOtherSessions(): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.errorMessage.set('');
-    this.authService.endOtherSessions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.busy.set(false);
-        void this.enterWallet();
-      },
-      error: () => {
-        this.busy.set(false);
-        this.errorMessage.set(this.translate.instant('wallet-access.other-sessions.failed'));
-      },
-    });
-  }
-
-  keepOtherSessions(): void {
-    void this.enterWallet();
-  }
-
   // --- Private helpers ---
 
-  private async signIn(origin: 'access' | 'choose-passkey'): Promise<void> {
+  private async signIn(origin: 'access' | 'choose-passkey' | 'ticket-return'): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.errorMessage.set('');
@@ -558,7 +564,7 @@ export class AccessPage implements OnDestroy {
     }
   }
 
-  private handleSignInError(err: unknown, origin: 'access' | 'choose-passkey'): void {
+  private handleSignInError(err: unknown, origin: 'access' | 'choose-passkey' | 'ticket-return'): void {
     if (err instanceof PasskeyError && err.isUserAbort) {
       return;
     }
@@ -572,6 +578,10 @@ export class AccessPage implements OnDestroy {
           this.goTo('rejected');
           return;
         case 'invalid_ticket':
+          if (this.ticketReturn()) {
+            this.showInvalidOnboardingTicket();
+            return;
+          }
           this.restartEmailFlow();
           return;
         default:
@@ -582,11 +592,16 @@ export class AccessPage implements OnDestroy {
   }
 
   private async afterRegistration(): Promise<void> {
-    if (this.accountHadPasskeys()) {
-      this.goTo('other-sessions');
-    } else {
-      await this.enterWallet();
-    }
+    await this.enterWallet();
+  }
+
+  /** The registration ticket of an onboarding ticket has expired or was used: a new onboarding address is needed. */
+  private showInvalidOnboardingTicket(): void {
+    this.ticketFlow.set(false);
+    this.ticketReturn.set(false);
+    this.accountHadPasskeys.set(false);
+    this.authService.leaveEmailFlow();
+    this.goTo('invalid-ticket');
   }
 
   private handleRegistrationError(err: unknown): void {
@@ -607,9 +622,7 @@ export class AccessPage implements OnDestroy {
         case 'invalid_ticket':
           if (this.ticketFlow()) {
             // The onboarding's registration ticket expired: a new onboarding address is needed.
-            this.ticketFlow.set(false);
-            this.authService.leaveEmailFlow();
-            this.goTo('invalid-ticket');
+            this.showInvalidOnboardingTicket();
             return;
           }
           this.restartEmailFlow();
@@ -620,6 +633,13 @@ export class AccessPage implements OnDestroy {
         default:
           break;
       }
+    }
+    if (this.ticketReturn() && err instanceof PasskeyError && err.code === 'passkey_already_registered') {
+      // excludeCredentials: the authenticator already holds a key of this account. Sign in with it.
+      this.ticketFlow.set(false);
+      this.goTo('ticket-return');
+      this.errorMessage.set(this.translate.instant('wallet-access.errors.key-already-here'));
+      return;
     }
     this.showFailure(err);
   }

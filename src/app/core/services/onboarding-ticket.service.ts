@@ -15,11 +15,14 @@ const CREDENTIAL_OFFER_SCHEME = 'openid-credential-offer://';
 
 /** What redeeming an onboarding ticket gives the Wallet App (EUD-315, design §2.6). */
 export interface OnboardingTicketRedemption {
-  /** The email's account already has passkeys: no registration ticket, the user signs in. */
+  /**
+   * The email's account already has passkeys: the user signs in. In a tenant that lets an existing account register
+   * another key (C4), a registration ticket comes with it; without one, the user can only sign in.
+   */
   hasPasskeys: boolean;
   /** The request carried a session of the ticket's account: the offer is resumed at once. */
   sessionOfAccount: boolean;
-  /** Registration ticket bound to the pre-registration, only when `hasPasskeys` is false. */
+  /** Registration ticket bound to the pre-registration: always when `hasPasskeys` is false, and in the tenants of C4 when it is true. */
   registrationTicket: string | null;
   /** Seconds the registration ticket is valid. */
   expiresIn: number;
@@ -30,10 +33,12 @@ export interface OnboardingTicketRedemption {
 /**
  * How the access screen is entered after an onboarding ticket (EUD-315):
  * - `ticket-create-passkey`: straight to Crear passkey, without the step indicator.
- * - `ticket-has-wallet`: Acceso with the notice "you already have a wallet".
+ * - `ticket-has-wallet`: Acceso with the notice "you already have a wallet" (account with passkeys, no registration ticket).
+ * - `ticket-return`: "Abre tu cartera", for an account with passkeys that also got a registration ticket: sign in, or
+ *   create a key on this device.
  * - `invalid-ticket`: the Ticket no válido screen.
  */
-export type OnboardingAccessEntry = 'ticket-create-passkey' | 'ticket-has-wallet' | 'invalid-ticket';
+export type OnboardingAccessEntry = 'ticket-create-passkey' | 'ticket-has-wallet' | 'ticket-return' | 'invalid-ticket';
 
 interface RedeemResponse {
   hasPasskeys?: unknown;

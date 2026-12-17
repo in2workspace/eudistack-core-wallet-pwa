@@ -14,7 +14,9 @@
     "about": "About",
     "logout": "Logout",
     "install": "Install App",
-    "wallet": "Wallet"
+    "wallet": "Wallet",
+    "passkeys": "Passkeys",
+    "emails": "My emails"
   },
   "scanner": {
     "title": "Scan your QR code",
@@ -792,7 +794,10 @@
     },
     "create-passkey": {
       "attestations-warning": "If you create a new passkey, you will have to ask for your credentials again.",
-      "shared-device-tip": "Does another person use your same user account on this computer? Save the passkey on your phone."
+      "shared-device-tip": "Does another person use your same user account on this computer? Save the passkey on your phone.",
+      "ticket-subtitle": "You will sign in with your fingerprint, your face or your PIN.",
+      "other-key-notice": "Here you will not see what you saved with another passkey.",
+      "help-link": "Need help?"
     },
     "passkey-incompatible": {
       "title": "This passkey does not work",
@@ -805,14 +810,6 @@
       "body": "Your browser needs you to confirm once more to check that this passkey can protect your keys.",
       "button": "Check passkey"
     },
-    "other-sessions": {
-      "title": "You added a passkey",
-      "email-sent": "We have sent you a notice by email.",
-      "body": "If you do not recognise a device where your wallet is open, close the other sessions.",
-      "keep": "Keep them",
-      "close": "Close the other sessions",
-      "failed": "The other sessions could not be closed. Please try again."
-    },
     "logout": {
       "title": "Log out?",
       "cancel": "Cancel",
@@ -822,7 +819,8 @@
       "ticket-expired": "Too much time has passed since you verified your email. Request a new code.",
       "registration-failed": "The passkey could not be registered. Please try again.",
       "prf-check-incomplete": "The passkey was not registered because the check was not completed. You can try again or save it somewhere else.",
-      "generic": "The operation could not be completed. Please try again."
+      "generic": "The operation could not be completed. Please try again.",
+      "key-already-here": "You already have a passkey on this device. Sign in with it."
     },
     "ticket": {
       "redeeming": "Checking your link…",
@@ -849,6 +847,11 @@
       "cancel": "Cancel",
       "done": "Done. If you want to use the wallet, sign in with your email.",
       "invalid": "This link is no longer valid."
+    },
+    "ticket-return": {
+      "banner": "You already have a wallet. Sign in to save your credential.",
+      "first-time-prompt": "Have you not used your wallet here?",
+      "first-time-button": "It is my first time on this device"
     }
   },
   "device-registration": {
@@ -897,5 +900,72 @@
     "mac": "Touch ID or your Mac password",
     "windows": "Windows Hello (your PIN, fingerprint or face)",
     "other": "your fingerprint, face or PIN"
+  },
+  "passkeys": {
+    "back-to-settings": "Back to Settings",
+    "title": "Passkeys",
+    "subtitle": "You can open your wallet with each passkey.",
+    "default-name": "Passkey",
+    "this-key": "This passkey",
+    "added": "Added",
+    "last-used": "Last used",
+    "full-permissions": "Full permissions",
+    "loading": "Loading your passkeys",
+    "load-error": "Your passkeys could not be loaded.",
+    "retry": "Try again",
+    "unavailable": "Passkeys are only available when the wallet uses a server account.",
+    "menu-aria": "Options for {{name}}",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "remove-header": "Remove this passkey?",
+    "remove-message": "This passkey will no longer open your wallet.",
+    "remove-message-custody": "This passkey will no longer open your wallet. What you saved with it will be lost and you will have to request it again.",
+    "remove-current-message": "It is the passkey of this session: your session will end now.",
+    "remove-confirm": "Remove passkey",
+    "errors": {
+      "last": "You cannot remove your only passkey.",
+      "failed": "The passkey could not be removed."
+    }
+  },
+  "passkey-lock": {
+    "title-passkeys": "You cannot remove other passkeys yet",
+    "title-devices": "You cannot remove other devices yet",
+    "title-emails": "You cannot change the emails yet",
+    "message": "You added this passkey less than 7 days ago. Do it from your other passkey or wait until {{date}}.",
+    "message-no-date": "You added this passkey less than 7 days ago. Do it from your other passkey or wait a few days.",
+    "ok": "Understood"
+  },
+  "account-emails": {
+    "back-to-settings": "Back to Settings",
+    "title": "My emails",
+    "subtitle": "You can sign in to your wallet with these emails.",
+    "notices-badge": "Gets the notices",
+    "added": "Added",
+    "loading": "Loading your emails",
+    "load-error": "Your emails could not be loaded.",
+    "retry": "Try again",
+    "unavailable": "The account emails are not available now.",
+    "menu-aria": "Options for {{name}}",
+    "add": "Add an email",
+    "cancel": "Cancel",
+    "add-title": "Add an email",
+    "add-subtitle": "We will send you a 6-digit code to check that the email is yours.",
+    "email-label": "Email",
+    "send-code": "Send me a code",
+    "code-title": "Enter the code",
+    "code-subtitle": "We sent a 6-digit code to {{email}}.",
+    "code-label": "6-digit code",
+    "add-confirm": "Add email",
+    "make-notices": "Use for the notices",
+    "remove": "Remove",
+    "remove-confirm": "Remove email",
+    "remove-header": "Remove this email?",
+    "remove-message": "You will no longer be able to sign in to your wallet with {{email}}.",
+    "errors": {
+      "in-use": "This email is already used in another account. Enter another one.",
+      "notices-email": "This email gets the notices. First choose another email for the notices.",
+      "invalid-email": "Enter a valid email.",
+      "failed": "The operation could not be completed. Please try again."
+    }
   }
 }

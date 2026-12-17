@@ -1,0 +1,82 @@
+<ion-content [fullscreen]="true" class="devices-page">
+  <div class="devices-container">
+    <button type="button" class="back-link" (click)="backToSettings()">
+      <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon>
+      <span>{{ 'passkeys.back-to-settings' | translate }}</span>
+    </button>
+
+    <header class="devices-header">
+      <h1 #heading class="devices-title" tabindex="-1">{{ 'passkeys.title' | translate }}</h1>
+      <p class="devices-subtitle">{{ 'passkeys.subtitle' | translate }}</p>
+    </header>
+
+    @if (unavailable()) {
+      <div class="unavailable-state">
+        <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+        <p>{{ 'passkeys.unavailable' | translate }}</p>
+        <ion-button fill="outline" (click)="backToSettings()">
+          {{ 'passkeys.back-to-settings' | translate }}
+        </ion-button>
+      </div>
+    } @else if (loading()) {
+      <div class="passkey-list" aria-busy="true" [attr.aria-label]="'passkeys.loading' | translate">
+        @for (placeholder of [1, 2]; track placeholder) {
+          <article class="device-card device-card--loading">
+            <ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text>
+            <ion-skeleton-text [animated]="true" style="width: 40%"></ion-skeleton-text>
+          </article>
+        }
+      </div>
+    } @else if (error()) {
+      <div class="error-state" role="alert">
+        <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+        <p>{{ 'passkeys.load-error' | translate }}</p>
+        <ion-button fill="outline" (click)="load()">
+          {{ 'passkeys.retry' | translate }}
+        </ion-button>
+      </div>
+    } @else {
+      <ul class="passkey-list device-list">
+        @for (passkey of sortedPasskeys(); track passkey.id) {
+          <li class="device-card" [class.device-card--current]="passkey.current">
+            <div class="device-card__head">
+              <ion-icon class="device-card__icon" name="key-outline" aria-hidden="true"></ion-icon>
+              <div class="passkey-header">
+                <h2 class="device-card__name" [attr.translate]="'no'">{{ name(passkey) }}</h2>
+                @if (passkey.current) {
+                  <span class="this-device-badge">{{ 'passkeys.this-key' | translate }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                class="device-action device-menu"
+                (click)="openMenu(passkey)"
+                [attr.aria-label]="'passkeys.menu-aria' | translate: { name: name(passkey) }"
+              >
+                <ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon>
+              </button>
+            </div>
+
+            <dl class="device-meta">
+              <div class="device-meta__cell">
+                <dt>{{ 'passkeys.added' | translate }}</dt>
+                <dd class="passkey-created">{{ passkey.createdAt | date: 'dd/MM/yyyy' }}</dd>
+              </div>
+              @if (passkey.fullPermissionsAt) {
+                <div class="device-meta__cell">
+                  <dt>{{ 'passkeys.full-permissions' | translate }}</dt>
+                  <dd class="passkey-full-permissions">{{ passkey.fullPermissionsAt | date: 'dd/MM/yyyy' }}</dd>
+                </div>
+              } @else if (passkey.lastUsedAt) {
+                <div class="device-meta__cell">
+                  <dt>{{ 'passkeys.last-used' | translate }}</dt>
+                  <dd class="passkey-last-used">{{ passkey.lastUsedAt | date: 'dd/MM/yyyy' }}</dd>
+                </div>
+              }
+            </dl>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</ion-content>
