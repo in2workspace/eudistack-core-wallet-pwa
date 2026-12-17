@@ -47,6 +47,26 @@ function buildLabelLevelMetadata(): CredentialMetadata {
   };
 }
 
+/** Metadata whose claims are labelled with the last key of their path. */
+function buildMetadata(...paths: string[][]): CredentialMetadata {
+  return {
+    display: [{ name: 'Test Credential', locale: 'en' }],
+    claims: paths.map(path => ({ path, display: [{ name: path[path.length - 1], locale: 'en' }] })),
+  };
+}
+
+const EMPTY_VALUES: [string, unknown][] = [
+  ['undefined', undefined],
+  ['null', null],
+  ['an empty string', ''],
+  ['a blank string', '   '],
+  ['an empty list', []],
+  ['a list with an empty element', ['']],
+  ['a list with a null element', [null]],
+  ['a list with an empty list and an empty object', [[], {}]],
+  ['an object without properties', {}],
+];
+
 function setup(findCredentialMetadata: jest.Mock) {
   TestBed.configureTestingModule({
     imports: [TranslateModule.forRoot()],
@@ -280,6 +300,39 @@ describe('CredentialDisplayService', () => {
 
       expect(fields).toEqual([]);
     });
+
+    it('skips the empty claims and takes the next ones with a value', async () => {
+      const meta = buildMetadata(['blank'], ['emptyList'], ['nullList'], ['missing'], ['givenName']);
+      const service = setup(jest.fn().mockResolvedValue(meta));
+      const credentialSubject = { blank: '   ', emptyList: [], nullList: [null], givenName: 'Ana' } as any;
+
+      const fields = await service.getCardFields(buildCredential({ credentialSubject }));
+
+      expect(fields).toEqual([{ label: 'givenName', value: 'Ana' }]);
+    });
+  });
+
+  describe('buildFieldsFromClaims with empty claims', () => {
+    it.each(EMPTY_VALUES)('leaves out a claim whose value is %s', (_description, value) => {
+      const service = setup(jest.fn());
+
+      const fields = service.buildFieldsFromClaims({ speciality: value }, buildMetadata(['speciality']));
+
+      expect(fields).toEqual([]);
+    });
+  });
+
+  describe('getDetailSections', () => {
+    it.each([
+      ['no metadata', null],
+      ['metadata without claims', buildMetadata()],
+    ])('returns no sections for %s', async (_description, meta) => {
+      const service = setup(jest.fn().mockResolvedValue(meta));
+
+      const sections = await service.getDetailSections(buildCredential());
+
+      expect(sections).toEqual([]);
+    });
   });
 
   describe('createSectionsFromClaims', () => {
@@ -291,6 +344,131 @@ describe('CredentialDisplayService', () => {
 
       const allFields = sections.flatMap(s => s.fields);
       expect(allFields).toContainEqual({ label: 'Label Level', value: 'P' });
+    });
+
+    it.each(EMPTY_VALUES)('flags a claim as empty when its value is %s', (_description, value) => {
+      const service = setup(jest.fn());
+
+      const sections = service.createSectionsFromClaims({ speciality: value }, buildMetadata(['speciality']));
+
+      expect(sections).toEqual([
+        { section: 'General', fields: [{ label: 'speciality', value: '', empty: true }] },
+      ]);
+    });
+
+    it('flags as empty a declared claim that the attestation does not carry', () => {
+      const service = setup(jest.fn());
+
+      const sections = service.createSectionsFromClaims({}, buildMetadata(['speciality']));
+
+      expect(sections[0].fields).toEqual([{ label: 'speciality', value: '', empty: true }]);
+    });
+
+    it.each<[string, unknown, string]>([
+      ['false', false, 'false'],
+      ['zero', 0, '0'],
+      ['a text', 'Cardiology', 'Cardiology'],
+      ['a list with a value', ['Cardiology'], 'Cardiology'],
+      ['a list with a value and an empty element', ['Cardiology', ''], 'Cardiology, '],
+      ['a list holding false', [false], 'false'],
+      ['an object with properties', { code: '1' }, '{"code":"1"}'],
+    ])('shows %s as before, without the empty flag', (_description, value, expected) => {
+      const service = setup(jest.fn());
+
+      const sections = service.createSectionsFromClaims({ speciality: value }, buildMetadata(['speciality']));
+
+      expect(sections[0].fields).toEqual([{ label: 'speciality', value: expected }]);
+    });
+
+    it('keeps the labels and the order of the metadata around an empty claim', () => {
+      const service = setup(jest.fn());
+      const subject = { medical_board: 'Barcelona', givenName: 'Ana', medical_speciality: [] };
+      const meta = buildMetadata(['givenName'], ['medical_speciality'], ['medical_board']);
+
+      const sections = service.createSectionsFromClaims(subject, meta);
+
+      expect(sections[0].fields).toEqual([
+        { label: 'givenName', value: 'Ana' },
+        { label: 'medical_speciality', value: '', empty: true },
+        { label: 'medical_board', value: 'Barcelona' },
+      ]);
+    });
+
+    it('keeps a section whose claims are all empty', () => {
+      const service = setup(jest.fn());
+      const meta = buildMetadata(['mandate', 'mandator', 'email'], ['mandate', 'mandator', 'country']);
+
+      const sections = service.createSectionsFromClaims({}, meta);
+
+      expect(sections).toEqual([
+        {
+          section: 'Mandator',
+          fields: [
+            { label: 'email', value: '', empty: true },
+            { label: 'country', value: '', empty: true },
+          ],
+        },
+      ]);
+    });
+
+    it.each([
+      ['an empty', { mandate: { power: [] } }],
+      ['a missing', { mandate: {} }],
+    ])('shows %s power list as an empty field of its parent section', (_description, subject) => {
+      const service = setup(jest.fn());
+
+      const sections = service.createSectionsFromClaims(subject, buildMetadata(['mandate', 'power']));
+
+      expect(sections).toEqual([
+        { section: 'Mandate', fields: [{ label: 'power', value: '', empty: true }] },
+      ]);
+    });
+
+    it('only changes the empty claims of an employee attestation, powers included', () => {
+      const service = setup(jest.fn());
+      const subject = {
+        mandate: {
+          mandatee: { firstName: 'Ana' },
+          power: [{ function: 'Onboarding', domain: 'DOME', action: ['Execute'] }],
+        },
+      };
+      const meta = buildMetadata(
+        ['mandate', 'mandatee', 'firstName'],
+        ['mandate', 'mandatee', 'employeeId'],
+        ['mandate', 'power'],
+      );
+
+      const sections = service.createSectionsFromClaims(subject, meta);
+
+      expect(sections).toEqual([
+        {
+          section: 'Mandatee',
+          fields: [
+            { label: 'firstName', value: 'Ana' },
+            { label: 'employeeId', value: '', empty: true },
+          ],
+        },
+        {
+          section: 'power',
+          fields: [{
+            label: 'power',
+            value: '',
+            structured: [{ label: 'Onboarding (DOME)', value: 'Execute', values: ['Execute'] }],
+          }],
+        },
+      ]);
+    });
+  });
+
+  describe('empty value translation', () => {
+    it.each([
+      ['es', 'No consta'],
+      ['ca', 'No consta'],
+      ['en', 'Not provided'],
+    ])('%s bundle words an empty claim as "%s"', (lang, expected) => {
+      const bundle = JSON.parse(readFileSync(join(__dirname, `../../../assets/i18n/${lang}.json`), 'utf-8'));
+
+      expect(bundle['vc-fields']?.emptyValue).toBe(expected);
     });
   });
 

@@ -1,20 +1,23 @@
 /// <reference types="node" />
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { NgTemplateOutlet } from '@angular/common';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { VcViewComponent } from './vc-view.component';
 import { WalletService } from 'src/app/core/services/wallet.service';
 import { VerifiableCredential } from 'src/app/core/models/verifiable-credential';
 import { Observable, of, throwError } from 'rxjs';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { CallbackPage } from 'src/app/features/callback/callback.page';
-import { ComponentRef } from '@angular/core';
+import { Component, ComponentRef, ContentChild, CUSTOM_ELEMENTS_SCHEMA, Input, TemplateRef } from '@angular/core';
+import { IonicModule } from '@ionic/angular';
 import { SupportChannelService } from 'src/app/core/services/support-channel.service';
 import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 import { CredentialVerificationService } from 'src/app/core/services/credential-verification.service';
 import { CredentialCacheService } from 'src/app/shared/services/credential-cache.service';
-import { convertToParamMap, Router } from '@angular/router';
+import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
+import { convertToParamMap, provideRouter, Router } from '@angular/router';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
@@ -1161,5 +1164,106 @@ describe('VcViewComponent', () => {
 
       error.mockRestore();
     });
+  });
+});
+
+// The detail drawer lives in <ion-modal><ng-template>, which Ionic does not materialise under
+// jsdom: this stub renders it, so the claim rows can be asserted on the DOM.
+@Component({
+  selector: 'ion-modal',
+  imports: [NgTemplateOutlet],
+  template: '@if (isOpen) { <ng-container [ngTemplateOutlet]="content" /> }',
+})
+class IonModalStubComponent {
+  @Input() isOpen = false;
+  @ContentChild(TemplateRef) content!: TemplateRef<unknown>;
+}
+
+describe('VcViewComponent detail claim rows', () => {
+  const credential = {
+    '@context': [],
+    id: 'urn:uuid:doctor-id',
+    type: ['VerifiableCredential', 'urn:es.cgcom:doctorid:1'],
+    lifeCycleStatus: 'VALID',
+    issuer: { id: 'issuerId' },
+    validFrom: '2026-01-01T00:00:00Z',
+    validUntil: '2099-01-01T00:00:00Z',
+    credentialSubject: {},
+    credentialStatus: {},
+  } as unknown as VerifiableCredential;
+
+  let fixture: ComponentFixture<VcViewComponent>;
+
+  beforeEach(async () => {
+    TestBed.overrideComponent(VcViewComponent, {
+      remove: { imports: [IonicModule] },
+      add: { imports: [IonModalStubComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    await TestBed.configureTestingModule({
+      imports: [VcViewComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useClass: WalletServiceMock },
+        { provide: CredentialDisplayService, useClass: CredentialDisplayServiceMock },
+        { provide: CredentialVerificationService, useClass: CredentialVerificationServiceMock },
+        { provide: ToastServiceHandler, useValue: {} },
+      ],
+    }).compileComponents();
+
+    jest.spyOn(TestBed.inject(CredentialDisplayService), 'getDetailSections').mockResolvedValue([
+      {
+        section: 'General',
+        fields: [
+          { label: 'Especialidad', value: '', empty: true },
+          { label: 'Nombre', value: 'Ana' },
+        ],
+      },
+    ]);
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('es', { 'vc-fields': { emptyValue: 'No consta' } });
+    translate.setTranslation('en', { 'vc-fields': { emptyValue: 'Not provided' } });
+    translate.use('es');
+
+    fixture = TestBed.createComponent(VcViewComponent);
+    fixture.componentRef.setInput('credentialInput$', credential);
+    fixture.componentRef.setInput('selectedVcId', credential.id);
+    fixture.detectChanges();
+    // The sections are built by an async effect: let its whole promise chain settle.
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  });
+
+  function claimCell(label: string): HTMLElement {
+    const cells: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.field-grid__cell'));
+    return cells.find(cell => cell.querySelector('.field-label')?.textContent?.trim() === label)!;
+  }
+
+  it('shows the translated empty text, muted, instead of a blank value', () => {
+    const box = claimCell('Especialidad').querySelector('.field-box')!;
+
+    expect(box.textContent?.trim()).toBe('No consta');
+    expect(box.classList).toContain('field-box--empty');
+  });
+
+  it('leaves a claim with a value as it was', () => {
+    const box = claimCell('Nombre').querySelector('.field-box')!;
+
+    expect(box.textContent?.trim()).toBe('Ana');
+    expect(box.getAttribute('title')).toBe('Ana');
+    expect(box.classList).not.toContain('field-box--empty');
+  });
+
+  it('follows the language selected in the wallet', () => {
+    TestBed.inject(TranslateService).use('en');
+    fixture.detectChanges();
+
+    expect(claimCell('Especialidad').querySelector('.field-box')?.textContent?.trim()).toBe('Not provided');
+  });
+
+  it('exposes the label and the empty text to a screen reader', () => {
+    const cell = claimCell('Especialidad');
+
+    expect(cell.textContent).toMatch(/Especialidad\s*No consta/);
+    expect(cell.querySelector('.field-box')?.closest('[aria-hidden="true"]')).toBeNull();
   });
 });

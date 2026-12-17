@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CredentialConfirmationModalComponent } from './credential-confirmation-modal.component';
 import { CredentialPreview } from 'src/app/core/models/credential-preview';
 
@@ -94,6 +94,65 @@ describe('CredentialConfirmationModalComponent', () => {
       const val = fixture.nativeElement.querySelector('.structured-val');
       expect(key.getAttribute('translate')).toBe('no');
       expect(val.getAttribute('translate')).toBe('no');
+    });
+  });
+
+  describe('empty claim values', () => {
+    const PREVIEW_WITH_EMPTY_CLAIM: CredentialPreview = {
+      ...BASE_PREVIEW,
+      sections: [
+        {
+          section: 'General',
+          fields: [
+            { label: 'Especialidad', value: '', empty: true },
+            { label: 'Nombre', value: 'Ana' },
+          ],
+        },
+      ],
+    };
+
+    async function createRows(): Promise<{ fixture: ComponentFixture<CredentialConfirmationModalComponent>; rows: HTMLElement[] }> {
+      const fixture = await createFixture(PREVIEW_WITH_EMPTY_CLAIM);
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('es', { 'vc-fields': { emptyValue: 'No consta' } });
+      translate.setTranslation('en', { 'vc-fields': { emptyValue: 'Not provided' } });
+      translate.use('es');
+      fixture.detectChanges();
+      return { fixture, rows: Array.from(fixture.nativeElement.querySelectorAll('.field-row')) };
+    }
+
+    it('shows the translated empty text, muted, instead of a blank value', async () => {
+      const { rows: [emptyRow] } = await createRows();
+
+      const value = emptyRow.querySelector('.field-value')!;
+
+      expect(value.textContent?.trim()).toBe('No consta');
+      expect(value.classList).toContain('field-value--empty');
+    });
+
+    it('leaves a claim with a value as it was', async () => {
+      const { rows: [, filledRow] } = await createRows();
+
+      const value = filledRow.querySelector('.field-value')!;
+
+      expect(value.textContent?.trim()).toBe('Ana');
+      expect(value.classList).not.toContain('field-value--empty');
+    });
+
+    it('follows the language selected in the wallet', async () => {
+      const { fixture, rows: [emptyRow] } = await createRows();
+
+      TestBed.inject(TranslateService).use('en');
+      fixture.detectChanges();
+
+      expect(emptyRow.querySelector('.field-value')?.textContent?.trim()).toBe('Not provided');
+    });
+
+    it('exposes the label and the empty text to a screen reader', async () => {
+      const { rows: [emptyRow] } = await createRows();
+
+      expect(emptyRow.textContent).toMatch(/Especialidad\s*No consta/);
+      expect(emptyRow.querySelector('.field-value')?.closest('[aria-hidden="true"]')).toBeNull();
     });
   });
 
