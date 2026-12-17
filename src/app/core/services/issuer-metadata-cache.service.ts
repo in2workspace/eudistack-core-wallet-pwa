@@ -222,6 +222,8 @@ export class IssuerMetadataCacheService {
       const cached: CachedIssuerMetadata | null = await this.storage.get(`${ISSUER_META_PREFIX}${issuerUrl}`);
       const configs: DescribedConfiguration[] = [];
       for (const [configId, config] of Object.entries(cached?.metadata?.credential_configurations_supported ?? {})) {
+        // Every configuration of every known issuer is read: a malformed one must not break the rest.
+        if (!config || typeof config !== 'object') continue;
         if (protocolFormat && config.format && config.format !== protocolFormat) continue;
         if (config.credential_metadata) {
           configs.push({ configId, config, metadata: config.credential_metadata });
@@ -242,7 +244,7 @@ function findNewestOfType(configs: DescribedConfiguration[], specificTypes: stri
   for (const candidate of configs) {
     // Only W3C configurations declare types, so a W3C credential never takes the metadata of an SD-JWT one.
     const declaredTypes = candidate.config.credential_definition?.type;
-    if (!declaredTypes) continue;
+    if (!Array.isArray(declaredTypes)) continue;
 
     const parsed = VERSIONED_CONFIG_ID.exec(candidate.configId);
     const isOfType = declaredTypes.some(t => specificTypes.includes(t))

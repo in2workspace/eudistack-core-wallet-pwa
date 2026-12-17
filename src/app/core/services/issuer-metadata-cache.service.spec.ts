@@ -395,6 +395,34 @@ describe('IssuerMetadataCacheService', () => {
       ).resolves.toBeNull();
     });
 
+    describe('with a malformed configuration in the metadata of a known issuer', () => {
+      const EMPLOYEE = {
+        format: 'jwt_vc_json',
+        credential_definition: { type: ['VerifiableCredential', 'learcredential.employee.w3c.4'] },
+        credential_metadata: buildMetadataDisplay('Employee'),
+      };
+      const CURRENT_AND_OLD_TYPES = ['learcredential.employee.w3c.4', 'LEARCredentialEmployee'];
+      const nameOf = async (type: string) =>
+        service.findCredentialDisplayName('urn:uuid:unmapped', ['VerifiableCredential', type], 'jwt_vc_json');
+
+      it.each(CURRENT_AND_OLD_TYPES.flatMap(type => [null, 'text', 7].map(malformed => [type, malformed] as const)))(
+        'still describes %s when another issuer publishes %p as a configuration', async (type, malformed) => {
+          seedIssuer(ISSUER, { 'learcredential.employee.w3c.4': EMPLOYEE });
+          seedIssuer(OTHER_ISSUER, { broken: malformed as unknown as Partial<CredentialsConfigurationsSuppported> });
+
+          await expect(nameOf(type)).resolves.toBe('Employee');
+        });
+
+      it.each(CURRENT_AND_OLD_TYPES)('still describes %s when a configuration declares its type as a text', async type => {
+        seedIssuer(ISSUER, {
+          broken: { ...EMPLOYEE, credential_definition: { type: 'LEARCredentialEmployee' as unknown as string[] } },
+          'learcredential.employee.w3c.4': EMPLOYEE,
+        });
+
+        await expect(nameOf(type)).resolves.toBe('Employee');
+      });
+    });
+
     it('returns null when no known issuer matches', async () => {
       seedIssuer(ISSUER, {
         'doctorid.sd.1': { format: 'dc+sd-jwt', credential_metadata: buildMetadataDisplay('x') },
