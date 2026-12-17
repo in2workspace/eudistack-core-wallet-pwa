@@ -961,6 +961,19 @@ describe('VcViewComponent', () => {
 
       expect(component.powerActions({} as any)).toEqual([]);
     });
+
+    it('does not take a list of objects for powers', () => {
+      const compliantCredentials = {
+        section: 's',
+        fields: [{ label: 'l', value: '', structured: [{ label: 'Digest SRI', value: 'x', entries: [{ label: 'ID', value: '1' }] }] }],
+      };
+      const powers = { section: 's', fields: [{ label: 'l', value: '', structured: [{ label: 'Onboarding (DOME)', value: 'Execute' }] }] };
+
+      expect(component.isObjectListSection(compliantCredentials)).toBe(true);
+      expect(component.isPowersSection(compliantCredentials)).toBe(false);
+      expect(component.isObjectListSection(powers)).toBe(false);
+      expect(component.isPowersSection(powers)).toBe(true);
+    });
   });
 
   describe('iconUrl', () => {
