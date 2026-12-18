@@ -306,6 +306,36 @@ describe('PasskeyPrfService', () => {
       expect(call.publicKey.hints).toEqual(WEBAUTHN_ASSERTION_HINTS);
     });
 
+    it('wipes the PRF output from memory after deriving the key', async () => {
+      storeSpy.getCredentialId.mockReturnValue(base64UrlEncode(new Uint8Array([1, 2, 3])));
+      const prfFirst = new Uint8Array(32).fill(7).buffer;
+      (navigator.credentials.get as jest.Mock).mockResolvedValue({
+        getClientExtensionResults: () => ({ prf: { results: { first: prfFirst } } }),
+      });
+      const validScalar = new Uint8Array(32);
+      validScalar[31] = 1;
+      (globalThis.crypto.subtle.importKey as jest.Mock).mockResolvedValue({});
+      (globalThis.crypto.subtle.deriveBits as jest.Mock).mockResolvedValue(validScalar.buffer);
+
+      await service.deriveSigningKey(new Uint8Array(32));
+
+      // The buffer the browser returned and the copy the key was derived from.
+      expect(Array.from(new Uint8Array(prfFirst))).toEqual(new Array(32).fill(0));
+      const imported = (globalThis.crypto.subtle.importKey as jest.Mock).mock.calls[0][1] as Uint8Array;
+      expect(Array.from(imported)).toEqual(new Array(32).fill(0));
+    });
+
+    it('wipes the PRF output even when the derivation fails', async () => {
+      storeSpy.getCredentialId.mockReturnValue(base64UrlEncode(new Uint8Array([1, 2, 3])));
+      const master = new Uint8Array(32).fill(7);
+      jest.spyOn(service as unknown as { evaluatePrf: () => Promise<Uint8Array> }, 'evaluatePrf').mockResolvedValue(master);
+      (globalThis.crypto.subtle.importKey as jest.Mock).mockRejectedValue(new Error('import failed'));
+
+      await expect(service.deriveSigningKey(new Uint8Array(32))).rejects.toThrow('import failed');
+
+      expect(Array.from(master)).toEqual(new Array(32).fill(0));
+    });
+
     it('should throw AppError if PRF results are missing', async () => {
         storeSpy.getCredentialId.mockReturnValue(base64UrlEncode(new Uint8Array([1, 2, 3])));
         (navigator.credentials.get as jest.Mock).mockResolvedValue({

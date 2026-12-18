@@ -28,9 +28,10 @@ import { CredentialDisplayService } from 'src/app/core/services/credential-displ
 import { CredentialTypeMap } from 'src/app/core/models/credential-type-map';
 import { CredentialVerificationService, VerificationCheck } from 'src/app/core/services/credential-verification.service';
 import { Router } from '@angular/router';
+import { IssuerSignatureService, IssuerSignatureStatus } from 'src/app/core/services/issuer-signature.service';
 
 export type ExpiryStatus = 'valid' | 'expiring-soon' | 'expired';
-export type CardStatusTone = 'verified' | 'expired' | 'revoked';
+export type CardStatusTone = 'verified' | 'unverified' | 'expired' | 'revoked';
 
 export interface PreviewField {
   label: string;
@@ -41,7 +42,8 @@ export interface VerificationRow {
   key: string;
   label: string;
   value: string;
-  status: 'idle' | 'checking' | 'passed' | 'failed';
+  /** 'unknown': the check could not be completed (never shown with a green tick). */
+  status: 'idle' | 'checking' | 'passed' | 'failed' | 'unknown';
 }
 
 const VERIFICATION_ROW_LABELS: Record<string, string> = {
@@ -80,6 +82,7 @@ export class VcViewComponent implements OnDestroy {
   private readonly verificationService = inject(CredentialVerificationService);
   private readonly router = inject(Router);
   private readonly credentialCache = inject(CredentialCacheService);
+  private readonly issuerSignature = inject(IssuerSignatureService);
   
   public credentialInput$ = input.required<VerifiableCredential>();
   public detailViewSections$ = signal<DisplaySection[]>([]);
@@ -124,7 +127,23 @@ export class VcViewComponent implements OnDestroy {
     () => LIFECYCLE_LABELS[this.credentialInput$().lifeCycleStatus]
   );
 
-  public readonly statusBadge = computed<{ label: string; tone: CardStatusTone }>(() => {
+  /** Issuer signature, checked when the card is shown; null while checking. */
+  public readonly issuerSignatureStatus = signal<IssuerSignatureStatus | null>(null);
+
+  private readonly _issuerSignatureEffect = effect(() => {
+    const cred = this.credentialInput$();
+    this.issuerSignatureStatus.set(null);
+    void this.issuerSignature.verifyCredential(cred)
+      .then((result) => result.status, (): IssuerSignatureStatus => 'unverifiable')
+      .then((status) => {
+        if (this.credentialInput$() !== cred) return;
+        this.issuerSignatureStatus.set(status);
+        this.cdr.markForCheck();
+      });
+  });
+
+  /** Revoked and expired come first; otherwise "verified" only for a valid signature by a trusted issuer. */
+  public readonly statusBadge = computed<{ label: string; tone: CardStatusTone } | null>(() => {
     const cred = this.credentialInput$();
     if (cred.lifeCycleStatus === 'REVOKED') {
       return { label: 'vc-view.badge-revoked', tone: 'revoked' };
@@ -132,7 +151,16 @@ export class VcViewComponent implements OnDestroy {
     if (cred.lifeCycleStatus === 'EXPIRED' || this.expiryStatus() === 'expired') {
       return { label: 'vc-view.badge-expired', tone: 'expired' };
     }
-    return { label: 'vc-view.badge-verified', tone: 'verified' };
+    switch (this.issuerSignatureStatus()) {
+      case null:
+        return null;
+      case 'trusted':
+        return { label: 'vc-view.badge-verified', tone: 'verified' };
+      case 'invalid':
+        return { label: 'vc-view.badge-signature-invalid', tone: 'revoked' };
+      default:
+        return { label: 'vc-view.badge-unverified', tone: 'unverified' };
+    }
   });
 
   public readonly previewFields = computed<PreviewField[]>(() => {
@@ -169,12 +197,26 @@ export class VcViewComponent implements OnDestroy {
       status: '',
     };
 
+    const lifeCycleOk = cred.lifeCycleStatus !== 'REVOKED'
+      && cred.lifeCycleStatus !== 'EXPIRED' && this.expiryStatus() !== 'expired';
+    const signature = this.issuerSignatureStatus();
+    const fallback = (key: string): VerificationRow['status'] => {
+      if (key !== 'issuer') return lifeCycleOk ? 'passed' : 'failed';
+      if (signature === null) return 'idle';
+      if (signature === 'trusted') return 'passed';
+      return signature === 'invalid' ? 'failed' : 'unknown';
+    };
+    const fromCheck = (status: VerificationCheck['status'] | undefined): VerificationRow['status'] | undefined => {
+      if (status === undefined) return undefined;
+      if (status === 'error') return 'unknown';
+      return status === 'pending' ? 'idle' : status;
+    };
+
     return Object.keys(VERIFICATION_ROW_LABELS).map(key => ({
       key,
       label: VERIFICATION_ROW_LABELS[key],
       value: values[key],
-      status: (byKey.get(key) as VerificationRow['status'])
-        ?? (this.statusBadge().tone === 'verified' ? 'passed' : 'failed'),
+      status: fromCheck(byKey.get(key)) ?? fallback(key),
     }));
   }
 
@@ -366,17 +408,20 @@ export class VcViewComponent implements OnDestroy {
         }
       } else if (hasError) {
         this.verifyOverall = 'unknown';
-        this.credentialCache.markStatusUnchecked(credential.id);
         // A check could not be completed (e.g. status list unreachable) — never
         // reported as valid nor as a confirmed failure (fail-closed on uncertainty).
         // Delivered as a top notification, consistent with the rest of the app's
         // transient messages, instead of the in-modal result banner (used for
-        // confirmed outcomes only).
-        this.toastService.showInfoToastByTranslateLabel('verification.result-unknown', 5000, 'warning');
+        // confirmed outcomes only). The message says which check it was.
+        this.toastService.showInfoToastByTranslateLabel(this.unknownResultMessage(), 5000, 'warning');
       } else {
         this.verifyOverall = 'valid';
       }
-      if (!hasError) {
+      // "Last known status" only applies when the status list did not answer.
+      const statusCheck = this.verificationChecks.find(c => c.key === 'status');
+      if (statusCheck?.status === 'error' && statusCheck.detail === 'verification.detail-check-error') {
+        this.credentialCache.markStatusUnchecked(credential.id);
+      } else {
         this.credentialCache.clearStatusUnchecked(credential.id);
       }
     } catch {
@@ -389,6 +434,13 @@ export class VcViewComponent implements OnDestroy {
     this.startVerifyResultTimer();
     this.startVerifyCooldown();
     this.cdr.markForCheck();
+  }
+
+  private unknownResultMessage(): string {
+    const errored = (key: string) => this.verificationChecks.find(c => c.key === key && c.status === 'error');
+    if (errored('issuer')) return 'verification.result-issuer-unverified';
+    if (errored('status')?.detail === 'verification.detail-no-status-list') return 'verification.result-no-status-list';
+    return 'verification.result-unknown';
   }
 
   private startVerifyResultTimer(): void {

@@ -6,6 +6,7 @@ import { Theme } from '../models/theme.model';
 import { ColorService } from '../../shared/services/color-service.service';
 import { StorageService } from '../../shared/services/storage.service';
 import { FALLBACK_TENANT } from '../constants/tenants.constants';
+import { defaultTheme } from '../constants/default-theme.constants';
 import { TenantService } from './tenant.service';
 import { EnvironmentService } from './environment.service';
 
@@ -39,26 +40,41 @@ export class ThemeService {
     }
   }
 
+  /** Tenant theme, else the fallback tenant's, else the built-in one. Never rejects. */
   private async loadTheme(): Promise<void> {
-    await this.tenantService.resolve();
-    const tenant = this.tenantService.tenant() ?? FALLBACK_TENANT;
-    const assetsBase = `/assets/tenants/${tenant}`;
-    let theme: Theme;
-    try {
-      theme = await firstValueFrom(this.http.get<Theme>(`${assetsBase}/theme.json`));
-    } catch {
-      const fallbackBase = `/assets/tenants/${FALLBACK_TENANT}`;
-      theme = await firstValueFrom(this.http.get<Theme>(`${fallbackBase}/theme.json`));
-      this.rewriteAssetPaths(theme, fallbackBase);
-      this.theme$.next(theme);
-      this.applyTheme(theme);
-      await this.setupI18n(theme);
-      return;
-    }
-    this.rewriteAssetPaths(theme, assetsBase);
+    const tenant = await this.resolveTenant();
+    const theme =
+      (await this.fetchTheme(`/assets/tenants/${tenant}`)) ??
+      (await this.fetchTheme(`/assets/tenants/${FALLBACK_TENANT}`)) ??
+      defaultTheme();
     this.theme$.next(theme);
     this.applyTheme(theme);
     await this.setupI18n(theme);
+  }
+
+  private async resolveTenant(): Promise<string> {
+    try {
+      await this.tenantService.resolve();
+      return this.tenantService.tenant() ?? FALLBACK_TENANT;
+    } catch {
+      return FALLBACK_TENANT;
+    }
+  }
+
+  /** The theme under `assetsBase`, or null when it cannot be loaded or has no branding. */
+  private async fetchTheme(assetsBase: string): Promise<Theme | null> {
+    let theme: Theme | null;
+    try {
+      theme = await firstValueFrom(this.http.get<Theme>(`${assetsBase}/theme.json`));
+    } catch {
+      return null;
+    }
+    if (!theme || typeof theme !== 'object' || !theme.branding || typeof theme.branding !== 'object') {
+      return null;
+    }
+    theme.content ??= defaultTheme().content;
+    this.rewriteAssetPaths(theme, assetsBase);
+    return theme;
   }
 
   /**
@@ -201,7 +217,8 @@ export class ThemeService {
    */
   /** Returns true if the value is a valid hex color (#RGB, #RRGGBB, #RRGGBBAA). */
   private isValidCssColor(value: string): boolean {
-    return /^#[0-9a-fA-F]{3,8}$/.test(value.trim());
+    // A theme.json missing a color must not abort the start-up.
+    return typeof value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value.trim());
   }
 
   private applyContextTokens(theme: Theme, root: HTMLElement): void {
@@ -238,7 +255,8 @@ export class ThemeService {
     this.translate.addLangs(theme.i18n.available);
     this.translate.setDefaultLang(theme.i18n.defaultLang);
 
-    const storedLang = await this.storageService.get('language');
+    // An unreadable stored preference falls back to the browser language instead of aborting the start-up.
+    const storedLang = await this.storageService.get('language').catch(() => null);
     if (storedLang && theme.i18n.available.includes(storedLang)) {
       this.translate.use(storedLang);
       return;

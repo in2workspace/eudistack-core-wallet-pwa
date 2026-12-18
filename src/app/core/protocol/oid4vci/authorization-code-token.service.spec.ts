@@ -73,12 +73,19 @@ function flushPromises(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-/** Simulates the authorize redirect: the SPA gets an opaque response whose `url` carries the final `?code=...` callback. */
-function flushAuthorizeRedirect(httpMock: HttpTestingController, code: string): void {
+/** Simulates the authorize redirect; echoes the request state by default. */
+function flushAuthorizeRedirect(
+  httpMock: HttpTestingController,
+  code: string,
+  extra: { state?: string; iss?: string } = {}
+): void {
   const authReq = httpMock.expectOne((req) => req.url.startsWith(AUTHZ_ENDPOINT));
+  const sentState = new URL(authReq.request.url).searchParams.get('state') ?? '';
+  const params = new URLSearchParams({ code, state: extra.state ?? sentState });
+  if (extra.iss) params.set('iss', extra.iss);
   authReq.event(new HttpResponse({
     status: 200,
-    url: `${environment.oid4vci_redirect_uri}?code=${code}&state=irrelevant`,
+    url: `${environment.oid4vci_redirect_uri}?${params.toString()}`,
   }));
 }
 
@@ -118,23 +125,15 @@ describe('AuthorizationCodeTokenService — haip profile', () => {
     expect(dpopServiceMock.issueProof).toHaveBeenCalledWith('POST', TOKEN_ENDPOINT);
   });
 
-  it('falls back to the token endpoint URL as PoP audience when metadata has no issuer', async () => {
+  it('never uses an endpoint URL as PoP audience: without a validated issuer it stops', async () => {
     const { service, httpMock, wiaServiceMock } = setup();
     const metadataWithoutIssuer: AuthorisationServerMetadata = { ...HAIP_METADATA, issuer: undefined };
 
-    const tokenPromise = service.getToken(OFFER, metadataWithoutIssuer, 'haip');
+    await expect(service.getToken(OFFER, metadataWithoutIssuer, 'haip'))
+      .rejects.toMatchObject({ translationKey: 'errors.invalid-auth-server-metadata' });
 
-    await flushPromises();
-    httpMock.expectOne(PAR_ENDPOINT).flush({ request_uri: 'urn:ietf:params:oauth:request_uri:abc', expires_in: 60 });
-    await flushPromises();
-    flushAuthorizeRedirect(httpMock, 'auth-code-123');
-    await flushPromises();
-    httpMock.expectOne(TOKEN_ENDPOINT).flush({ access_token: 'at-123', token_type: 'Bearer', expires_in: 300 });
-
-    await tokenPromise;
-
-    expect(wiaServiceMock.fetchAttestationHeaders).toHaveBeenNthCalledWith(1, PAR_ENDPOINT);
-    expect(wiaServiceMock.fetchAttestationHeaders).toHaveBeenNthCalledWith(2, TOKEN_ENDPOINT);
+    httpMock.expectNone(PAR_ENDPOINT);
+    expect(wiaServiceMock.fetchAttestationHeaders).not.toHaveBeenCalled();
   });
 
   it('does not attach attestation/DPoP headers to the token exchange for the plain (non-HAIP) profile', async () => {
@@ -156,5 +155,47 @@ describe('AuthorizationCodeTokenService — haip profile', () => {
 
     expect(wiaServiceMock.fetchAttestationHeaders).not.toHaveBeenCalled();
     expect(dpopServiceMock.issueProof).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthorizationCodeTokenService — authorization response checks', () => {
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  async function runPlainFlow(
+    metadata: AuthorisationServerMetadata,
+    extra: { state?: string; iss?: string }
+  ): Promise<unknown> {
+    const { service, httpMock } = setup();
+    const tokenPromise = service.getToken(OFFER, metadata, 'plain').catch((e: unknown) => e);
+    await flushPromises();
+    flushAuthorizeRedirect(httpMock, 'auth-code-1', extra);
+    await flushPromises();
+    const token = httpMock.match(TOKEN_ENDPOINT);
+    token.forEach((req) => req.flush({ access_token: 'at', token_type: 'Bearer', expires_in: 300 }));
+    return tokenPromise;
+  }
+
+  it('refuses a code whose state is not the one of the request', async () => {
+    const result = await runPlainFlow(PLAIN_METADATA, { state: 'forged-state' });
+
+    expect(result).toMatchObject({ translationKey: 'errors.authorization-failed' });
+  });
+
+  it('refuses a code issued by another authorization server (iss)', async () => {
+    const result = await runPlainFlow(PLAIN_METADATA, { iss: 'https://evil.example' });
+
+    expect(result).toMatchObject({ translationKey: 'errors.authorization-failed' });
+  });
+
+  it('requires iss when the server announces authorization_response_iss_parameter_supported', async () => {
+    const result = await runPlainFlow({ ...PLAIN_METADATA, authorizationResponseIssParameterSupported: true }, {});
+
+    expect(result).toMatchObject({ translationKey: 'errors.authorization-failed' });
+  });
+
+  it('accepts a matching state and iss', async () => {
+    const result = await runPlainFlow({ ...PLAIN_METADATA, authorizationResponseIssParameterSupported: true }, { iss: ISSUER });
+
+    expect(result).toMatchObject({ access_token: 'at' });
   });
 });

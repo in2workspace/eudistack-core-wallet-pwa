@@ -147,10 +147,14 @@ export class PasskeyPrfService {
     let resolve!: () => void;
     this.prfLock = new Promise<void>(r => { resolve = r; });
 
+    let master: Uint8Array | undefined;
     try {
-      const master = await this.evaluatePrf(credentialIdBytes, MASTER_SALT);
-      return deriveP256KeyFromBytes(master, salt, HKDF_INFO);
+      master = await this.evaluatePrf(credentialIdBytes, MASTER_SALT);
+      // `await` so the finally below runs only after the derivation has used `master`.
+      return await deriveP256KeyFromBytes(master, salt, HKDF_INFO);
     } finally {
+      // The PRF output (master secret) does not outlive the derivation.
+      master?.fill(0);
       this.prfLock = null;
       resolve();
     }
@@ -196,7 +200,11 @@ export class PasskeyPrfService {
       );
     }
 
-    return new Uint8Array(prfResults.first);
+    const prfOutput = toBytes(prfResults.first);
+    const copy = prfOutput.slice();
+    // Wipe the buffer the browser handed back; the caller zero-fills the copy.
+    prfOutput.fill(0);
+    return copy;
   }
 
   private async detectPrfSupport(): Promise<PrfSupportStatus> {
@@ -221,4 +229,11 @@ export class PasskeyPrfService {
       return 'unavailable';
     }
   }
+}
+
+/** A byte view over a PRF result (ArrayBuffer or view), sharing its memory so it can be wiped. */
+function toBytes(buffer: BufferSource): Uint8Array {
+  return ArrayBuffer.isView(buffer)
+    ? new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
+    : new Uint8Array(buffer);
 }

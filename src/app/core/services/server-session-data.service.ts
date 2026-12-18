@@ -82,13 +82,15 @@ export class ServerSessionDataService {
     }
   }
 
-  /** Drops the local attestations of a session that has ended. Never rejects. */
+  /** Drops the local attestations and activity history of a session that has ended. Never rejects. */
   async sessionEnded(): Promise<void> {
     // A synchronization still in flight would put the attestations of this session back in the store: its
     // answer is discarded, and the store is cleared only after the write it already started has finished.
     this.forgetPreviousSession();
     await this.walletService.whenSyncWritesSettled();
     await this.dropLocalCredentials();
+    // The activity history (counterparties, shared attributes) goes with the session too.
+    await this.activityService.forgetLocalHistory();
     this.credentialCache.clearSyncState();
   }
 

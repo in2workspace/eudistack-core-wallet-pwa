@@ -7,6 +7,13 @@ const SCOPE_TO_TYPE: Record<string, string> = {
   'learcredential.machine': 'learcredential.machine.w3c.3',
 };
 
+type ClaimPathSegment = DcqlClaimQuery['path'][number];
+
+/** OID4VP 1.0 writes "every element of the array" as null; earlier drafts used '*'. */
+function isWildcard(segment: ClaimPathSegment): boolean {
+  return segment === null || segment === '*';
+}
+
 export type CredentialLoadStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
 /**
@@ -211,16 +218,16 @@ export class CredentialCacheService {
     if (!claims || claims.length === 0) return true;
 
     const standaloneClaims: DcqlClaimQuery[] = [];
-    const groupsByArrayPath = new Map<string, { arrayPath: string[]; subClaims: { subPath: string[]; values?: unknown[] }[] }>();
+    const groupsByArrayPath = new Map<string, { arrayPath: ClaimPathSegment[]; subClaims: { subPath: ClaimPathSegment[]; values?: unknown[] }[] }>();
 
     for (const claim of claims) {
-      const wildcardIndex = claim.path.indexOf('*');
+      const wildcardIndex = claim.path.findIndex(isWildcard);
       if (wildcardIndex === -1) {
         standaloneClaims.push(claim);
         continue;
       }
       const arrayPath = claim.path.slice(0, wildcardIndex);
-      const key = arrayPath.join('.');
+      const key = JSON.stringify(arrayPath);
       if (!groupsByArrayPath.has(key)) groupsByArrayPath.set(key, { arrayPath, subClaims: [] });
       groupsByArrayPath.get(key)!.subClaims.push({
         subPath: claim.path.slice(wildcardIndex + 1),
@@ -245,13 +252,21 @@ export class CredentialCacheService {
   }
 
   /** Walks plain (non-wildcard) object-key segments down to a nested node. */
-  private resolvePlainPath(node: unknown, path: string[]): unknown {
+  private resolvePlainPath(node: unknown, path: ClaimPathSegment[]): unknown {
     let current = node;
     for (const segment of path) {
-      if (current === null || typeof current !== 'object') return undefined;
-      current = (current as Record<string, unknown>)[segment];
+      current = this.step(current, segment);
     }
     return current;
+  }
+
+  /** One key or array index down; a number only indexes an array (OID4VP 1.0 claims path). */
+  private step(node: unknown, segment: ClaimPathSegment): unknown {
+    if (node === null || typeof node !== 'object') return undefined;
+    if (typeof segment === 'number') {
+      return Array.isArray(node) && Number.isInteger(segment) && segment >= 0 ? node[segment] : undefined;
+    }
+    return (node as Record<string, unknown>)[segment as string];
   }
 
   /**
@@ -259,7 +274,7 @@ export class CredentialCacheService {
    * the array at this position satisfies the rest of the path" — required to
    * express constraints like "some entry in mandate.power[] has function=Onboarding".
    */
-  private matchesClaimPath(node: unknown, path: string[], values?: unknown[]): boolean {
+  private matchesClaimPath(node: unknown, path: ClaimPathSegment[], values?: unknown[]): boolean {
     if (path.length === 0) {
       if (!values || values.length === 0) return node !== undefined && node !== null;
       const candidates = Array.isArray(node) ? node : [node];
@@ -268,11 +283,11 @@ export class CredentialCacheService {
 
     const [segment, ...rest] = path;
 
-    if (segment === '*') {
+    if (isWildcard(segment)) {
       return Array.isArray(node) && node.some(item => this.matchesClaimPath(item, rest, values));
     }
 
     if (node === null || typeof node !== 'object') return false;
-    return this.matchesClaimPath((node as Record<string, unknown>)[segment], rest, values);
+    return this.matchesClaimPath(this.step(node, segment), rest, values);
   }
 }

@@ -12,4 +12,8 @@
   window["env"]["oid4vci_redirect_uri"] = "";
   window["env"]["wia"] = "${WIA}";
   window["env"]["wia_instance_key_jwk"] = '${WIA_INSTANCE_KEY_JWK}';
+  // OID4VP: comma-separated base64 DER certificates of the CAs trusted to identify verifiers.
+  window["env"]["verifier_trust_anchors"] = "${VERIFIER_TRUST_ANCHORS}";
+  window["env"]["issuer_trust_anchors"] = "${ISSUER_TRUST_ANCHORS}";
+  window["env"]["trusted_issuers"] = "${TRUSTED_ISSUERS}";
 })(this);

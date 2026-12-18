@@ -27,7 +27,10 @@
     "title": "Oferta de Credencial",
     "generate": "Crear Credencial",
     "ok-header": "Enhorabuena",
-    "vc-saved": "Credencial guardada"
+    "vc-saved": "Credencial guardada",
+    "consent-title": "¿Recibir una credencial?",
+    "consent-message": "Este emisor quiere emitirte una credencial. Continúa solo si lo reconoces y has pedido esta credencial.",
+    "consent-accept": "Continuar"
   },
   "credentials": {
     "title": "Mis atestaciones",
@@ -78,7 +81,8 @@
     "ok-msg": "Credencial agregada",
     "rejected-msg": "Oferta de credencial rechazada",
     "scan": "Escanear QR",
-    "install-hint": "Instala la app para una mejor experiencia"
+    "install-hint": "Instala la app para una mejor experiencia",
+    "dismiss-install-banner": "Cerrar aviso de instalación"
   },
   "language-selector": {
     "title": "Idioma",
@@ -310,7 +314,16 @@
     "credential-revoke-message": "La credencial proporcionada no es válida, ha sido revocada o no es válida para esta operación",
     "privacy-policy": "Política de privacidad",
     "tds": "TdS",
-    "official-site": "Sitio oficial"
+    "official-site": "Sitio oficial",
+    "send-to": "Se enviará a:",
+    "untrusted-verifier": "Este verificador no está en la lista de confianza del wallet. Comparte tus datos solo si reconoces el dominio.",
+    "sent-message": "Tus datos se han enviado a {{verifier}}. El resultado de la verificación aparece en su pantalla.",
+    "send-failed-message": "No se ha podido enviar la credencial al verificador y tus datos no se han compartido. Genera un código nuevo e inténtalo otra vez.",
+    "send-confirm-message": "Tus datos se enviarán a {{verifier}} ({{domain}}).",
+    "send-confirm-message-domain": "Tus datos se enviarán a {{domain}}.",
+    "shared-data-title": "Datos que se compartirán",
+    "shared-data-all": "El verificador no ha pedido datos concretos: se compartirá la credencial completa.",
+    "shared-data-rest": "El resto de datos de la credencial no se envía."
   },
   "vc-view": {
     "warning-header": "Credencial",
@@ -330,6 +343,8 @@
     "badge-verified": "Credencial verificada",
     "badge-expired": "Credencial caducada",
     "badge-revoked": "Credencial revocada",
+    "badge-unverified": "Emisor no verificado",
+    "badge-signature-invalid": "Firma no válida",
     "preview-name": "Nombre",
     "preview-issuer": "ID del emisor",
     "preview-status": "Estado",
@@ -451,6 +466,7 @@
     "key-storage-unavailable": "Este navegador no puede guardar claves de forma segura. No podrás activar ni usar credenciales en este dispositivo.",
     "key-storage-public-only": "Este navegador no puede guardar claves de forma segura. Puedes añadir credenciales, pero podrían dejar de funcionar al cerrar o recargar la app.",
     "credential-validation-failed": "No hemos podido validar la credencial. Inténtalo de nuevo.",
+    "credential-signature-invalid": "La firma de la credencial recibida no es válida, así que no se ha guardado. Contacta con el emisor.",
     "invalid-credentialOffer": "Esta oferta de credencial no es válida.",
     "invalid-issuerMetadata": "No hemos podido leer la información del emisor.",
     "cannot-download-auth-server-metadata": "No hemos podido conectarnos al servidor de autorización. Inténtalo de nuevo.",
@@ -519,7 +535,14 @@
     },
     "prf-unsupported": "Tu autenticador no soporta PRF. Este tenant requiere una passkey compatible con PRF para completar el proceso de activación. Utiliza otro dispositivo o contacta con tu administrador.",
     "passkey-key-mismatch": "Esta credencial no puede usarse con la passkey con la que has iniciado sesión. Inicia sesión con la passkey con la que la obtuviste o solicítala de nuevo.",
-    "credential-key-not-accepted": "No se ha podido guardar la credencial porque no está ligada a la clave de este dispositivo. Solicítala de nuevo."
+    "credential-key-not-accepted": "No se ha podido guardar la credencial porque no está ligada a la clave de este dispositivo. Solicítala de nuevo.",
+    "invalid-presentation-request": "La solicitud de presentación no es válida o ha caducado. Escanea de nuevo el código QR.",
+    "wia-not-configured": "Este wallet no tiene configurada su atestación (WIA), así que no puede solicitar credenciales. Contacta con soporte.",
+    "wia-invalid": "La atestación del wallet (WIA) configurada no es válida. Contacta con soporte.",
+    "authorization-failed": "No se pudo completar la autorización con el emisor. Inténtalo de nuevo.",
+    "par-failed": "No se pudo iniciar la autorización con el emisor. Inténtalo de nuevo.",
+    "nonce-failed": "No se pudo preparar la solicitud de la credencial. Inténtalo de nuevo.",
+    "operation-not-supported": "Esta operación no está disponible con este tipo de claves."
   },
   "activity": {
     "title": "Actividad",
@@ -609,6 +632,8 @@
     "result-revoked": "Credencial revocada",
     "result-expired": "Credencial caducada",
     "result-unknown": "Por un problema ajeno a esta aplicación no se ha podido comprobar el estado de revocación. Vuelve a intentarlo dentro de unos minutos.",
+    "result-issuer-unverified": "No se ha podido confirmar que esta credencial la haya emitido un emisor de confianza.",
+    "result-no-status-list": "El emisor no publica el estado de esta credencial, así que no se puede comprobar si está revocada.",
     "check-issuer": "Emisor",
     "check-issuance": "Fecha de emisión",
     "check-expiration": "Fecha de expiración",
@@ -617,6 +642,9 @@
     "detail-no-status-list": "Sin lista de estado",
     "detail-no-expiry": "Sin fecha de caducidad",
     "detail-check-error": "No se ha podido verificar",
+    "detail-signature-invalid": "La firma del emisor no es válida",
+    "detail-issuer-untrusted": "Emisor no incluido en la lista de confianza",
+    "detail-signature-unverifiable": "No se ha podido comprobar la firma del emisor",
     "card-title": "Verificación de la credencial",
     "row-issuance": "Fecha de emisión",
     "row-expiration": "Fecha de caducidad",

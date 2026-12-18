@@ -21,6 +21,7 @@ export class ProtocolCallbackPage implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  // replaceUrl: Back must not run the offer or the request again.
   ngOnInit(): void {
     this.route.queryParams
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -29,6 +30,7 @@ export class ProtocolCallbackPage implements OnInit {
         if (credentialOfferUri) {
           void this.router.navigate(['/tabs/credentials'], {
             queryParams: { credentialOfferUri },
+            replaceUrl: true,
           });
           return;
         }
@@ -37,11 +39,12 @@ export class ProtocolCallbackPage implements OnInit {
         if (authorizationRequest) {
           void this.router.navigate(['/tabs/credentials'], {
             queryParams: { authorizationRequest },
+            replaceUrl: true,
           });
           return;
         }
 
-        void this.router.navigate(['/tabs/credentials']);
+        void this.router.navigate(['/tabs/credentials'], { replaceUrl: true });
       });
   }
 }

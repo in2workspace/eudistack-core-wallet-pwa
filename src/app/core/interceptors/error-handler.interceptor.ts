@@ -15,12 +15,23 @@ import { UrlResolverService } from '../services/url-resolver.service';
 import { SessionExpiryMarkerService } from '../services/session-expiry-marker.service';
 import { AuthService } from '../services/auth.service';
 import { defaultHttpToTranslationKey } from '../../shared/helpers/http-error-message';
+import { isBackendUrl } from '../utils/backend-url.util';
 
 /** `PATCH .../api/v1/credentials/{id}/status` (see WalletService.updateCredentialStatus). */
 function isCredentialStatusUpdate(method: string, pathname: string): boolean {
   return method === 'PATCH'
     && pathname.includes(`${SERVER_PATH.CREDENTIALS}/`)
     && pathname.endsWith('/status');
+}
+
+/**
+ * `DELETE .../api/v1/credentials/{id}`: the page that deletes shows its own alert.
+ */
+function isCredentialDeletion(method: string, pathname: string): boolean {
+  if (method !== 'DELETE') return false;
+  const prefix = `${SERVER_PATH.CREDENTIALS}/`;
+  const at = pathname.indexOf(prefix);
+  return at >= 0 && !pathname.slice(at + prefix.length).includes('/');
 }
 
 @Injectable()
@@ -55,7 +66,8 @@ export class HttpErrorInterceptor implements HttpInterceptor {
         // Normalize URL to ensure request params are not included in the conditionals below
         const urlObj = new URL(request.url, window.location.origin);
         const href = urlObj.href;
-        const isOwnBackend = href.startsWith(this.urlResolver.serverUrl());
+        // Parsed origin + path boundary, not a string prefix.
+        const isOwnBackend = isBackendUrl(href, this.urlResolver.serverUrl());
         const pathname = urlObj.pathname;
 
         let errMessage =
@@ -115,7 +127,9 @@ export class HttpErrorInterceptor implements HttpInterceptor {
           // treat them as best-effort (local cache stays authoritative), so a failure
           // here must not pop a generic modal over an operation that succeeded (W-10).
           pathname.endsWith(SERVER_PATH.ACTIVITY) ||
-          isCredentialStatusUpdate(request.method, pathname);
+          isCredentialStatusUpdate(request.method, pathname) ||
+          // The caller reports a failed deletion itself.
+          isCredentialDeletion(request.method, pathname);
 
         if (shouldHandleSilently) {
           this.logHandledSilentlyErrorMsg(errMessage);

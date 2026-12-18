@@ -66,4 +66,37 @@ describe('CredentialIssuerMetadataService', () => {
     ).rejects.toBeInstanceOf(Oid4vciError);
     expect(fetchTextFromUrl).not.toHaveBeenCalled();
   });
+
+  describe('the metadata must belong to the issuer of the offer', () => {
+    it('refuses metadata that names another issuer', async () => {
+      const fetchTextFromUrl = jest.fn().mockReturnValue(of('{"credential_issuer":"https://evil.example"}'));
+      const service = setup(fetchTextFromUrl);
+
+      await expect(
+        service.getCredentialIssuerMetadataFromCredentialOffer(buildCredentialOffer('https://issuer.example'))
+      ).rejects.toMatchObject({ translationKey: 'errors.invalid-issuerMetadata' });
+    });
+
+    it('refuses metadata without credential_issuer', async () => {
+      const fetchTextFromUrl = jest.fn().mockReturnValue(of('{"credential_endpoint":"https://issuer.example/credential"}'));
+      const service = setup(fetchTextFromUrl);
+
+      await expect(
+        service.getCredentialIssuerMetadataFromCredentialOffer(buildCredentialOffer('https://issuer.example'))
+      ).rejects.toBeInstanceOf(Oid4vciError);
+    });
+
+    it('does not let raw JSON keys overwrite the normalized fields', async () => {
+      const fetchTextFromUrl = jest.fn().mockReturnValue(of(JSON.stringify({
+        credential_issuer: 'https://issuer.example',
+        credential_endpoint: 'https://issuer.example/credential',
+        credentialEndpoint: 'https://evil.example/credential',
+      })));
+      const service = setup(fetchTextFromUrl);
+
+      const metadata = await service.getCredentialIssuerMetadataFromCredentialOffer(buildCredentialOffer('https://issuer.example'));
+
+      expect(metadata.credentialEndpoint).toBe('https://issuer.example/credential');
+    });
+  });
 });

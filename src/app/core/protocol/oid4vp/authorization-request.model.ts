@@ -9,6 +9,8 @@ export interface AuthorizationRequestOID4VP {
   responseUri: string;
   dcqlQuery?: DcqlQuery;
   clientMetadata?: ClientMetadata;
+  /** True when the verifier's certificate chain ends in a configured trust anchor. */
+  verifierTrusted?: boolean;
 }
 
 export interface ClientMetadata {
@@ -30,9 +32,13 @@ export interface DcqlCredentialQuery {
   format: string;
   meta?: Record<string, unknown>;
   claims?: DcqlClaimQuery[];
+  /** Alternative combinations of claim ids, most preferred first (DCQL). */
+  claim_sets?: string[][];
 }
 
 export interface DcqlClaimQuery {
-  path: string[];
+  id?: string;
+  /** Keys, array indexes, and null (OID4VP 1.0) or '*' for "every element of the array". */
+  path: (string | number | null)[];
   values?: unknown[];
 }

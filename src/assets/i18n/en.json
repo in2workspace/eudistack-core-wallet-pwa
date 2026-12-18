@@ -40,7 +40,10 @@
     "title": "Credential Offer",
     "generate": "Create Credential",
     "ok-header": "Congratulations",
-    "vc-saved": "Credential saved"
+    "vc-saved": "Credential saved",
+    "consent-title": "Receive a credential?",
+    "consent-message": "This issuer wants to issue you a credential. Continue only if you recognise it and asked for this credential.",
+    "consent-accept": "Continue"
   },
   "credentials": {
     "title": "My attestations",
@@ -91,7 +94,8 @@
     "ok-msg": "Credential added",
     "rejected-msg": "Credential offer rejected",
     "scan": "Scan QR",
-    "install-hint": "Install the app for a better experience"
+    "install-hint": "Install the app for a better experience",
+    "dismiss-install-banner": "Dismiss install notice"
   },
   "ui-translation": {
     "title": "Can't find your language?",
@@ -323,7 +327,16 @@
     "close": "Close",
     "privacy-policy": "Privacy policy",
     "tds": "TdS",
-    "official-site": "Official site"
+    "official-site": "Official site",
+    "send-to": "Will be sent to:",
+    "untrusted-verifier": "This verifier is not in the wallet trust list. Only share your data if you recognise the domain.",
+    "sent-message": "Your data has been sent to {{verifier}}. The verification result is shown on their screen.",
+    "send-failed-message": "The credential could not be sent to the verifier and your data was not shared. Generate a new code and try again.",
+    "send-confirm-message": "Your data will be sent to {{verifier}} ({{domain}}).",
+    "send-confirm-message-domain": "Your data will be sent to {{domain}}.",
+    "shared-data-title": "Data that will be shared",
+    "shared-data-all": "The verifier did not ask for specific data: the whole credential will be shared.",
+    "shared-data-rest": "The rest of the credential's data is not sent."
   },
   "vc-view": {
     "warning-header": "Credential",
@@ -343,6 +356,8 @@
     "badge-verified": "Credential verified",
     "badge-expired": "Credential expired",
     "badge-revoked": "Credential revoked",
+    "badge-unverified": "Issuer not verified",
+    "badge-signature-invalid": "Invalid signature",
     "preview-name": "Name",
     "preview-issuer": "Issuer ID",
     "preview-status": "Status",
@@ -451,6 +466,7 @@
     "key-storage-unavailable": "This browser can’t securely store keys. You won’t be able to activate or use credentials on this device.",
     "key-storage-public-only": "This browser can’t securely store keys. You can add credentials, but they may stop working after you close or reload the app.",
     "credential-validation-failed": "We couldn’t validate the credential. Please try again.",
+    "credential-signature-invalid": "The signature of the credential received is not valid, so it has not been saved. Please contact the issuer.",
     "invalid-credentialOffer": "This credential offer isn’t valid.",
     "invalid-issuerMetadata": "We couldn’t read the issuer information.",
     "cannot-download-auth-server-metadata": "We couldn’t reach the authorization server. Please try again.",
@@ -519,7 +535,14 @@
     },
     "prf-unsupported": "Your authenticator does not support PRF. This tenant requires a PRF-compatible passkey to complete the onboarding process. Please use a different device or contact your administrator.",
     "passkey-key-mismatch": "This credential cannot be used with the passkey you signed in with. Sign in with the passkey you obtained it with, or request it again.",
-    "credential-key-not-accepted": "The credential could not be saved because it is not bound to the key of this device. Request it again."
+    "credential-key-not-accepted": "The credential could not be saved because it is not bound to the key of this device. Request it again.",
+    "invalid-presentation-request": "The presentation request is not valid or has expired. Scan the QR code again.",
+    "wia-not-configured": "This wallet has no attestation (WIA) configured, so it cannot request credentials. Contact support.",
+    "wia-invalid": "The wallet attestation (WIA) configured is not valid. Contact support.",
+    "authorization-failed": "Authorization with the issuer could not be completed. Please try again.",
+    "par-failed": "Authorization with the issuer could not be started. Please try again.",
+    "nonce-failed": "The credential request could not be prepared. Please try again.",
+    "operation-not-supported": "This operation is not available with this type of key."
   },
   "activity": {
     "title": "Activity",
@@ -609,6 +632,8 @@
     "result-revoked": "Credential revoked",
     "result-expired": "Credential expired",
     "result-unknown": "Due to a problem outside this app, we couldn't check the revocation status. Please try again in a few minutes.",
+    "result-issuer-unverified": "We couldn’t confirm that this credential was issued by a trusted issuer.",
+    "result-no-status-list": "The issuer does not publish the status of this credential, so we can’t check whether it has been revoked.",
     "check-issuer": "Issuer",
     "check-issuance": "Issuance date",
     "check-expiration": "Expiration date",
@@ -617,6 +642,9 @@
     "detail-no-status-list": "No status list",
     "detail-no-expiry": "No expiry",
     "detail-check-error": "Could not be verified",
+    "detail-signature-invalid": "The issuer signature is not valid",
+    "detail-issuer-untrusted": "Issuer not in the trust list",
+    "detail-signature-unverifiable": "The issuer signature could not be checked",
     "card-title": "Credential Verification",
     "row-issuance": "Issuance date",
     "row-expiration": "Expiration date",

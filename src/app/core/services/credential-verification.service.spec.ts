@@ -1,12 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import * as pako from 'pako';
-import { CredentialVerificationService } from './credential-verification.service';
+import { CredentialVerificationService, STATUS_LIST_MAX_INFLATED_BYTES } from './credential-verification.service';
 import { VerifiableCredential } from '../models/verifiable-credential';
+import { IssuerSignatureService } from './issuer-signature.service';
 
 describe('CredentialVerificationService', () => {
   let service: CredentialVerificationService;
   let httpTestingController: HttpTestingController;
+  let issuerSignature: { verifyCredential: jest.Mock; verifyStatusList: jest.Mock };
 
   const STATUS_LIST_URL = 'https://issuer.example.com/status-list/1';
 
@@ -60,9 +62,16 @@ describe('CredentialVerificationService', () => {
   }
 
   beforeEach(() => {
+    issuerSignature = {
+      verifyCredential: jest.fn().mockResolvedValue({ status: 'trusted' }),
+      verifyStatusList: jest.fn().mockResolvedValue(true),
+    };
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
-      providers: [CredentialVerificationService],
+      providers: [
+        CredentialVerificationService,
+        { provide: IssuerSignatureService, useValue: issuerSignature },
+      ],
     });
     service = TestBed.inject(CredentialVerificationService);
     httpTestingController = TestBed.inject(HttpTestingController);
@@ -253,7 +262,7 @@ describe('CredentialVerificationService', () => {
       expect(result.detail).toBe('verification.detail-check-error');
     });
 
-    it('should return a "passed" check with the no-status-list detail when the credential has no status list', async () => {
+    it('reports a credential without status list as not checked, never "passed"', async () => {
       // Arrange
       const credential = buildCredential({ credentialStatus: undefined, lifeCycleStatus: 'VALID' });
 
@@ -261,8 +270,30 @@ describe('CredentialVerificationService', () => {
       const result = await service.runCheck('status', credential);
 
       // Assert
-      expect(result).toEqual({ key: 'status', status: 'passed', detail: 'verification.detail-no-status-list' });
+      expect(result).toEqual({ key: 'status', status: 'error', detail: 'verification.detail-no-status-list' });
       httpTestingController.expectNone(STATUS_LIST_URL);
+    });
+  });
+
+  describe('status list signature', () => {
+    it('does not trust a status list that is not signed by the issuer of the credential', async () => {
+      issuerSignature.verifyStatusList.mockResolvedValue(false);
+      const credential = buildCredential();
+
+      const resultPromise = service.isRevoked(credential);
+      httpTestingController.expectOne(STATUS_LIST_URL).flush(buildStatusListJwt(false));
+
+      await expect(resultPromise).resolves.toBe('unknown');
+      expect(issuerSignature.verifyStatusList).toHaveBeenCalledWith(expect.any(String), credential, STATUS_LIST_URL);
+    });
+
+    it('answers "unknown" when the index is past the end of a W3C bitstring', async () => {
+      const resultPromise = service.isRevoked(buildCredential({
+        credentialStatus: { ...buildCredential().credentialStatus, statusListIndex: '64' },
+      }));
+      httpTestingController.expectOne(STATUS_LIST_URL).flush(buildStatusListJwt(false));
+
+      await expect(resultPromise).resolves.toBe('unknown');
     });
   });
 
@@ -281,6 +312,20 @@ describe('CredentialVerificationService', () => {
       await expect(
         service.runCheck('issuer', buildCredential({ issuer: { id: 'did:key:abc' } }))
       ).resolves.toEqual({ key: 'issuer', status: 'passed', detail: 'did:key:abc' });
+    });
+
+    it('does not pass an issuer whose signature is forged, untrusted or cannot be checked', async () => {
+      issuerSignature.verifyCredential.mockResolvedValueOnce({ status: 'invalid' });
+      await expect(service.runCheck('issuer', buildCredential())).resolves.toEqual(
+        { key: 'issuer', status: 'failed', detail: 'verification.detail-signature-invalid' });
+
+      issuerSignature.verifyCredential.mockResolvedValueOnce({ status: 'untrusted' });
+      await expect(service.runCheck('issuer', buildCredential())).resolves.toEqual(
+        { key: 'issuer', status: 'error', detail: 'verification.detail-issuer-untrusted' });
+
+      issuerSignature.verifyCredential.mockResolvedValueOnce({ status: 'unverifiable' });
+      await expect(service.runCheck('issuer', buildCredential())).resolves.toEqual(
+        { key: 'issuer', status: 'error', detail: 'verification.detail-signature-unverifiable' });
     });
 
     it('fails when the issuer is absent or identifies nothing', async () => {
@@ -335,6 +380,92 @@ describe('CredentialVerificationService', () => {
       await expect(
         service.runCheck('expiration', buildCredential({ validUntil: 'not-a-date' }))
       ).resolves.toEqual({ key: 'expiration', status: 'failed' });
+    });
+  });
+  describe('IETF Token Status List', () => {
+    // Statuses are packed from the least significant bit of each byte. The draft's 1-bit example:
+    // statuses 1,0,0,1,1,1,0,1 for indexes 0..7 are the byte 0xB9.
+    function buildTokenStatusListJwt(bytes: number[], bits: number): string {
+      const lst = bytesToBase64Url(pako.deflate(new Uint8Array(bytes)));
+      const payload = { status_list: { bits, lst } };
+      return `${jsonToBase64Url({ alg: 'none' })}.${jsonToBase64Url(payload)}.`;
+    }
+
+    async function statusAt(index: number, bytes: number[], bits: number) {
+      const credential = buildCredential({
+        credentialStatus: { id: 's', type: 'TokenStatusList', statusPurpose: 'revocation', statusListIndex: String(index), statusListCredential: STATUS_LIST_URL },
+      });
+      const resultPromise = service.isRevoked(credential);
+      httpTestingController.expectOne(STATUS_LIST_URL).flush(buildTokenStatusListJwt(bytes, bits));
+      return resultPromise;
+    }
+
+    it.each([
+      // 2 and 5 are the indexes where reading from the most significant bit gives the opposite answer.
+      [0, 'revoked'],
+      [2, 'not-revoked'],
+      [5, 'revoked'],
+      [6, 'not-revoked'],
+    ])('reads 1-bit status %i from the least significant bit first (%s)', async (index, expected) => {
+      await expect(statusAt(index, [0xb9], 1)).resolves.toBe(expected);
+    });
+
+    it('reads 2-bit statuses the same way, and treats "suspended" (2) as revoked', async () => {
+      // index 0 = 0 (valid), index 1 = 2 (suspended): 0b0000_1000
+      await expect(statusAt(0, [0x08], 2)).resolves.toBe('not-revoked');
+      await expect(statusAt(1, [0x08], 2)).resolves.toBe('revoked');
+    });
+
+    it('answers "unknown" for an index past the end of the list, never "not revoked"', async () => {
+      await expect(statusAt(8, [0x00], 1)).resolves.toBe('unknown');
+    });
+
+    it('answers "unknown" for an unsupported status size', async () => {
+      await expect(statusAt(0, [0xff], 3)).resolves.toBe('unknown');
+    });
+  });
+  describe('status list decompression limit', () => {
+    function jwtWithEncodedList(compressed: Uint8Array): string {
+      const payload = { vc: { credentialSubject: { encodedList: 'u' + bytesToBase64Url(compressed) } } };
+      return `${jsonToBase64Url({ alg: 'none' })}.${jsonToBase64Url(payload)}.`;
+    }
+
+    // A few KB of deflate that inflate to just over the cap: a small decompression bomb.
+    const bomb = pako.deflate(new Uint8Array(STATUS_LIST_MAX_INFLATED_BYTES + 1));
+
+    it('answers "unknown" for a W3C bitstring that inflates past the cap, never "not revoked"', async () => {
+      const resultPromise = service.isRevoked(buildCredential());
+      httpTestingController.expectOne(STATUS_LIST_URL).flush(jwtWithEncodedList(bomb));
+      await expect(resultPromise).resolves.toBe('unknown');
+    });
+
+    it('answers "unknown" for a token status list that inflates past the cap', async () => {
+      const credential = buildCredential({
+        credentialStatus: { id: 's', type: 'TokenStatusList', statusPurpose: 'revocation', statusListIndex: '0', statusListCredential: STATUS_LIST_URL },
+      });
+      const payload = { status_list: { bits: 1, lst: bytesToBase64Url(bomb) } };
+      const resultPromise = service.isRevoked(credential);
+      httpTestingController.expectOne(STATUS_LIST_URL).flush(`${jsonToBase64Url({ alg: 'none' })}.${jsonToBase64Url(payload)}.`);
+      await expect(resultPromise).resolves.toBe('unknown');
+    });
+
+    it('keeps a credential already known REVOKED as revoked when its list is oversized', async () => {
+      const resultPromise = service.isRevoked(buildCredential({ lifeCycleStatus: 'REVOKED' }));
+      httpTestingController.expectOne(STATUS_LIST_URL).flush(jwtWithEncodedList(bomb));
+      await expect(resultPromise).resolves.toBe('revoked');
+    });
+
+    it('reads a list exactly at the cap', async () => {
+      const resultPromise = service.isRevoked(buildCredential());
+      httpTestingController.expectOne(STATUS_LIST_URL)
+        .flush(jwtWithEncodedList(pako.deflate(new Uint8Array(STATUS_LIST_MAX_INFLATED_BYTES))));
+      await expect(resultPromise).resolves.toBe('not-revoked');
+    });
+
+    it('answers "unknown" for a list that is not valid deflate data', async () => {
+      const resultPromise = service.isRevoked(buildCredential());
+      httpTestingController.expectOne(STATUS_LIST_URL).flush(jwtWithEncodedList(new Uint8Array([1, 2, 3, 4])));
+      await expect(resultPromise).resolves.toBe('unknown');
     });
   });
 });

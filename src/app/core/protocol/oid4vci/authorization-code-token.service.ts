@@ -12,6 +12,7 @@ import { Oid4vciError } from '../../models/error/Oid4vciError';
 import { wrapOid4vciHttpError } from 'src/app/shared/helpers/http-error-message';
 import { CONTENT_TYPE_URL_ENCODED_FORM } from 'src/app/core/constants/content-type.constants';
 import { environment } from 'src/environments/environment';
+import { isSameIdentifier } from './issuer-identifier.util';
 
 @Injectable({ providedIn: 'root' })
 export class AuthorizationCodeTokenService {
@@ -69,7 +70,7 @@ export class AuthorizationCodeTokenService {
     }
 
     const dpopProof = await this.dpopService.issueProof('POST', parEndpoint);
-    const attestation = await this.wiaService.fetchAttestationHeaders(params.metadata.issuer ?? parEndpoint);
+    const attestation = await this.wiaService.fetchAttestationHeaders(this.validatedIssuer(params.metadata));
 
     const parBody = new URLSearchParams();
     parBody.set('response_type', 'code');
@@ -181,6 +182,7 @@ export class AuthorizationCodeTokenService {
         });
       }
 
+      this.checkAuthorizationResponse(redirectParams, params.state, params.metadata);
       return code;
     } catch (e: unknown) {
       if (e instanceof Oid4vciError) throw e;
@@ -188,6 +190,36 @@ export class AuthorizationCodeTokenService {
         translationKey: 'errors.authorization-failed',
       });
     }
+  }
+
+  /** Checks `state` and, when the server announces it, `iss` (RFC 9207). */
+  private checkAuthorizationResponse(
+    redirectParams: URLSearchParams,
+    expectedState: string,
+    metadata: AuthorisationServerMetadata
+  ): void {
+    if (redirectParams.get('state') !== expectedState) {
+      throw new Oid4vciError('Authorization response state does not match the request', {
+        translationKey: 'errors.authorization-failed',
+      });
+    }
+    const iss = redirectParams.get('iss');
+    const issRequired = metadata.authorizationResponseIssParameterSupported === true;
+    if ((iss !== null || issRequired) && !isSameIdentifier(iss, metadata.issuer)) {
+      throw new Oid4vciError(`Authorization response comes from another server (${iss ?? 'no iss'})`, {
+        translationKey: 'errors.authorization-failed',
+      });
+    }
+  }
+
+  /** The PoP audience is the validated issuer of the authorization server, never an endpoint URL. */
+  private validatedIssuer(metadata: AuthorisationServerMetadata): string {
+    if (!metadata.issuer) {
+      throw new Oid4vciError('Authorization server metadata without issuer', {
+        translationKey: 'errors.invalid-auth-server-metadata',
+      });
+    }
+    return metadata.issuer;
   }
 
   private async exchangeCodeForToken(params: {
@@ -215,7 +247,7 @@ export class AuthorizationCodeTokenService {
 
     if (params.profile === 'haip') {
       const dpopProof = await this.dpopService.issueProof('POST', tokenEndpoint);
-      const attestation = await this.wiaService.fetchAttestationHeaders(params.metadata.issuer ?? tokenEndpoint);
+      const attestation = await this.wiaService.fetchAttestationHeaders(this.validatedIssuer(params.metadata));
       headers = headers
         .set('DPoP', dpopProof.jwt)
         .set('OAuth-Client-Attestation', attestation.wia)

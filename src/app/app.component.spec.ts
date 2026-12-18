@@ -187,7 +187,7 @@ describe('AppComponent', () => {
 
     (component as any).alertIncompatibleDevice();
 
-    expect(isIOSVersionLowerThanSpy).toHaveBeenCalledWith(14.3);
+    expect(isIOSVersionLowerThanSpy).toHaveBeenCalledWith(14, 3);
     expect(isNotSafariSpy).toHaveBeenCalled();
     expect(alertSpy).toHaveBeenCalledWith(
       'This application scanner is probably not supported on this device with this browser. If you have issues, use Safari browser.'

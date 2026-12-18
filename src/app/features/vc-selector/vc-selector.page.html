@@ -32,6 +32,15 @@
       <h2 class="header-title">{{ "vc-selector.presentation-request" | translate }}</h2>
       <p class="header-subtitle">{{ "vc-selector.select-instruction" | translate }}</p>
     }
+    <p class="response-domain" [attr.translate]="'no'">
+      {{ "vc-selector.send-to" | translate }} <strong>{{ responseDomain }}</strong>
+    </p>
+    @if (!verifierTrusted) {
+      <p class="untrusted-verifier" role="alert">
+        <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+        {{ "vc-selector.untrusted-verifier" | translate }}
+      </p>
+    }
     @if (credList.length > 1) {
       <p class="credential-count" [innerHTML]="('vc-selector.credentials-count' | translate) | highlightPlaceholder: '{{count}}' : credList.length : 'credential-count-value'"></p>
     }
@@ -50,22 +59,49 @@
     </div>
   </div>
 
-  <div class="credential-list" (animationend)="onEntranceAnimationEnd()">
-    @for (cred of credList; track cred) {
-      <div role="button" class="selectable-card" tabindex="0" (click)="sendCred(cred)" (keydown.enter)="sendCred(cred)" (keydown.space)="$event.preventDefault()" (keyup.space)="sendCred(cred)" [attr.aria-label]="'vc-selector.select-cred' | translate">
+  <div class="credential-list" role="radiogroup" [attr.aria-label]="'vc-selector.select-cred' | translate" (animationend)="onEntranceAnimationEnd()">
+    @for (cred of credList; track cred; let i = $index) {
+      <label class="selectable-card" [class.selected]="selectedIndex === i">
+        <input type="radio" class="sr-only" name="credential" [checked]="selectedIndex === i" (change)="selectCard(i)" />
         <app-vc-view [credentialInput$]="cred" [enableDetailView$]="false"></app-vc-view>
-        <div class="card-action-hint">
-          <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
-        </div>
-      </div>
+        @if (selectedIndex === i) {
+          <div class="card-selected-mark" aria-hidden="true">
+            <ion-icon name="checkmark-circle"></ion-icon>
+          </div>
+        }
+      </label>
     }
   </div>
+
+  @if (selectedIndex !== null) {
+    <section class="shared-data" aria-live="polite">
+      <h3 class="shared-data-title">{{ "vc-selector.shared-data-title" | translate }}</h3>
+      @if (sharesWholeCredential) {
+        <p class="shared-data-note">{{ "vc-selector.shared-data-all" | translate }}</p>
+      } @else {
+        <dl class="shared-data-list" [attr.translate]="'no'">
+          @for (field of sharedFields; track field.label) {
+            <div class="shared-data-row">
+              <dt>{{ field.label }}</dt>
+              <dd>{{ field.value }}</dd>
+            </div>
+          }
+        </dl>
+        <p class="shared-data-note">{{ "vc-selector.shared-data-rest" | translate }}</p>
+      }
+    </section>
+  }
 </ion-content>
 
 <ion-footer [translucent]="false">
   <ion-toolbar>
-    <ion-button expand="block" fill="outline" color="medium" (click)="goBack()" class="cancel-button">
-      {{ "vc-selector.cancel" | translate }}
-    </ion-button>
+    <div class="footer-actions">
+      <ion-button expand="block" fill="outline" color="medium" (click)="goBack()" class="cancel-button">
+        {{ "vc-selector.cancel" | translate }}
+      </ion-button>
+      <ion-button expand="block" (click)="sendSelected()" [disabled]="selectedIndex === null || sending()" class="send-button">
+        {{ "vc-selector.send-cred" | translate }}
+      </ion-button>
+    </div>
   </ion-toolbar>
 </ion-footer>

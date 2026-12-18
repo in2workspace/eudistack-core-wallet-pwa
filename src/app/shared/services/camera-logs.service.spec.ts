@@ -19,7 +19,8 @@ describe('CameraLogsService', () => {
   beforeEach(() => {
     storageServiceMock = {
       get: jest.fn(),
-      set: jest.fn()
+      set: jest.fn(),
+      remove: jest.fn().mockResolvedValue(undefined)
     };
 
     const translateServiceMock = {
@@ -76,6 +77,49 @@ describe('CameraLogsService', () => {
       await service.fetchCameraLogs();
       expect(consoleErrorSpy).toHaveBeenCalledWith('Error fetching logs:', expect.any(Error));
       consoleErrorSpy.mockRestore();
+    });
+  });
+
+  describe('a corrupted or unreadable log', () => {
+    beforeEach(() => jest.spyOn(console, 'error').mockImplementation());
+    afterEach(() => jest.restoreAllMocks());
+
+    it('starts with an empty list and drops the corrupted value, without logging into it', async () => {
+      storageServiceMock.get.mockResolvedValue('{not json');
+      const addSpy = jest.spyOn(service, 'addCameraLog');
+
+      await service.fetchCameraLogs();
+
+      expect(service['cameraLogs']).toEqual([]);
+      expect(storageServiceMock.remove).toHaveBeenCalledWith(LOGS_PREFIX);
+      expect(addSpy).not.toHaveBeenCalled();
+    });
+
+    it('treats a stored value that is not a list as corrupted', async () => {
+      storageServiceMock.get.mockResolvedValue('{"a":1}');
+
+      await expect(service.getCameraLogs()).resolves.toEqual([]);
+      expect(storageServiceMock.remove).toHaveBeenCalledWith(LOGS_PREFIX);
+    });
+
+    it('starts with an empty list when the storage cannot be read, and keeps the stored value', async () => {
+      storageServiceMock.get.mockRejectedValue(new Error('Database not created'));
+
+      await expect(service.getCameraLogs()).resolves.toEqual([]);
+      expect(storageServiceMock.remove).not.toHaveBeenCalled();
+      expect(storageServiceMock.set).not.toHaveBeenCalled();
+    });
+
+    it('adds a log over a corrupted value: reads once and stores only the new log', async () => {
+      storageServiceMock.get.mockResolvedValue('{not json');
+      storageServiceMock.set.mockResolvedValue(undefined);
+
+      await service.addCameraLog(new Error('New error'), 'scanError');
+
+      expect(storageServiceMock.get).toHaveBeenCalledTimes(1);
+      const stored = JSON.parse(storageServiceMock.set.mock.calls[0][1]);
+      expect(stored).toHaveLength(1);
+      expect(stored[0].message).toBe('New error');
     });
   });
 

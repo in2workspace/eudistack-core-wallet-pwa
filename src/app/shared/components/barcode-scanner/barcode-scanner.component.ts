@@ -33,6 +33,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { IonicModule } from '@ionic/angular';
 import { requestHighResolutionScannerStream } from './scanner-resolution';
+import { interceptScannerConsoleErrors } from './scanner-console-patch';
 
 // ! Since console.error is intercepted (to capture the error already caught by zxing), be careful to avoid recursion
 // ! (i.e., console.error should not be called within the execution flow of another console.error)
@@ -103,7 +104,7 @@ export class BarcodeScannerComponent implements OnInit {
   private readonly isActivatingScanner$ = toSignal(this.cameraService.activatingScannersList$);
   private readonly scanFailureSubject = new Subject<Error>();
   private readonly scanFailureDebounceDelay = 3000;
-  private originalConsoleError: undefined|((...data: any[]) => void);
+  private releaseConsolePatch: (() => void) | undefined;
 
   public scanSuccess$ = new BehaviorSubject<string>('');
   public destroy$ = new Subject<void>();
@@ -258,38 +259,33 @@ export class BarcodeScannerComponent implements OnInit {
   }
 
 
-  public modifyConsoleErrorToHandleScannerErrors(): void{
-    //Redefine console.error to capture the errors that were previously captured by zxing-scanner
-    this.originalConsoleError = console.error;
-    console.error = (message?: string, ...optionalParams: any[]) => {
-      if(message === "@zxing/ngx-scanner"){
-        console.warn('Logging library error');
-        const logMessage = formatLogMessage(message, optionalParams);
-        const err = {...new Error(logMessage), name: optionalParams[1]};
-        const errorType = optionalParams[0] === 
-          "Can't get user media, this is not supported." ?
-          'noMediaError' :
-          'undefinedError';
-        this.cameraService.handleCameraErrors(err, errorType);
-        return;
-      }
-
-      if (this.originalConsoleError) {
-        this.originalConsoleError(message, ...optionalParams);
-      }
-      
-     };
+  /** Listens to the scanner library's console errors through a shared, reference-counted patch. */
+  public modifyConsoleErrorToHandleScannerErrors(): void {
+    this.releaseConsolePatch?.();
+    this.releaseConsolePatch = interceptScannerConsoleErrors(
+      (message, optionalParams) => this.handleScannerLibraryError(message, optionalParams)
+    );
   }
 
-  public restoreOriginalConsoleError(): void{
-    if(this.originalConsoleError){
-      console.error = this.originalConsoleError;
-    }
+  public restoreOriginalConsoleError(): void {
+    this.releaseConsolePatch?.();
+    this.releaseConsolePatch = undefined;
+  }
+
+  private handleScannerLibraryError(message: string, optionalParams: unknown[]): void {
+    console.warn('Logging library error');
+    // A real Error, so its message is kept (spreading an Error copies neither message nor name).
+    const err = new Error(formatLogMessage(message, optionalParams));
+    err.name = typeof optionalParams[1] === 'string' ? optionalParams[1] : 'Error';
+    const errorType = optionalParams[0] === "Can't get user media, this is not supported." ?
+      'noMediaError' :
+      'undefinedError';
+    this.cameraService.handleCameraErrors(err, errorType);
   }
 
 }
 
-export function formatLogMessage(message: any, optionalParams: any[]): string {
+export function formatLogMessage(message: unknown, optionalParams: unknown[]): string {
   const optionalParam1 = optionalParams.length > 0 ? optionalParams[0] : '';
   const optionalParam2 = optionalParams.length > 1 ? optionalParams[1] : '';
   return `${String(message)}. ${String(optionalParam1)} ${String(optionalParam2)}`;

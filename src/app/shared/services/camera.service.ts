@@ -272,16 +272,17 @@ public async getCameraFromAvailables(): Promise<MediaDeviceInfo|'NO_CAMERA_AVAIL
       .subscribe();
   }
   
-  public isIOSVersionLowerThan(version: number): boolean {
-    const regex = /OS (\d+)_/;
-    const match = regex.exec(navigator.userAgent);
-    if (match) {
-      const iosVersion = parseInt(match[1], 10);
-      return iosVersion < version;
+  /** Compares major and minor (`OS 14_2` is lower than 14.3, `OS 14_8` is not). */
+  public isIOSVersionLowerThan(major: number, minor = 0): boolean {
+    const match = /OS (\d+)(?:_(\d+))?/.exec(navigator.userAgent);
+    if (!match) {
+      return false;
     }
-    return false;
+    const iosMajor = Number.parseInt(match[1], 10);
+    const iosMinor = match[2] ? Number.parseInt(match[2], 10) : 0;
+    return iosMajor < major || (iosMajor === major && iosMinor < minor);
   }
-  
+
   public isNotSafari(): boolean {
     const ua = navigator.userAgent;
     const isSafari = /^((?!chrome|android).)*safari/i.test(ua);

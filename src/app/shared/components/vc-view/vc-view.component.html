@@ -5,10 +5,12 @@
   <div class="card-header">
     <h2 class="card-title" [attr.translate]="'no'">{{ displayName() || credentialType }}</h2>
 
-    <span class="card-badge" [class]="'card-badge--' + statusBadge().tone">
-      <ion-icon [name]="statusBadge().tone === 'verified' ? 'checkmark-circle' : 'warning'" aria-hidden="true"></ion-icon>
-      {{ statusBadge().label | translate }}
-    </span>
+    @if (statusBadge(); as badge) {
+      <span class="card-badge" [class]="'card-badge--' + badge.tone">
+        <ion-icon [name]="badge.tone === 'verified' ? 'checkmark-circle' : 'warning'" aria-hidden="true"></ion-icon>
+        {{ badge.label | translate }}
+      </span>
+    }
   </div>
 
   <dl class="card-preview">
@@ -124,10 +126,12 @@
         <div class="verify-card__inner">
           <h3 class="verify-card__title">{{ "verification.card-title" | translate }}</h3>
 
-          <span class="card-badge" [class]="'card-badge--' + statusBadge().tone">
-            <ion-icon [name]="statusBadge().tone === 'verified' ? 'checkmark-circle' : 'warning'" aria-hidden="true"></ion-icon>
-            {{ statusBadge().label | translate }}
-          </span>
+          @if (statusBadge(); as badge) {
+            <span class="card-badge" [class]="'card-badge--' + badge.tone">
+              <ion-icon [name]="badge.tone === 'verified' ? 'checkmark-circle' : 'warning'" aria-hidden="true"></ion-icon>
+              {{ badge.label | translate }}
+            </span>
+          }
 
           @if (statusUnchecked()) {
             <output class="verify-card__unchecked">
@@ -141,7 +145,8 @@
                 <ion-icon
                   class="verify-rows__icon"
                   [class.verify-rows__icon--failed]="row.status === 'failed'"
-                  [name]="row.status === 'failed' ? 'warning' : 'checkmark-circle'"
+                  [class.verify-rows__icon--unknown]="row.status === 'unknown' || row.status === 'idle'"
+                  [name]="row.status === 'failed' ? 'warning' : row.status === 'unknown' ? 'help-circle' : 'checkmark-circle'"
                   aria-hidden="true"
                 ></ion-icon>
                 <div class="verify-rows__text">

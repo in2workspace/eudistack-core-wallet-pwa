@@ -1,11 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { HttpClientTestingModule, HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { ThemeService } from './theme.service';
 import { ColorService } from '../../shared/services/color-service.service';
 import { StorageService } from '../../shared/services/storage.service';
 import { Theme } from '../models/theme.model';
 import { EnvironmentService } from './environment.service';
+import { TenantService } from './tenant.service';
+import { FALLBACK_TENANT } from '../constants/tenants.constants';
+import { defaultTheme } from '../constants/default-theme.constants';
 
 class ColorServiceMock {
   applyCustomColors = jest.fn();
@@ -362,5 +366,108 @@ describe('ThemeService environment label', () => {
     expect(manifest.name).toBe('EUDI Wallet (DEV)');
     expect(manifest.short_name).toBe('Wallet DEV');
     expect(document.querySelector("meta[name='apple-mobile-web-app-title']")).toBeNull();
+  });
+});
+
+describe('ThemeService loading fallbacks', () => {
+  let service: ThemeService;
+  let httpMock: HttpTestingController;
+  let tenantService: { resolve: jest.Mock; tenant: jest.Mock };
+  let storage: StorageServiceMock;
+
+  const tenantTheme = buildTheme({ name: 'Tenant' });
+
+  beforeEach(() => {
+    tenantService = { resolve: jest.fn().mockResolvedValue(undefined), tenant: jest.fn().mockReturnValue('dome') };
+    storage = new StorageServiceMock();
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        ThemeService,
+        { provide: ColorService, useClass: ColorServiceMock },
+        { provide: StorageService, useValue: storage },
+        { provide: TenantService, useValue: tenantService },
+      ],
+    });
+    service = TestBed.inject(ThemeService);
+    httpMock = TestBed.inject(HttpTestingController);
+    // JSDOM has no object URLs; the manifest is not what these tests check.
+    Object.defineProperty(URL, 'createObjectURL', { value: jest.fn(() => 'blob:manifest'), configurable: true, writable: true });
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    TestBed.resetTestingModule();
+  });
+
+  /** Lets the pending awaits reach the next HTTP request. */
+  const settle = () => new Promise(resolve => setTimeout(resolve));
+
+  const failRequest = (url: string) =>
+    httpMock.expectOne(url).flush('missing', { status: 404, statusText: 'Not Found' });
+
+  it('uses the tenant theme when it loads', async () => {
+    const loading = service.load();
+    await settle();
+    httpMock.expectOne('/assets/tenants/dome/theme.json').flush(tenantTheme);
+    await loading;
+
+    expect(service.snapshot?.branding.name).toBe('Tenant');
+  });
+
+  it('falls back to the fallback tenant theme when the tenant one is missing', async () => {
+    const loading = service.load();
+    await settle();
+    failRequest('/assets/tenants/dome/theme.json');
+    await settle();
+    httpMock.expectOne(`/assets/tenants/${FALLBACK_TENANT}/theme.json`).flush(buildTheme({ name: 'Fallback' }));
+    await loading;
+
+    expect(service.snapshot?.branding.name).toBe('Fallback');
+  });
+
+  it('starts with the built-in theme when both theme files are missing, instead of rejecting', async () => {
+    const loading = service.load();
+    await settle();
+    failRequest('/assets/tenants/dome/theme.json');
+    await settle();
+    failRequest(`/assets/tenants/${FALLBACK_TENANT}/theme.json`);
+
+    await expect(loading).resolves.toBeUndefined();
+    expect(service.snapshot).toEqual(defaultTheme());
+  });
+
+  it('treats a theme without branding as missing', async () => {
+    const loading = service.load();
+    await settle();
+    httpMock.expectOne('/assets/tenants/dome/theme.json').flush({ content: { links: [] } });
+    await settle();
+    failRequest(`/assets/tenants/${FALLBACK_TENANT}/theme.json`);
+    await loading;
+
+    expect(service.snapshot?.branding.name).toBe(defaultTheme().branding.name);
+  });
+
+  it('uses the fallback tenant when the tenant cannot be resolved', async () => {
+    tenantService.resolve.mockRejectedValue(new Error('custom-domain.json unavailable'));
+
+    const loading = service.load();
+    await settle();
+    httpMock.expectOne(`/assets/tenants/${FALLBACK_TENANT}/theme.json`).flush(tenantTheme);
+    await loading;
+
+    expect(service.snapshot?.branding.name).toBe('Tenant');
+  });
+
+  it('does not abort when the stored language cannot be read', async () => {
+    storage.get.mockRejectedValue(new Error('Database not created'));
+
+    const loading = service.load();
+    await settle();
+    httpMock.expectOne('/assets/tenants/dome/theme.json').flush(tenantTheme);
+
+    await expect(loading).resolves.toBeUndefined();
   });
 });

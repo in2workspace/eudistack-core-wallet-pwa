@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ActivityService } from './activity.service';
 import { StorageService } from '../../shared/services/storage.service';
 import { WalletDiscoveryService } from './wallet-discovery.service';
@@ -302,6 +302,37 @@ describe('ActivityService (EUD-137)', () => {
       ).resolves.toBeUndefined();
 
       expect(storageMock.set).toHaveBeenCalled();
+    });
+
+
+    it('forgetLocalHistory() drops the local copy', async () => {
+      const { service, storageMock } = setup('server');
+      await storageMock.set(STORAGE_KEY, JSON.stringify([SERVER_ENTRY]));
+
+      await service.forgetLocalHistory();
+
+      expect(storageMock.__getRaw(STORAGE_KEY)).toBeUndefined();
+    });
+
+    it('forgetLocalHistory() never rejects', async () => {
+      const { service, storageMock } = setup('server');
+      storageMock.remove.mockRejectedValueOnce(new Error('storage down'));
+
+      await expect(service.forgetLocalHistory()).resolves.toBeUndefined();
+    });
+
+    it('a sync answered after the history was dropped is not cached', async () => {
+      const { service, storageMock, serverGatewayMock } = setup('server');
+      const answer = new Subject<ActivityEntry[]>();
+      serverGatewayMock.list.mockReturnValueOnce(answer);
+
+      const sync = service.syncFromServer();
+      await service.forgetLocalHistory();
+      answer.next([SERVER_ENTRY]);
+      answer.complete();
+      await sync;
+
+      expect(storageMock.__getRaw(STORAGE_KEY)).toBeUndefined();
     });
   });
 });

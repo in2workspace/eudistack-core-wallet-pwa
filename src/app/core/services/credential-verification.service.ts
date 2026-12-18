@@ -4,6 +4,7 @@ import { firstValueFrom, timeout } from 'rxjs';
 import * as pako from 'pako';
 import dayjs from 'dayjs';
 import { VerifiableCredential } from '../models/verifiable-credential';
+import { IssuerSignatureService } from './issuer-signature.service';
 
 export type CheckStatus = 'pending' | 'checking' | 'passed' | 'failed' | 'error';
 
@@ -23,9 +24,16 @@ export type RevocationCheckResult = 'revoked' | 'not-revoked' | 'unknown';
 /** A status list that takes longer than this is treated as not answering. */
 export const STATUS_LIST_TIMEOUT_MS = 10_000;
 
+/** Largest inflated status list accepted (16 MiB, over 130 million 1-bit entries). */
+export const STATUS_LIST_MAX_INFLATED_BYTES = 16 * 1024 * 1024;
+
+/** Thrown from inside the inflater to stop it as soon as the output passes the cap. */
+class StatusListTooLargeError extends Error {}
+
 @Injectable({ providedIn: 'root' })
 export class CredentialVerificationService {
   private readonly http = inject(HttpClient);
+  private readonly issuerSignature = inject(IssuerSignatureService);
   private readonly statusListTimeoutMs = STATUS_LIST_TIMEOUT_MS;
 
   /** Returns the ordered list of check keys to run */
@@ -56,6 +64,10 @@ export class CredentialVerificationService {
       const jwt = await firstValueFrom(
         this.http.get(status.statusListCredential, { responseType: 'text' }).pipe(timeout(this.statusListTimeoutMs))
       );
+      // An unsigned or forged status list could mark any credential as valid (or revoked).
+      if (!(await this.issuerSignature.verifyStatusList(jwt, credential, status.statusListCredential))) {
+        return this.fallbackOnUncertainty(credential);
+      }
       const revoked = this.checkBitInStatusList(jwt, status.statusListIndex);
       if (revoked === null) {
         return this.fallbackOnUncertainty(credential);
@@ -82,16 +94,23 @@ export class CredentialVerificationService {
     }
   }
 
-  private checkIssuer(credential: VerifiableCredential): VerificationCheck {
+  /** Passes only for a valid signature made with a trusted key. */
+  private async checkIssuer(credential: VerifiableCredential): Promise<VerificationCheck> {
     const issuer = credential.issuer;
     if (!issuer || (!issuer.id && !issuer.organization)) {
       return { key: 'issuer', status: 'failed' };
     }
-    return {
-      key: 'issuer',
-      status: 'passed',
-      detail: issuer.organization || issuer.id,
-    };
+    const signature = await this.issuerSignature.verifyCredential(credential);
+    switch (signature.status) {
+      case 'trusted':
+        return { key: 'issuer', status: 'passed', detail: issuer.organization || issuer.id };
+      case 'invalid':
+        return { key: 'issuer', status: 'failed', detail: 'verification.detail-signature-invalid' };
+      case 'untrusted':
+        return { key: 'issuer', status: 'error', detail: 'verification.detail-issuer-untrusted' };
+      default:
+        return { key: 'issuer', status: 'error', detail: 'verification.detail-signature-unverifiable' };
+    }
   }
 
   private checkIssuanceDate(credential: VerifiableCredential): VerificationCheck {
@@ -136,12 +155,12 @@ export class CredentialVerificationService {
       return { key: 'status', status: 'failed', detail: 'verification.detail-revoked' };
     }
 
+    // No status list: reported as not checked.
     const hasStatusList = !!(credential.credentialStatus?.statusListCredential && credential.credentialStatus?.statusListIndex);
-    return {
-      key: 'status',
-      status: 'passed',
-      ...(!hasStatusList && { detail: 'verification.detail-no-status-list' }),
-    };
+    if (!hasStatusList) {
+      return { key: 'status', status: 'error', detail: 'verification.detail-no-status-list' };
+    }
+    return { key: 'status', status: 'passed' };
   }
 
   /** Returns null when the status can't be determined — never false on uncertainty. */
@@ -166,31 +185,49 @@ export class CredentialVerificationService {
       encodedList = encodedList.substring(1);
     }
 
-    const compressed = this.base64urlDecode(encodedList);
-    const rawBytes = pako.inflate(compressed);
+    const rawBytes = this.inflateBounded(this.base64urlDecode(encodedList));
+    if (!rawBytes) return null;
     return this.isBitSet(rawBytes, bitIndex);
   }
 
-  private checkTokenStatusList(lst: string, bitsPerStatus: number, index: number): boolean {
-    const compressed = this.base64urlDecode(lst);
-    const rawBytes = pako.inflate(compressed);
-
-    if (bitsPerStatus === 1) {
-      return this.isBitSet(rawBytes, index);
-    }
+  /** IETF Token Status List: LSB first for every `bits` size. Non-zero = revoked; null if out of range. */
+  private checkTokenStatusList(lst: string, bitsPerStatus: number, index: number): boolean | null {
+    if (![1, 2, 4, 8].includes(bitsPerStatus) || index < 0) return null;
+    const rawBytes = this.inflateBounded(this.base64urlDecode(lst));
+    if (!rawBytes) return null;
 
     const statusesPerByte = 8 / bitsPerStatus;
     const byteIndex = Math.floor(index / statusesPerByte);
-    const posInByte = index % statusesPerByte;
-    const shift = posInByte * bitsPerStatus;
-    const mask = ((1 << bitsPerStatus) - 1) << shift;
-    const statusValue = (rawBytes[byteIndex] & mask) >> shift;
+    if (byteIndex >= rawBytes.length) return null;
+    const shift = (index % statusesPerByte) * bitsPerStatus;
+    const statusValue = (rawBytes[byteIndex] >> shift) & ((1 << bitsPerStatus) - 1);
     return statusValue !== 0;
   }
 
-  private isBitSet(bytes: Uint8Array, bitIndex: number): boolean {
+  /** Inflates up to STATUS_LIST_MAX_INFLATED_BYTES; null if larger or corrupt. */
+  private inflateBounded(compressed: Uint8Array): Uint8Array | null {
+    const inflator = new pako.Inflate();
+    const keepChunk = inflator.onData.bind(inflator);
+    let inflatedBytes = 0;
+    inflator.onData = (chunk: pako.Data): void => {
+      inflatedBytes += (chunk as Uint8Array).length;
+      if (inflatedBytes > STATUS_LIST_MAX_INFLATED_BYTES) throw new StatusListTooLargeError();
+      keepChunk(chunk);
+    };
+    try {
+      inflator.push(compressed, true);
+    } catch (e: unknown) {
+      if (e instanceof StatusListTooLargeError) return null;
+      throw e;
+    }
+    if (inflator.err || !(inflator.result instanceof Uint8Array)) return null;
+    return inflator.result;
+  }
+
+  /** W3C Bitstring Status List: MSB first; null if out of range. */
+  private isBitSet(bytes: Uint8Array, bitIndex: number): boolean | null {
     const byteIndex = Math.floor(bitIndex / 8);
-    if (byteIndex >= bytes.length) return false;
+    if (bitIndex < 0 || byteIndex >= bytes.length) return null;
     const bitInByte = 7 - (bitIndex % 8);
     const mask = 1 << bitInByte;
     return (bytes[byteIndex] & mask) !== 0;

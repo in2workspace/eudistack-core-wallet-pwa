@@ -86,7 +86,8 @@ describe('PreAuthorizedTokenService', () => {
       expect.objectContaining({
         cssClass: 'tx-code-modal-wrapper',
         backdropDismiss: false,
-        componentProps: expect.objectContaining({ txCodeLength: 6, timeoutSeconds: 55 }),
+        // A legacy offer says nothing about the code, so its length is not assumed.
+        componentProps: expect.objectContaining({ txCodeLength: null, inputMode: 'numeric', timeoutSeconds: 55 }),
       })
     );
     expect(present).toHaveBeenCalledTimes(1);
@@ -116,4 +117,33 @@ describe('PreAuthorizedTokenService', () => {
     expect(postFromUrlForTextResponse).not.toHaveBeenCalled();
   });
 
+
+  describe('tx_code of the offer', () => {
+    const propsOf = (): Record<string, unknown> => create.mock.calls[0][0].componentProps;
+
+    it('passes the length, the input mode and the description of the issuer to the field', async () => {
+      await service.getPreAuthorizedToken(
+        offerWith({ preAuthorizedCode: 'c', txCode: { length: 4, inputMode: 'text', description: 'Code sent by SMS' } }),
+        METADATA
+      );
+
+      expect(propsOf()).toMatchObject({ txCodeLength: 4, inputMode: 'text', description: 'Code sent by SMS' });
+    });
+
+    it('keeps numeric input and the default description when the offer does not say', async () => {
+      await service.getPreAuthorizedToken(offerWith({ preAuthorizedCode: 'c', txCode: {} }), METADATA);
+
+      expect(propsOf()).toMatchObject({ txCodeLength: null, inputMode: 'numeric', description: 'confirmation.description' });
+    });
+
+    it('ignores a length that is not a positive integer and cuts a long description', async () => {
+      await service.getPreAuthorizedToken(
+        offerWith({ preAuthorizedCode: 'c', txCode: { length: -3, description: 'x'.repeat(400) } }),
+        METADATA
+      );
+
+      expect(propsOf()['txCodeLength']).toBeNull();
+      expect((propsOf()['description'] as string).length).toBe(300);
+    });
+  });
 });

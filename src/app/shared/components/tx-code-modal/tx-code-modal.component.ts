@@ -1,8 +1,10 @@
-import { Component, Input, ViewChild } from '@angular/core';
+import { Component, inject, Input, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule, ModalController } from '@ionic/angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { OtpInputComponent } from '../otp-input/otp-input.component';
+
+const MAX_BOXES = 8;
 
 @Component({
   selector: 'app-tx-code-modal',
@@ -15,22 +17,46 @@ import { OtpInputComponent } from '../otp-input/otp-input.component';
         <h2>{{ header }}</h2>
       </div>
 
-      <p class="tx-code-description" *ngIf="description">{{ description }}</p>
+      @if (description) {
+        <p class="tx-code-description">{{ description }}</p>
+      }
 
-      <app-otp-input
-        #txCodeRef
-        [length]="txCodeLength"
-        [autofocus]="true"
-        [error]="!!error"
-        (completed)="onCompleted($event)"
-        (changed)="onChanged($event)"
-      ></app-otp-input>
+      @if (usesBoxes) {
+        <app-otp-input
+          #txCodeRef
+          [length]="txCodeLength!"
+          [inputMode]="inputMode"
+          [autofocus]="true"
+          [error]="!!error"
+          (completed)="onCompleted($event)"
+          (changed)="onChanged($event)"
+        ></app-otp-input>
+      } @else {
+        <!-- A code of unknown or long length is typed in one field. -->
+        <input
+          class="tx-code-free-input"
+          type="text"
+          [attr.inputmode]="inputMode"
+          [attr.maxlength]="txCodeLength"
+          [attr.aria-label]="header"
+          [value]="code"
+          autocomplete="one-time-code"
+          autocapitalize="off"
+          spellcheck="false"
+          (input)="onFreeInput($event)"
+          (keydown.enter)="submit()"
+        />
+      }
 
-      <p class="tx-code-counter" *ngIf="remainingSeconds > 0">
-        {{ 'confirmation.time-remaining' | translate }}: <strong>{{ remainingSeconds }}s</strong>
-      </p>
+      @if (remainingSeconds > 0) {
+        <p class="tx-code-counter">
+          {{ 'confirmation.time-remaining' | translate }}: <strong>{{ remainingSeconds }}s</strong>
+        </p>
+      }
 
-      <p class="tx-code-error" *ngIf="error">{{ error }}</p>
+      @if (error) {
+        <p class="tx-code-error">{{ error }}</p>
+      }
 
       <div class="tx-code-actions">
         <button class="tx-code-btn tx-code-btn-cancel" (click)="onCancel()">
@@ -39,8 +65,8 @@ import { OtpInputComponent } from '../otp-input/otp-input.component';
         <button
           type="button"
           class="tx-code-btn tx-code-btn-confirm"
-          [disabled]="code.length < txCodeLength"
-          (click)="onCompleted(code)"
+          [disabled]="!canSubmit"
+          (click)="submit()"
         >
           {{ 'confirmation.validate' | translate }}
         </button>
@@ -75,6 +101,22 @@ import { OtpInputComponent } from '../otp-input/otp-input.component';
       color: var(--text-secondary, #6B7280);
       margin: 0 0 20px;
       line-height: 1.4;
+    }
+
+    .tx-code-free-input {
+      width: 100%;
+      max-width: 320px;
+      height: 54px;
+      padding: 0 12px;
+      border: 2px solid var(--action-secondary-hover, #E5E7EB);
+      border-radius: 12px;
+      background: var(--surface-page, #F5F7FA);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-align: center;
+      color: var(--text-primary, #1A1A2E);
+      box-sizing: border-box;
     }
 
     .tx-code-counter {
@@ -137,19 +179,32 @@ import { OtpInputComponent } from '../otp-input/otp-input.component';
   `],
 })
 export class TxCodeModalComponent {
-  @ViewChild('txCodeRef') otpInput!: OtpInputComponent;
+  @ViewChild('txCodeRef') otpInput?: OtpInputComponent;
 
   @Input() header = 'PIN';
   @Input() description = '';
-  @Input() txCodeLength = 6;
+  /** The tx_code `length` of the offer; null when the offer does not say. */
+  @Input() txCodeLength: number | null = 6;
+  /** The tx_code `input_mode` of the offer. */
+  @Input() inputMode: 'numeric' | 'text' = 'numeric';
   @Input() timeoutSeconds = 55;
 
   remainingSeconds = 0;
   error = '';
   code = '';
   private interval: ReturnType<typeof globalThis.setInterval> | undefined;
+  private readonly modalCtrl = inject(ModalController);
 
-  constructor(private modalCtrl: ModalController) {}
+  /** One box per character only for short codes of known length. */
+  get usesBoxes(): boolean {
+    return this.txCodeLength != null && this.txCodeLength > 0 && this.txCodeLength <= MAX_BOXES;
+  }
+
+  get canSubmit(): boolean {
+    return this.txCodeLength != null && this.txCodeLength > 0
+      ? this.code.length === this.txCodeLength
+      : this.code.length > 0;
+  }
 
   ionViewDidEnter(): void {
     this.remainingSeconds = this.timeoutSeconds;
@@ -163,6 +218,19 @@ export class TxCodeModalComponent {
   onChanged(value: string): void {
     this.code = value;
     this.error = '';
+  }
+
+  onFreeInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const value = this.inputMode === 'text' ? input.value.replace(/\s/g, '') : input.value.replace(/\D/g, '');
+    input.value = value;
+    this.onChanged(value);
+  }
+
+  submit(): void {
+    if (this.canSubmit) {
+      this.onCompleted(this.code);
+    }
   }
 
   onCompleted(code: string): void {

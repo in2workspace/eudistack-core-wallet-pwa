@@ -196,7 +196,7 @@
   }
 
   &:hover,
-  &:focus-visible {
+  &:has(input:focus-visible) {
     transform: scale(1.03);
 
     .credential-card {
@@ -218,7 +218,7 @@
       box-shadow 0.15s ease;
   }
 
-  &:focus-visible {
+  &:has(input:focus-visible) {
     outline: 2px solid var(--ui-focus-ring);
     outline-offset: 3px;
     border-radius: 22px;
@@ -258,4 +258,114 @@ ion-footer ion-toolbar {
 .cancel-button {
   --border-radius: 8px;
   font-weight: 600;
+}
+
+.footer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+
+  ion-button { margin: 0; }
+}
+
+// The global toolbar colours would make this button white on white.
+ion-toolbar .send-button {
+  --border-radius: 8px;
+  --ion-toolbar-color: var(--ion-color-primary, #001e8c);
+  --ion-toolbar-background: var(--ion-color-primary-contrast, #fff);
+  --background-activated: var(--ion-color-primary-shade, #001a7b);
+  --background-hover: var(--ion-color-primary-tint, #1a3598);
+  font-weight: 600;
+}
+
+// Selected card.
+.selectable-card.selected {
+  border-radius: 20px;
+  box-shadow: 0 0 0 3px var(--ion-color-primary, #001e8c), 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.card-selected-mark {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+  display: flex;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ion-color-primary, #001e8c);
+
+  ion-icon { font-size: 30px; }
+}
+
+// Where the presentation goes, and a warning for verifiers outside the trust list.
+.response-domain {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--ion-color-medium-shade);
+  text-align: center;
+  word-break: break-all;
+}
+
+.untrusted-verifier {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--ion-color-warning-contrast);
+  background: var(--ion-color-warning);
+
+  ion-icon {
+    flex-shrink: 0;
+    font-size: 1.1rem;
+  }
+}
+
+// List of the data the chosen credential will reveal.
+.shared-data {
+  margin: 4px auto 24px;
+  padding: 16px 18px;
+  width: calc(100% - 40px);
+  max-width: 400px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--surface-card, #fff);
+  border: 1px solid var(--border-color, #E5E7EB);
+
+  @include respond-to(lg) {
+    max-width: 900px;
+  }
+}
+
+.shared-data-title {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary, #1A1A2E);
+}
+
+.shared-data-list {
+  margin: 0;
+}
+
+.shared-data-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-color, #E5E7EB);
+  font-size: 0.85rem;
+
+  &:last-child { border-bottom: none; }
+
+  dt { color: var(--text-secondary, #6B7280); }
+  dd { margin: 0; font-weight: 600; color: var(--text-primary, #1A1A2E); text-align: right; overflow-wrap: anywhere; }
+}
+
+.shared-data-note {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary, #6B7280);
 }

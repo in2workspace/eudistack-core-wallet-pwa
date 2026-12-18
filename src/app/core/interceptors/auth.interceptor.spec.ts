@@ -87,6 +87,23 @@ describe('authInterceptor', () => {
       expect(httpMock.expectOne('/assets/tenants/sandbox/theme.json').request.headers.has('Authorization')).toBe(false);
     });
 
+    // The backend is matched by parsed origin and path, not by string prefix.
+    it('never sends a token to a host that only shares the backend URL as a prefix', () => {
+      const url = `${OWN_BACKEND}.attacker.tld/api/v1/credentials`;
+      auth.token = 'session-token';
+      http.get(url).subscribe();
+
+      expect(httpMock.expectOne(url).request.headers.has('Authorization')).toBe(false);
+    });
+
+    it('never sends a token to a sibling path that only shares the backend path as a prefix', () => {
+      const url = `${OWN_BACKEND}-evil/api/v1/credentials`;
+      auth.token = 'session-token';
+      http.get(url).subscribe();
+
+      expect(httpMock.expectOne(url).request.headers.has('Authorization')).toBe(false);
+    });
+
     it('never sends a token to another origin', () => {
       auth.token = 'session-token';
       http.get('https://issuer.example/.well-known/openid-credential-issuer').subscribe();

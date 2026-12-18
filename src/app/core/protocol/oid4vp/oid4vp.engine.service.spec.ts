@@ -305,6 +305,45 @@ describe('Oid4vpEngineService — shared attributes flow into the "presented" ac
   });
 });
 
+describe('Oid4vpEngineService — only the requested claims are disclosed', () => {
+  const VCT = 'urn:es.cgcom:doctorid:1';
+
+  function presentedDisclosureNames(vpToken: string): string[] {
+    const presentation = (JSON.parse(atob(vpToken)) as Record<string, string>)['carne'];
+    const segments = presentation.split('~');
+    return segments.slice(1, -1).map((d) => {
+      const json = atob(d.replace(/-/g, '+').replace(/_/g, '/'));
+      return (JSON.parse(json) as unknown[])[1] as string;
+    });
+  }
+
+  it('posts and logs only the claims named in the DCQL query, hashing what is actually sent', async () => {
+    const { service, credentialCacheService, activityService, walletService } = setup();
+    const sdJwt = buildSdJwt(
+      { iss: 'https://issuer.example.com', vct: VCT, cnf: HOLDER_CNF },
+      [['firstName', 'Laura'], ['nationalId', '00001234Z'], ['email', 'laura@demo.invalid'], ['registrationNumber', '2828']],
+    );
+    credentialCacheService.extractSignedJwt.mockReturnValue(sdJwt);
+    const sdHash = jest.spyOn(service as any, 'computeSdHash').mockResolvedValue('fake-sd-hash');
+
+    await service.buildVerifiablePresentationWithSelectedVCs(selectorResponseFor(sdJwt, {
+      selectedVcList: [{ name: 'Carné', type: ['VerifiableCredential', VCT], credentialEncoded: sdJwt } as any],
+      dcqlQuery: {
+        credentials: [{
+          id: 'carne', format: 'dc+sd-jwt', meta: { vct_values: [VCT] },
+          claims: [{ path: ['firstName'] }, { path: ['registrationNumber'] }],
+        }],
+      },
+    }));
+
+    const vpToken = walletService.postOid4vpAuthorizationResponse.mock.calls[0][2] as string;
+    expect(presentedDisclosureNames(vpToken)).toEqual(['firstName', 'registrationNumber']);
+    expect((sdHash.mock.calls[0][0] as string).split('~').length).toBe(4);
+    const [, , , , sharedAttributes] = activityService.log.mock.calls[0];
+    expect([...(sharedAttributes as string[])].sort()).toEqual(['firstName', 'registrationNumber']);
+  });
+});
+
 describe('Oid4vpEngineService — friendly counterparty name in the "presented" activity log', () => {
   function plainJwtFor(): string {
     const header = b64urlJson({ alg: 'ES256', typ: 'JWT' });
@@ -538,5 +577,52 @@ describe('Oid4vpEngineService.postAuthorizationResponse — verifier rejection m
     const err = await postAndCatch(new HttpErrorResponse({ status: 403, error: '{"type":"issuer_not_trusted"}' }));
 
     expect(err.translationKey).toBe('errors.verifier-post-failed');
+  });
+});
+
+describe('Oid4vpEngineService — no personal data in logs', () => {
+  const PERSONAL = ['Ana Pérez', '12345678Z', 'did:key:ana'];
+
+  function loggedText(): string {
+    const spies = ['debug', 'info', 'log', 'warn', 'error'].map((level) => console[level as 'log'] as jest.Mock);
+    return JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
+  }
+
+  beforeEach(() => {
+    for (const level of ['debug', 'info', 'log', 'warn', 'error'] as const) {
+      jest.spyOn(console, level).mockImplementation(() => undefined);
+    }
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('does not log the credential payload when the holder key is missing', async () => {
+    const { service, credentialCacheService } = setup();
+    const jwtVc = buildJwtVc({ vc: { credentialSubject: { id: 'did:key:ana', name: 'Ana Pérez', dni: '12345678Z' } } });
+    credentialCacheService.extractSignedJwt.mockReturnValue(jwtVc);
+
+    await expect(service.buildVerifiablePresentationWithSelectedVCs(selectorResponseFor(jwtVc))).rejects.toBeDefined();
+
+    for (const value of PERSONAL) expect(loggedText()).not.toContain(value);
+  });
+
+  it('does not log the credential subject when the holder id is missing', async () => {
+    const { service, credentialCacheService } = setup();
+    const jwtVc = buildJwtVc({ cnf: HOLDER_CNF, vc: { credentialSubject: { name: 'Ana Pérez', dni: '12345678Z' } } });
+    credentialCacheService.extractSignedJwt.mockReturnValue(jwtVc);
+
+    await expect(service.buildVerifiablePresentationWithSelectedVCs(selectorResponseFor(jwtVc))).rejects.toBeDefined();
+
+    for (const value of PERSONAL) expect(loggedText()).not.toContain(value);
+  });
+
+  it('does not log the holder id of a successful presentation', async () => {
+    const { service, credentialCacheService } = setup();
+    const jwtVc = buildJwtVc({ cnf: HOLDER_CNF, vc: { credentialSubject: { id: 'did:key:ana', name: 'Ana Pérez' } } });
+    credentialCacheService.extractSignedJwt.mockReturnValue(jwtVc);
+
+    await service.buildVerifiablePresentationWithSelectedVCs(selectorResponseFor(jwtVc));
+
+    for (const value of PERSONAL) expect(loggedText()).not.toContain(value);
   });
 });

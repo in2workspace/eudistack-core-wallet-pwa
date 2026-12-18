@@ -1,7 +1,7 @@
 export const PENDING_DEEP_LINK_KEY = 'wallet_pending_deep_link';
 
-/** App-relative path prefixes that a second tab forwards to the leader tab as a deep link. */
-export const DEEP_LINK_PATH_PREFIXES = ['/protocol/', '/tabs/vc-selector', '/tabs/credentials'] as const;
+/** Paths a second tab forwards to the leader tab. The vc-selector is not one: it only opens from a validated request. */
+export const DEEP_LINK_PATH_PREFIXES = ['/protocol/', '/tabs/credentials'] as const;
 
 /**
  * EUD-315 (task 46): app-relative paths whose value travels in the fragment, the onboarding ticket

@@ -115,6 +115,33 @@ describe('CredentialDisplayService', () => {
     });
   });
 
+  describe('buildRequestedFields', () => {
+    it('labels each requested claim from the issuer metadata and skips claims the credential lacks', () => {
+      const service = setup(jest.fn());
+      const meta: CredentialMetadata = {
+        display: [],
+        claims: [{ path: ['firstName'], display: [{ name: 'First name', locale: 'en' }] }],
+      };
+      const subject = { firstName: 'Laura', registrationNumber: '2828' };
+
+      const fields = service.buildRequestedFields(subject, meta, [['firstName'], ['registrationNumber'], ['nationalId']]);
+
+      expect(fields).toEqual([
+        { label: 'First name', value: 'Laura' },
+        { label: 'Registration Number', value: '2828' },
+      ]);
+    });
+
+    it('shows a path with array steps once, up to the array', () => {
+      const service = setup(jest.fn());
+      const subject = { nationalities: ['ES', 'PT'] };
+
+      const fields = service.buildRequestedFields(subject, null, [['nationalities', null], ['nationalities', 0]]);
+
+      expect(fields).toEqual([{ label: 'Nationalities', value: 'ES, PT' }]);
+    });
+  });
+
   describe('power translation', () => {
     const POWERS_ES = {
       'vc-fields': { power: { onboarding: 'Alta', productoffering: 'Oferta de producto', execute: 'Ejecutar', create: 'Crear' } },

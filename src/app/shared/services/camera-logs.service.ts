@@ -26,17 +26,32 @@ export class CameraLogsService {
     this.cameraLogs = [...logs];
   }
 
+  /** An unreadable or corrupted value is dropped, never logged back into this list. */
   public async fetchCameraLogs(): Promise<void> {
+    let unparsedStoredLogs: string | null | undefined;
     try {
-      const unparsedStoredLogs = await this.storageService.get(LOGS_PREFIX);
-      const storedLogs: CameraLog[] = unparsedStoredLogs ? JSON.parse(unparsedStoredLogs) : [];
-      this.cameraLogs = [...storedLogs];
-
-    } catch (error: any) {
+      unparsedStoredLogs = await this.storageService.get(LOGS_PREFIX);
+    } catch (error: unknown) {
       console.error('Error fetching logs:', error);
-      this.addCameraLog(error.message || 'Unknown error', 'fetchError');
+      this.cameraLogs = [];
+      return;
     }
-  }  
+    if (!unparsedStoredLogs) {
+      this.cameraLogs = [];
+      return;
+    }
+    try {
+      const storedLogs: unknown = JSON.parse(unparsedStoredLogs);
+      if (!Array.isArray(storedLogs)) {
+        throw new TypeError('Stored camera logs are not a list');
+      }
+      this.cameraLogs = [...(storedLogs as CameraLog[])];
+    } catch (error: unknown) {
+      console.error('Error fetching logs:', error);
+      this.cameraLogs = [];
+      await this.storageService.remove(LOGS_PREFIX).catch(() => undefined);
+    }
+  }
 
   public async addCameraLog(err: Error | undefined, exceptionType: CameraLogType): Promise<void> {
     const log: CameraLog = {

@@ -128,7 +128,7 @@ export class SdJwtParserService {
    * Computes base64url(SHA-256(ASCII_bytes_of_disclosure)) synchronously.
    * Uses a pure JS SHA-256 implementation to avoid async crypto.subtle.
    */
-  private computeDigest(encodedDisclosure: string): string {
+  public computeDigest(encodedDisclosure: string): string {
     const data = new TextEncoder().encode(encodedDisclosure);
     const hash = sha256(data);
     return base64UrlEncode(hash);

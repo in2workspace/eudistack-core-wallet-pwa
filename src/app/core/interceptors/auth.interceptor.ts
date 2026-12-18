@@ -9,6 +9,7 @@ import { RegistrationTicketService } from '../services/registration-ticket.servi
 import { WALLET_DISCOVERY_PATH } from '../constants/api.constants';
 import { isInstanceRequired } from '../services/wallet-instance.service';
 import { DOCUMENT } from '@angular/common';
+import { isBackendUrl } from '../utils/backend-url.util';
 
 export const AUTH_RETRY_AFTER_REFRESH = new HttpContextToken<boolean>(() => false);
 
@@ -75,8 +76,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
-  // External requests (e.g. verifier auth-response, issuer well-known)
-  if (!req.url.startsWith(urlResolver.serverUrl())) {
+  // External requests (e.g. verifier auth-response, issuer well-known).
+  // Parsed origin + path boundary, not a string prefix.
+  if (!isBackendUrl(req.url, urlResolver.serverUrl())) {
     return next(req);
   }
 

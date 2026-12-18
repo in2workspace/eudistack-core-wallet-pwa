@@ -22,7 +22,7 @@ import { TranslateService } from '@ngx-translate/core';
         *ngFor="let d of digits; let i = index; trackBy: trackByIndex"
         #otpBox
         type="text"
-        inputmode="numeric"
+        [attr.inputmode]="inputMode"
         maxlength="1"
         autocomplete="off"
         autocorrect="off"
@@ -95,6 +95,9 @@ export class OtpInputComponent implements AfterViewInit {
   /** Whether to auto-focus the first box on init */
   @Input() autofocus = false;
 
+  /** The tx_code `input_mode` of the offer; "text" accepts letters too. */
+  @Input() inputMode: 'numeric' | 'text' = 'numeric';
+
   /** Show error styling */
   @Input() error = false;
 
@@ -147,7 +150,7 @@ export class OtpInputComponent implements AfterViewInit {
 
   onInput(event: Event, index: number): void {
     const input = event.target as HTMLInputElement;
-    const val = input.value.replace(/\D/g, '');
+    const val = this.sanitize(input.value);
 
     if (val) {
       this.digits[index] = val[0];
@@ -191,8 +194,7 @@ export class OtpInputComponent implements AfterViewInit {
 
   onPaste(event: ClipboardEvent): void {
     event.preventDefault();
-    const pasted = (event.clipboardData?.getData('text') || '')
-      .replace(/\D/g, '')
+    const pasted = this.sanitize(event.clipboardData?.getData('text') || '')
       .slice(0, this.length);
     if (!pasted) return;
 
@@ -211,6 +213,11 @@ export class OtpInputComponent implements AfterViewInit {
     if (boxes?.[index]) {
       boxes[index].nativeElement.select();
     }
+  }
+
+  /** Numeric codes keep only digits; text codes only drop white space. */
+  private sanitize(value: string): string {
+    return this.inputMode === 'text' ? value.replace(/\s/g, '') : value.replace(/\D/g, '');
   }
 
   private focusBox(index: number): void {
