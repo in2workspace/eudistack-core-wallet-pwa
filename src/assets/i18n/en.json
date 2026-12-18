@@ -93,6 +93,11 @@
   "faqs": {
     "title": "Faqs"
   },
+  "credential-duplicate": {
+    "title": "You already have this credential in this wallet",
+    "message": "We will not save it again.",
+    "button": "Understood"
+  },
   "home": {
     "ok-msg": "Credential saved",
     "rejected-msg": "Credential offer rejected",
@@ -841,11 +846,14 @@
       "back": "Back"
     },
     "not-me": {
-      "title": "Didn't you create this account?",
-      "body": "We will end all its sessions, remove the passkey that was created and notify your organisation.",
+      "title": "Wasn't it you?",
+      "body": "We will undo the change we told you about by email, and we will tell your organization.",
       "confirm": "It wasn't me",
       "cancel": "Cancel",
-      "done": "Done. If you want to use the wallet, sign in with your email.",
+      "done-passkey": "Done. If you want to use the wallet, sign in with your email.",
+      "done-email": "Done. We removed that email from the account.",
+      "done-device": "Done. We unlinked that device and ended its sessions.",
+      "done-issuer": "If you did not ask for a copy of a credential, ask its issuer to revoke it.",
       "invalid": "This link is no longer valid."
     },
     "ticket-return": {

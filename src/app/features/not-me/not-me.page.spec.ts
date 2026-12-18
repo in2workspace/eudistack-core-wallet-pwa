@@ -35,7 +35,7 @@ describe('NotMePage (EUD-315)', () => {
     router = { navigateByUrl: jest.fn().mockResolvedValue(true) };
     location = { replaceState: jest.fn() };
     mode = jest.fn().mockReturnValue('server');
-    disavow = jest.fn().mockReturnValue(of(undefined));
+    disavow = jest.fn().mockReturnValue(of('PASSKEY'));
     auth = { isLoggedIn: jest.fn().mockReturnValue(false), refreshAccessToken: jest.fn() };
 
     await TestBed.configureTestingModule({
@@ -74,10 +74,49 @@ describe('NotMePage (EUD-315)', () => {
 
     expect(disavow).toHaveBeenCalledWith(TOKEN);
     expect(page.screen()).toBe('done');
-    expect(text()).toContain('wallet-access.not-me.done');
+    expect(text()).toContain('wallet-access.not-me.done-passkey');
 
     page.goToAccess();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/auth/access', { replaceUrl: true });
+  });
+
+  describe('result per kind (C5)', () => {
+    const doneKeys = ['done-passkey', 'done-email', 'done-device'].map((key) => `wallet-access.not-me.${key}`);
+
+    it.each([
+      ['PASSKEY', 'done-passkey'],
+      ['EMAIL', 'done-email'],
+      ['DEVICE', 'done-device'],
+    ])('shows only the text of %s', async (kind, key) => {
+      disavow.mockReturnValue(of(kind));
+      open();
+
+      await page.confirm();
+      fixture.detectChanges();
+
+      expect(text()).toContain(`wallet-access.not-me.${key}`);
+      doneKeys.filter((other) => !other.endsWith(key)).forEach((other) => expect(text()).not.toContain(other));
+    });
+
+    it.each([[undefined], ['SOMETHING'], [null]])('shows the PASSKEY text for %p', async (kind) => {
+      disavow.mockReturnValue(of(kind));
+      open();
+
+      await page.confirm();
+      fixture.detectChanges();
+
+      expect(text()).toContain('wallet-access.not-me.done-passkey');
+    });
+
+    it.each(['PASSKEY', 'EMAIL', 'DEVICE'])('adds the advice to ask the issuer to revoke for %s', async (kind) => {
+      disavow.mockReturnValue(of(kind));
+      open();
+
+      await page.confirm();
+      fixture.detectChanges();
+
+      expect(text()).toContain('wallet-access.not-me.done-issuer');
+    });
   });
 
   describe('tab with a session (EC-17)', () => {

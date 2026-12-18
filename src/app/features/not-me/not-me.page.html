@@ -25,7 +25,8 @@
             </button>
           }
           @case ('done') {
-            <h1 #heading class="auth-title" tabindex="-1">{{ 'wallet-access.not-me.done' | translate }}</h1>
+            <h1 #heading class="auth-title" tabindex="-1">{{ 'wallet-access.not-me.done-' + undone().toLowerCase() | translate }}</h1>
+            <p class="auth-subtitle">{{ 'wallet-access.not-me.done-issuer' | translate }}</p>
             <button type="button" class="auth-button" (click)="goToAccess()">
               {{ 'wallet-access.invalid-ticket.button' | translate }}
             </button>

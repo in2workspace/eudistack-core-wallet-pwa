@@ -80,6 +80,11 @@
   "faqs": {
     "title": "Faqs"
   },
+  "credential-duplicate": {
+    "title": "Ja tens aquesta credencial en aquesta cartera",
+    "message": "No la desarem una altra vegada.",
+    "button": "Entès"
+  },
   "home": {
     "ok-msg": "Acreditació desada",
     "rejected-msg": "Oferta d'acreditació rebutjada",
@@ -841,11 +846,14 @@
       "back": "Tornar"
     },
     "not-me": {
-      "title": "No has creat tu aquest compte?",
-      "body": "Tancarem totes les seves sessions, traurem la clau d'accés que es va crear i avisarem la teva organització.",
+      "title": "No has estat tu?",
+      "body": "Desfarem el canvi del qual t'hem avisat per correu i avisarem la teva organització.",
       "confirm": "No he estat jo",
       "cancel": "Cancel·lar",
-      "done": "Fet. Si vols fer servir la cartera, entra amb el teu email.",
+      "done-passkey": "Fet. Si vols fer servir la cartera, entra amb el teu email.",
+      "done-email": "Fet. Hem tret aquest correu del compte.",
+      "done-device": "Fet. Hem desvinculat aquest dispositiu i hem tancat les seves sessions.",
+      "done-issuer": "Si no vas demanar una còpia d'una credencial, demana al seu emissor que la revoqui.",
       "invalid": "Aquest enllaç ja no és vàlid."
     },
     "ticket-return": {

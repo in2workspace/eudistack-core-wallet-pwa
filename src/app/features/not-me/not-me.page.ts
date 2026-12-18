@@ -7,7 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { ACCESS_ROUTE, RemoteAuthService } from 'src/app/core/services/auth.service';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
-import { DISAVOWAL_TOKEN_PATTERN, OnboardingTicketService } from 'src/app/core/services/onboarding-ticket.service';
+import { DisavowedKind, DISAVOWAL_TOKEN_PATTERN, OnboardingTicketService } from 'src/app/core/services/onboarding-ticket.service';
 
 /** What replaces `/not-me#<token>` in the address bar: the token is a secret. */
 export const NOT_ME_TOKEN_FREE_PATH = '/not-me';
@@ -15,7 +15,7 @@ export const NOT_ME_TOKEN_FREE_PATH = '/not-me';
 /**
  * Screens of "No he sido yo" (EUD-315, wireframes "No he sido yo", FR-29, FR-32):
  * - `confirm`: the question, with confirm and cancel.
- * - `done`: the service ended the sessions and removed the passkey.
+ * - `done`: the service undid the change of the notice (the passkey, an email or a device).
  * - `invalid`: the link was used or expired.
  */
 export type NotMeScreen = 'confirm' | 'done' | 'invalid';
@@ -37,6 +37,8 @@ export type NotMeScreen = 'confirm' | 'done' | 'invalid';
 // eslint-disable-next-line @angular-eslint/component-class-suffix
 export class NotMePage implements OnInit {
   public readonly screen = signal<NotMeScreen>('confirm');
+  /** What the disavowal undid; decides the text of the `done` screen. */
+  public readonly undone = signal<DisavowedKind>('PASSKEY');
   public readonly busy = signal(false);
   public readonly errorKey = signal('');
 
@@ -72,7 +74,8 @@ export class NotMePage implements OnInit {
     this.busy.set(true);
     this.errorKey.set('');
     try {
-      await firstValueFrom(this.onboardingTickets.disavow(this.token));
+      const kind = await firstValueFrom(this.onboardingTickets.disavow(this.token));
+      this.undone.set(kind === 'EMAIL' || kind === 'DEVICE' ? kind : 'PASSKEY');
       this.token = '';
       await this.forgetDisavowedSession();
       this.goTo('done');

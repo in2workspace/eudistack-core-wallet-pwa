@@ -15,6 +15,7 @@ import { LoaderService } from 'src/app/shared/services/loader.service';
 import { WalletService } from 'src/app/core/services/wallet.service';
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
+import { CredentialDuplicateService } from 'src/app/core/services/credential-duplicate.service';
 import { IssuerNotificationService } from 'src/app/core/services/issuer-notification.service';
 import { IssuerMetadataCacheService } from 'src/app/core/services/issuer-metadata-cache.service';
 import { ActivityService } from 'src/app/core/services/activity.service';
@@ -166,7 +167,8 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         { provide: StorageService, useValue: {} },
         { provide: CameraLogsService, useValue: { addCameraLog: jest.fn() } },
         { provide: CredentialPreviewBuilderService, useValue: { buildPreview: jest.fn() } },
-        { provide: CredentialDecisionService, useValue: { showDecisionDialog: jest.fn(), showTempMessage: jest.fn() } },
+        { provide: CredentialDecisionService, useValue: { showDecisionDialog: jest.fn(), showTempMessage: jest.fn(), showDuplicateNotice: jest.fn().mockResolvedValue(undefined) } },
+        { provide: CredentialDuplicateService, useValue: { isDuplicate: jest.fn().mockReturnValue(of(false)) } },
         { provide: IssuerNotificationService, useValue: { notifyIssuer: jest.fn().mockReturnValue(of(null)) } },
         { provide: IssuerMetadataCacheService, useValue: { registerIssuance: jest.fn().mockResolvedValue(undefined) } },
         { provide: ActivityService, useValue: { log: jest.fn() } },
@@ -867,6 +869,69 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         'Timeout waiting for user decision'
       );
     }));
+
+    describe('duplicate copy', () => {
+      let duplicates: any;
+
+      beforeEach(() => {
+        duplicates = TestBed.inject(CredentialDuplicateService) as any;
+        duplicates.isDuplicate.mockReturnValue(of(true));
+      });
+
+      it('shows the notice instead of the preview, and on the button notifies a deletion and does not save', fakeAsync(() => {
+        engine.performOid4vciFlow.mockResolvedValue(flowResult());
+
+        (component as any).credentialActivationFlow('offer-uri');
+        tick();
+
+        expect(decision.showDuplicateNotice).toHaveBeenCalled();
+        expect(decision.showDecisionDialog).not.toHaveBeenCalled();
+        expect(wallet.finalizeCredentialIssuance).not.toHaveBeenCalled();
+        expect(notifications.notifyIssuer).toHaveBeenCalledWith(
+          'https://issuer.example/notify', 'at-123', 'n-1', 'credential_deleted', 'Duplicate credential'
+        );
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      }));
+
+      it('does not notify before the holder presses the button', fakeAsync(() => {
+        let press!: () => void;
+        decision.showDuplicateNotice.mockReturnValue(new Promise<void>((resolve) => { press = resolve; }));
+        engine.performOid4vciFlow.mockResolvedValue(flowResult());
+
+        (component as any).credentialActivationFlow('offer-uri');
+        tick();
+        expect(notifications.notifyIssuer).not.toHaveBeenCalled();
+
+        press();
+        tick();
+        expect(notifications.notifyIssuer).toHaveBeenCalled();
+      }));
+
+      it('does not check a deferred (202) response', fakeAsync(() => {
+        engine.performOid4vciFlow.mockResolvedValue(
+          flowResult({ credentialResponseWithStatus: { statusCode: 202, credentialResponse: {} } })
+        );
+
+        (component as any).credentialActivationFlow('offer-uri');
+        tick();
+
+        expect(duplicates.isDuplicate).not.toHaveBeenCalled();
+        expect(wallet.finalizeCredentialIssuance).toHaveBeenCalled();
+      }));
+
+      it('goes on with the normal preview when it is not a duplicate', fakeAsync(() => {
+        duplicates.isDuplicate.mockReturnValue(of(false));
+        engine.performOid4vciFlow.mockResolvedValue(flowResult());
+        decision.showDecisionDialog.mockResolvedValue('ACCEPTED');
+
+        (component as any).credentialActivationFlow('offer-uri');
+        tick();
+
+        expect(decision.showDuplicateNotice).not.toHaveBeenCalled();
+        expect(decision.showDecisionDialog).toHaveBeenCalled();
+        expect(wallet.finalizeCredentialIssuance).toHaveBeenCalled();
+      }));
+    });
 
     it('does not break the issuance when the issuer notification fails', fakeAsync(() => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);

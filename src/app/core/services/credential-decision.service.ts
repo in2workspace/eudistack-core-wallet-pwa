@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { ModalController } from '@ionic/angular';
+import { AlertController, ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../models/credential-preview';
 import { CredentialConfirmationModalComponent } from '../../shared/components/credential-confirmation-modal/credential-confirmation-modal.component';
@@ -17,6 +17,7 @@ export const DECISION_WINDOW_MS = 10 * 60 * 1000;
 export class CredentialDecisionService {
 
   private readonly modalController = inject(ModalController);
+  private readonly alertController = inject(AlertController);
   private readonly translate = inject(TranslateService);
 
   async showDecisionDialog(preview: CredentialPreview, deadline = Date.now() + DECISION_WINDOW_MS): Promise<DecisionResult> {
@@ -38,6 +39,18 @@ export class CredentialDecisionService {
     if (role === 'cancel') return 'REJECTED';
     if (role === 'close') return 'DEFERRED';
     return 'TIMEOUT';
+  }
+
+  /** The credential is already in this wallet: one button, and the caller then closes the offer. */
+  async showDuplicateNotice(): Promise<void> {
+    const alert = await this.alertController.create({
+      header: this.translate.instant('credential-duplicate.title'),
+      message: this.translate.instant('credential-duplicate.message'),
+      backdropDismiss: false,
+      buttons: [{ text: this.translate.instant('credential-duplicate.button'), role: 'confirm' }],
+    });
+    await alert.present();
+    await alert.onDidDismiss();
   }
 
   async showTempMessage(translationKey: string, variant: 'success' | 'error' = 'success'): Promise<void> {

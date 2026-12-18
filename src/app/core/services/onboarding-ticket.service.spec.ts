@@ -74,14 +74,30 @@ describe('OnboardingTicketService (EUD-315)', () => {
   });
 
   describe('disavow', () => {
-    it('posts the token and completes on 204', async () => {
+    const disavow = (body: object | null, status = 200) => {
       const result = firstValueFrom(service.disavow('a'.repeat(43)));
       const req = httpMock.expectOne(`${BASE}/disavowals`);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({ token: 'a'.repeat(43) });
-      req.flush(null, { status: 204, statusText: 'No Content' });
+      req.flush(body, { status, statusText: 'x' });
+      return result;
+    };
 
-      await expect(result).resolves.toBeUndefined();
+    it.each(['PASSKEY', 'EMAIL', 'DEVICE'])('answers what was undone: %s', async (kind) => {
+      await expect(disavow({ undone: kind })).resolves.toBe(kind);
+    });
+
+    it.each([
+      ['an empty body', null],
+      ['an unknown kind', { undone: 'SOMETHING' }],
+      ['a body without the kind', {}],
+      ['a kind that is not text', { undone: 3 }],
+    ])('answers PASSKEY for %s', async (_label, body) => {
+      await expect(disavow(body)).resolves.toBe('PASSKEY');
+    });
+
+    it('answers PASSKEY on 204 of an older service', async () => {
+      await expect(disavow(null, 204)).resolves.toBe('PASSKEY');
     });
   });
 

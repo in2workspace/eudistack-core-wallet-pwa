@@ -80,6 +80,11 @@
   "faqs": {
     "title": "Faqs"
   },
+  "credential-duplicate": {
+    "title": "Ya tienes esta credencial en esta cartera",
+    "message": "No la guardaremos otra vez.",
+    "button": "Entendido"
+  },
   "home": {
     "ok-msg": "Acreditación guardada",
     "rejected-msg": "Oferta de acreditación rechazada",
@@ -841,11 +846,14 @@
       "back": "Volver"
     },
     "not-me": {
-      "title": "¿No has creado tú esta cuenta?",
-      "body": "Cerraremos todas sus sesiones, quitaremos la llave de acceso que se creó y avisaremos a tu organización.",
+      "title": "¿No has sido tú?",
+      "body": "Desharemos el cambio del que te avisamos por correo y avisaremos a tu organización.",
       "confirm": "No he sido yo",
       "cancel": "Cancelar",
-      "done": "Hecho. Si quieres usar la cartera, entra con tu email.",
+      "done-passkey": "Hecho. Si quieres usar la cartera, entra con tu email.",
+      "done-email": "Hecho. Hemos quitado ese correo de la cuenta.",
+      "done-device": "Hecho. Hemos desvinculado ese dispositivo y cerrado sus sesiones.",
+      "done-issuer": "Si no pediste una copia de una credencial, pide a su emisor que la revoque.",
       "invalid": "Este enlace ya no es válido."
     },
     "ticket-return": {
