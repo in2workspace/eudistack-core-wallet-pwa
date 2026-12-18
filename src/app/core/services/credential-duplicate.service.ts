@@ -4,6 +4,7 @@ import { FinalizeIssuancePayload } from '../models/FinalizeIssuancePayload';
 import { VerifiableCredential } from '../models/verifiable-credential';
 import { CredentialParserService } from '../utils/credential-parser.util';
 import { isDuplicateCredential } from '../utils/credential-duplicate.util';
+import { credentialStatusOf } from '../utils/credential-filter.util';
 import { WalletService } from './wallet.service';
 import { CredentialCacheService } from '../../shared/services/credential-cache.service';
 
@@ -35,8 +36,9 @@ export class CredentialDuplicateService {
     }
   }
 
+  /** Only a copy that still works counts: a revoked or expired one must not block a new one. */
   private holdsCopyOf(stored: VerifiableCredential[], received: VerifiableCredential): boolean {
-    return stored.some((candidate) => isDuplicateCredential(received, candidate));
+    return stored.some((candidate) => credentialStatusOf(candidate) === 'VALID' && isDuplicateCredential(received, candidate));
   }
 
   private cannotCompare(err: unknown): Observable<boolean> {

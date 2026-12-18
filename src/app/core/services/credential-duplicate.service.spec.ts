@@ -58,6 +58,30 @@ describe('CredentialDuplicateService', () => {
     expect(await firstValueFrom(service.isDuplicate(payload()))).toBe(false);
   });
 
+  it('is false when the equal copy is revoked, so a new one can replace it', async () => {
+    loadCredentialsForPresentation.mockReturnValue(of([{ ...vc('Cardiology'), lifeCycleStatus: 'REVOKED' }]));
+
+    expect(await firstValueFrom(service.isDuplicate(payload()))).toBe(false);
+  });
+
+  it('is false when the equal copy is expired, by status or by date', async () => {
+    loadCredentialsForPresentation.mockReturnValue(of([
+      { ...vc('Cardiology'), lifeCycleStatus: 'EXPIRED' },
+      { ...vc('Cardiology'), validUntil: '2000-01-01T00:00:00Z' },
+    ]));
+
+    expect(await firstValueFrom(service.isDuplicate(payload()))).toBe(false);
+  });
+
+  it('is true when one of several equal copies is still valid', async () => {
+    loadCredentialsForPresentation.mockReturnValue(of([
+      { ...vc('Cardiology'), lifeCycleStatus: 'REVOKED' },
+      vc('Cardiology'),
+    ]));
+
+    expect(await firstValueFrom(service.isDuplicate(payload()))).toBe(true);
+  });
+
   it('is false for an empty wallet', async () => {
     loadCredentialsForPresentation.mockReturnValue(of([]));
 
