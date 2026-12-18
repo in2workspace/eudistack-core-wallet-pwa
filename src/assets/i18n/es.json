@@ -917,7 +917,7 @@
     "this-key": "Esta llave",
     "added": "Añadida",
     "last-used": "Último uso",
-    "full-permissions": "Permisos completos",
+    "full-permissions": "Podrá gestionar la cuenta desde",
     "loading": "Cargando tus llaves de acceso",
     "load-error": "No se han podido cargar tus llaves de acceso.",
     "retry": "Reintentar",

@@ -917,7 +917,7 @@
     "this-key": "Aquesta clau",
     "added": "Afegida",
     "last-used": "Últim ús",
-    "full-permissions": "Permisos complets",
+    "full-permissions": "Podrà gestionar el compte des de",
     "loading": "Carregant les teves claus d'accés",
     "load-error": "No s'han pogut carregar les teves claus d'accés.",
     "retry": "Tornar-ho a provar",

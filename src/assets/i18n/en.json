@@ -917,7 +917,7 @@
     "this-key": "This passkey",
     "added": "Added",
     "last-used": "Last used",
-    "full-permissions": "Full permissions",
+    "full-permissions": "Can manage the account from",
     "loading": "Loading your passkeys",
     "load-error": "Your passkeys could not be loaded.",
     "retry": "Try again",
