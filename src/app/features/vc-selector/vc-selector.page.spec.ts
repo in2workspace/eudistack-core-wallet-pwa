@@ -426,6 +426,17 @@ describe('VcSelectorPage', () => {
         expect(shielded).toEqual(['Cliente Test', 'DoctorID']);
       });
 
+      it('splits the title in plain and shielded parts, keeping marker-like text in a name literal', async () => {
+        await open(1);
+        component.clientName = '{{C}} \uE000C\uE000';
+
+        expect(component.titleParts).toEqual([
+          { text: '{{C}} \uE000C\uE000', shield: true },
+          { text: ' te pide tu ', shield: false },
+          { text: 'DoctorID', shield: true },
+        ]);
+      });
+
       it('shares the credential when the alert is confirmed', async () => {
         alertRole = 'confirm';
         await open(1);

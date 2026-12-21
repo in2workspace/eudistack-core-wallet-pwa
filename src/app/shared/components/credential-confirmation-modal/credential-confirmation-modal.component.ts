@@ -251,22 +251,22 @@ export class CredentialConfirmationModalComponent {
   /** Booleans and empty values as a person reads them, not as the credential stores them. */
   displayValue(value: unknown): string {
     if (value === null || value === undefined) return this.translate.instant('confirmation.offer.not-stated');
-    const text = String(value).trim();
+    const text = (typeof value === 'object' ? JSON.stringify(value) : String(value)).trim();
     if (text === '') return this.translate.instant('confirmation.offer.not-stated');
     if (text.toLowerCase() === 'true') return this.translate.instant('confirmation.offer.yes');
     if (text.toLowerCase() === 'false') return this.translate.instant('confirmation.offer.no');
     return text;
   }
 
-  onAccept(): void {
+  async onAccept(): Promise<void> {
     this.clearDeadline();
-    this.modalCtrl.dismiss(null, 'confirm');
+    await this.modalCtrl.dismiss(null, 'confirm');
   }
 
   /** The X only closes: the offer stays pending and can be reopened until the deadline. */
-  onClose(): void {
+  async onClose(): Promise<void> {
     this.clearDeadline();
-    this.modalCtrl.dismiss(null, 'close');
+    await this.modalCtrl.dismiss(null, 'close');
   }
 
   /** The same dialog as the share confirmation, over the panel. Closing it in any other way keeps the offer. */

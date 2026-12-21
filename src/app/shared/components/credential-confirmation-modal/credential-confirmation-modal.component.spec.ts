@@ -106,7 +106,7 @@ describe('CredentialConfirmationModalComponent', () => {
       const component = fixture.componentInstance;
       component.ionViewDidEnter();
 
-      component.onAccept();
+      await component.onAccept();
 
       expect(mockModalController.dismiss).toHaveBeenCalledWith(null, 'confirm');
       expect((component as any).timer).toBeUndefined();
@@ -115,7 +115,7 @@ describe('CredentialConfirmationModalComponent', () => {
     it('the X only closes: dismisses with the close role, not as a rejection', async () => {
       const fixture = await createFixture(BASE_PREVIEW);
 
-      fixture.componentInstance.onClose();
+      await fixture.componentInstance.onClose();
 
       expect(mockModalController.dismiss).toHaveBeenCalledWith(null, 'close');
       expect(mockModalController.dismiss).not.toHaveBeenCalledWith(null, 'cancel');

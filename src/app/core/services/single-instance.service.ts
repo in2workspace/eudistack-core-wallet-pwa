@@ -512,7 +512,8 @@ export class SingleInstanceService implements OnDestroy {
 
     const moved = sessionStorage.getItem(MOVED_FLAG_KEY) !== null;
     sessionStorage.removeItem(MOVED_FLAG_KEY);
-    const scenario = ack?.outcome ?? (isDeepLink ? 'sent' : moved ? 'moved' : 'already-open');
+    const fallbackScenario = moved ? 'moved' : 'already-open';
+    const scenario = ack?.outcome ?? (isDeepLink ? 'sent' : fallbackScenario);
     const copy = DUPLICATE_TAB_COPY[scenario];
     const title = this.translate.instant(copy.title, params);
     document.title = title;

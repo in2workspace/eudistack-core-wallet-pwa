@@ -316,12 +316,13 @@ export class VcSelectorPage implements OnDestroy {
   }
 
   private shieldedParts(key: string, verifierText: string, credentialText: string): TextPart[] {
-    const verifier = '\u0001V\u0001';
-    const credential = '\u0001C\u0001';
+    // Private-use markers: they are not control characters and never appear in translated text.
+    const verifier = '\uE000V\uE000';
+    const credential = '\uE000C\uE000';
     const raw: string = this.translate.instant(key, { verifier, credential }) ?? '';
     const names: Record<string, string> = { [verifier]: verifierText, [credential]: credentialText };
     return raw
-      .split(/(\u0001[VC]\u0001)/)
+      .split(/(\uE000[VC]\uE000)/)
       .filter((part) => part !== '')
       .map((part) => (part in names ? { text: names[part], shield: true } : { text: part, shield: false }));
   }
