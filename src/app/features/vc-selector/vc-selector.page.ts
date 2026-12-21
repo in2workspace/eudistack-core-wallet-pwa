@@ -166,7 +166,7 @@ export class VcSelectorPage {
   }
 
   public goBack(): void {
-    this.router.navigate(['/tabs/credentials'], { replaceUrl: true });
+    void this.router.navigate(['/tabs/credentials'], { replaceUrl: true });
   }
 
   private extractDomain(url: string): string {
