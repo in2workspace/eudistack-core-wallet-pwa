@@ -3,8 +3,10 @@ import { ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../models/credential-preview';
 import { CredentialConfirmationModalComponent } from '../../shared/components/credential-confirmation-modal/credential-confirmation-modal.component';
+import { isDismissedByBack } from '../../shared/services/overlay-back-dismiss.service';
 
-export type DecisionResult = 'ACCEPTED' | 'REJECTED' | 'TIMEOUT';
+/** `REJECTED_BY_BACK`: rejected by going back with the browser, so the holder is already on the screen to stay on. */
+export type DecisionResult = 'ACCEPTED' | 'REJECTED' | 'REJECTED_BY_BACK' | 'TIMEOUT';
 
 @Injectable({ providedIn: 'root' })
 export class CredentialDecisionService {
@@ -23,10 +25,10 @@ export class CredentialDecisionService {
 
     await modal.present();
 
-    const { role } = await modal.onDidDismiss();
+    const { data, role } = await modal.onDidDismiss();
 
     if (role === 'confirm') return 'ACCEPTED';
-    if (role === 'cancel') return 'REJECTED';
+    if (role === 'cancel') return isDismissedByBack(data) ? 'REJECTED_BY_BACK' : 'REJECTED';
     return 'TIMEOUT';
   }
 

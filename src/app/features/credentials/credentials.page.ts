@@ -22,6 +22,7 @@ import { CredentialPreviewBuilderService } from 'src/app/core/services/credentia
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
 import { IssuerNotificationService, NOTIFICATION_EVENT } from 'src/app/core/services/issuer-notification.service';
 import { FinalizeIssuancePayload } from 'src/app/core/models/FinalizeIssuancePayload';
+import { UserCancelledByBackError } from 'src/app/core/models/error/Oid4vciError';
 import { SkeletonComponent } from 'src/app/shared/components/skeleton/skeleton.component';
 import { IssuerMetadataCacheService } from 'src/app/core/services/issuer-metadata-cache.service';
 import { ActivityService } from 'src/app/core/services/activity.service';
@@ -72,6 +73,8 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   private readonly credentialPreviewBuilder = inject(CredentialPreviewBuilderService);
   private readonly destroyRef = inject(DestroyRef);
   private pendingFlowStart?: Subscription;
+  /** Offers and requests already run by this screen: they are single-use, so history navigation must not run them again. */
+  private readonly usedProtocolParams = new Set<string>();
   private readonly issuerMetadataCache = inject(IssuerMetadataCacheService);
   private readonly issuerNotificationService = inject(IssuerNotificationService);
   private readonly loader = inject(LoaderService);
@@ -204,12 +207,33 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   }
 
   private startPendingProtocolFlow(): void {
+    const protocolParam = this.credentialOfferUri || this.authorizationRequest;
+    if (!protocolParam) {
+      return;
+    }
+
+    this.removeProtocolParamsFromUrl();
+    if (this.usedProtocolParams.has(protocolParam)) {
+      return;
+    }
+    this.usedProtocolParams.add(protocolParam);
+
     if (this.credentialOfferUri) {
       this.sameDeviceVcActivationFlow(this.credentialOfferUri);
-    } else if (this.authorizationRequest) {
+    } else {
       console.info('Processing authorization request via same-device flow.');
       this.verifiablePresentationFlow(this.authorizationRequest);
     }
+  }
+
+  /** Replaces the history entry, so going back never lands on a URL that carries an offer or a request. */
+  private removeProtocolParamsFromUrl(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { credentialOfferUri: null, credential_offer_uri: null, authorizationRequest: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** Reloads the reactive store for display; the skeleton is driven by loadStatus(). */
@@ -407,16 +431,20 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   }
 
   private handleCredentialRejected(flowResult: FinalizeIssuancePayload, decision: string): Observable<boolean> {
-    const event = decision === 'REJECTED'
+    const rejectedByUser = decision === 'REJECTED' || decision === 'REJECTED_BY_BACK';
+    const event = rejectedByUser
       ? NOTIFICATION_EVENT.CREDENTIAL_DELETED
       : NOTIFICATION_EVENT.CREDENTIAL_FAILURE;
-    const description = decision === 'REJECTED'
+    const description = rejectedByUser
       ? 'User rejected credential'
       : 'Timeout waiting for user decision';
 
     this.notifyIssuer(flowResult, event, description);
     this.credentialDecisionService.showTempMessage('home.rejected-msg', 'error');
-    return from(this.router.navigate(['/tabs/credentials']));
+    if (decision === 'REJECTED_BY_BACK') {
+      return of(false);
+    }
+    return from(this.router.navigate(['/tabs/credentials'], { replaceUrl: true }));
   }
 
   private notifyIssuer(flowResult: FinalizeIssuancePayload, event: string, description: string): void {
@@ -443,7 +471,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
       switchMap(() => {
         // A load FAILURE is not an empty wallet — surface a load error, not "no credentials".
         if (this.credentialCacheService.status() === 'error') {
-          return from(this.router.navigate(['/tabs/credentials'])).pipe(
+          return from(this.router.navigate(['/tabs/credentials'], { replaceUrl: true })).pipe(
             switchMap(() =>
               this.toastServiceHandler
                 .showErrorAlertByTranslateLabel('errors.loading-VCs')
@@ -468,7 +496,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
             selectableVcList = selectableVcList.filter(c => c.lifeCycleStatus === 'VALID');
             if (selectableVcList.length === 0) {
               // Genuinely empty (store is loaded, no matching credentials).
-              return from(this.router.navigate(['/tabs/credentials'])).pipe(
+              return from(this.router.navigate(['/tabs/credentials'], { replaceUrl: true })).pipe(
                 switchMap(() =>
                   this.toastServiceHandler
                     .showErrorAlertByTranslateLabel('errors.no-credentials-available')
@@ -491,6 +519,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
             return from(
               this.router.navigate(['/tabs/vc-selector/'], {
                 queryParams: { executionResponse: JSON.stringify(executionResponse) },
+                replaceUrl: true,
               })
             );
           })
@@ -516,7 +545,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
 
     return this.walletService.refreshCredentials()
       .pipe(
-        switchMap(() => from(this.router.navigate(['/tabs/credentials']))),
+        switchMap(() => from(this.router.navigate(['/tabs/credentials'], { replaceUrl: true }))),
         tap(() => {
           this.loader.removeLoadingProcess();
         })
@@ -595,8 +624,12 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
         .subscribe();
     }
 
+    if (errorResponse instanceof UserCancelledByBackError) {
+      return;
+    }
+
     setTimeout(()=>{
-      void this.router.navigate(['/tabs/credentials'])
+      void this.router.navigate(['/tabs/credentials'], { replaceUrl: true })
     }, 1000);
   }
 

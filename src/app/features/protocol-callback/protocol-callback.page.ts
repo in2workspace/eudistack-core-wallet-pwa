@@ -29,6 +29,7 @@ export class ProtocolCallbackPage implements OnInit {
         if (credentialOfferUri) {
           void this.router.navigate(['/tabs/credentials'], {
             queryParams: { credentialOfferUri },
+            replaceUrl: true,
           });
           return;
         }
@@ -37,11 +38,12 @@ export class ProtocolCallbackPage implements OnInit {
         if (authorizationRequest) {
           void this.router.navigate(['/tabs/credentials'], {
             queryParams: { authorizationRequest },
+            replaceUrl: true,
           });
           return;
         }
 
-        void this.router.navigate(['/tabs/credentials']);
+        void this.router.navigate(['/tabs/credentials'], { replaceUrl: true });
       });
   }
 }

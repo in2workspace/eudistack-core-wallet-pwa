@@ -26,6 +26,13 @@ export class Oid4vciError extends AppError {
   }
 }
 
+/** The holder left the tx_code dialog with the browser's back button: the flow ends on the screen they went back to. */
+export class UserCancelledByBackError extends Oid4vciError {
+  public constructor() {
+    super('User cancelled tx_code entry by going back', { code: 'user_cancelled' });
+  }
+}
+
 /** The Issuer answered `credential_offer_expired` (HTTP 410): expired or already consumed offer. */
 export class CredentialOfferExpiredError extends Oid4vciError {
   public constructor(cause?: unknown) {

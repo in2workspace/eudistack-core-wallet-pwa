@@ -156,12 +156,36 @@ describe('VcViewComponent', () => {
     expect(component.isAlertOpenNotFound).toBeFalsy();
   });
 
-  it('setOpenDeleteNotFound should correctly set isAlertOpenDeleteNotFound', () => {
-    component.setOpenDeleteNotFound(true);
-    expect(component.isAlertOpenDeleteNotFound).toBeTruthy();
+  describe('alerts closed without their buttons (EUD-415)', () => {
+    const dismiss = (buttons: unknown) => {
+      const alerts: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('ion-alert'));
+      const alert = alerts.find(element => (element as unknown as { buttons: unknown }).buttons === buttons);
+      alert!.dispatchEvent(new CustomEvent('didDismiss'));
+    };
 
-    component.setOpenDeleteNotFound(false);
-    expect(component.isAlertOpenDeleteNotFound).toBeFalsy();
+    it('DeleteAlert_DismissedByBack_CanBeOpenedAgain', () => {
+      // Arrange
+      component.isModalDeleteOpen = true;
+      fixture.detectChanges();
+
+      // Act
+      dismiss(component.deleteButtons);
+
+      // Assert
+      expect(component.isModalDeleteOpen).toBe(false);
+    });
+
+    it('UnsignedAlert_DismissedByBack_CanBeOpenedAgain', () => {
+      // Arrange
+      component.isModalUnsignedOpen = true;
+      fixture.detectChanges();
+
+      // Act
+      dismiss(component.unsignedButtons);
+
+      // Assert
+      expect(component.isModalUnsignedOpen).toBe(false);
+    });
   });
 
   it('setOpenExpirationNotFound should correctly set isAlertExpirationOpenNotFound', () => {

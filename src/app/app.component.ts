@@ -18,6 +18,7 @@ import { SwUpdateService } from './core/services/sw-update.service';
 import { AuthService } from './core/services/auth.service';
 import { TelemetryService } from './core/services/telemetry.service';
 import { PwaInstallService } from './shared/services/pwa-install.service';
+import { OverlayBackDismissService } from './shared/services/overlay-back-dismiss.service';
 
 @Component({
     selector: 'app-root',
@@ -42,6 +43,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly telemetry = inject(TelemetryService);
   private readonly pwaInstall = inject(PwaInstallService);
+  private readonly _overlayBackDismiss = inject(OverlayBackDismissService); // eagerly start closing dialogs on back
 
   public routerEvents$ = this.router.events;
   // if the route is "/", don't allow menu popover

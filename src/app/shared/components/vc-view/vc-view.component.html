@@ -85,7 +85,7 @@
     [header]="'vc-view.delete-header' | translate"
     [message]="'vc-view.delete-message' | translate"
     [buttons]="deleteButtons"
-    (didDismiss)="setOpenDeleteNotFound(false)"
+    (didDismiss)="isModalDeleteOpen = false"
   ></ion-alert>
 
   <ion-alert
@@ -94,6 +94,7 @@
     [header]="'vc-view.unsigned-header' | translate"
     [message]="'vc-view.unsigned-message' | translate"
     [buttons]="unsignedButtons"
+    (didDismiss)="isModalUnsignedOpen = false"
   ></ion-alert>
 </ion-card>
 

@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { IonicModule, ModalController } from '@ionic/angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { DEVICE_NAME_MAX_LENGTH, isValidDeviceName, limitDeviceName } from 'src/app/core/utils/device-proposal';
@@ -32,6 +32,12 @@ export class RenameDeviceModalComponent implements OnInit {
   public readonly valid = computed(() => isValidDeviceName(this.name()));
 
   private readonly modalCtrl = inject(ModalController);
+  /** Going back closes the modal while its work runs; a later dismiss would close whatever is on top by then. */
+  private closed = false;
+
+  public constructor() {
+    inject(DestroyRef).onDestroy(() => (this.closed = true));
+  }
 
   public ngOnInit(): void {
     this.name.set(limitDeviceName(this.currentName));
@@ -65,6 +71,7 @@ export class RenameDeviceModalComponent implements OnInit {
     } finally {
       this.busy.set(false);
     }
+    if (this.closed) return;
     void this.modalCtrl.dismiss(null, 'confirm');
   }
 }

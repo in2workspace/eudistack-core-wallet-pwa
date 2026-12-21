@@ -1,4 +1,4 @@
-import { Component, Input, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Input, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule, ModalController } from '@ionic/angular';
 import { TranslateModule } from '@ngx-translate/core';
@@ -31,6 +31,12 @@ export class ConfirmModalComponent {
   public readonly failed = signal(false);
 
   private readonly modalCtrl = inject(ModalController);
+  /** Going back closes the modal while its work runs; a later dismiss would close whatever is on top by then. */
+  private closed = false;
+
+  public constructor() {
+    inject(DestroyRef).onDestroy(() => (this.closed = true));
+  }
 
   public onCancel(): void {
     if (this.busy()) return;
@@ -53,6 +59,7 @@ export class ConfirmModalComponent {
     } finally {
       this.busy.set(false);
     }
+    if (this.closed) return;
     await this.modalCtrl.dismiss(null, 'confirm');
   }
 }

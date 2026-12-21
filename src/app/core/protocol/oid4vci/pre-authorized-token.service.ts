@@ -8,7 +8,8 @@ import { ModalController } from '@ionic/angular';
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { TranslateService } from '@ngx-translate/core';
 import { WalletService } from 'src/app/core/services/wallet.service';
-import { Oid4vciError } from '../../models/error/Oid4vciError';
+import { Oid4vciError, UserCancelledByBackError } from '../../models/error/Oid4vciError';
+import { isDismissedByBack } from 'src/app/shared/services/overlay-back-dismiss.service';
 import { wrapOid4vciHttpError } from 'src/app/shared/helpers/http-error-message';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TxCodeModalComponent } from 'src/app/shared/components/tx-code-modal/tx-code-modal.component';
@@ -125,6 +126,9 @@ export class PreAuthorizedTokenService {
     const { data, role } = await modal.onDidDismiss();
 
     if (role === 'cancel') {
+      if (isDismissedByBack(data)) {
+        throw new UserCancelledByBackError();
+      }
       throw new Oid4vciError('User cancelled tx_code entry', {
         code: 'user_cancelled',
       });

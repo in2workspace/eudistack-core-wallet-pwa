@@ -36,6 +36,21 @@ describe('ConfirmModalComponent', () => {
     expect(modalCtrlMock.dismiss).toHaveBeenCalledWith(null, 'confirm');
   });
 
+  it('OnConfirm_ModalClosedWhileTheActionRuns_DoesNotDismissWhateverIsOnTop', async () => {
+    // Arrange
+    let finish: () => void = () => undefined;
+    const fixture = await createFixture({ action: () => new Promise<void>(resolve => { finish = resolve; }) });
+    const running = fixture.componentInstance.onConfirm();
+
+    // Act
+    fixture.destroy();
+    finish();
+    await running;
+
+    // Assert
+    expect(modalCtrlMock.dismiss).not.toHaveBeenCalled();
+  });
+
   it('closes with cancel', async () => {
     const fixture = await createFixture();
 
