@@ -1,0 +1,64 @@
+<div class="modal-backdrop">
+  <form class="modal-content" (submit)="$event.preventDefault(); onSave()">
+    <button
+      type="button"
+      class="close-btn"
+      (click)="onCancel()"
+      [disabled]="busy()"
+      [attr.aria-label]="'devices.cancel' | translate"
+    >
+      <ion-icon name="close-outline"></ion-icon>
+    </button>
+
+    <div class="icon-wrapper">
+      <ion-icon name="pencil-outline" aria-hidden="true"></ion-icon>
+    </div>
+
+    <h2 id="rename-device-title">{{ 'devices.rename-header' | translate }}</h2>
+
+    <div class="rename-field">
+      <label class="rename-field__label" for="rename-device-name">{{ 'devices.rename-label' | translate }}</label>
+      <input
+        id="rename-device-name"
+        class="rename-field__input"
+        type="text"
+        autocomplete="off"
+        [value]="name()"
+        [disabled]="busy()"
+        [attr.aria-invalid]="!valid()"
+        aria-describedby="rename-device-counter"
+        (input)="onInput($event)"
+      />
+      <span class="rename-field__counter" id="rename-device-counter" aria-live="polite">
+        {{ length() }}/{{ maxLength }}
+      </span>
+    </div>
+
+    @if (failed()) {
+      <p class="modal-error" role="alert">
+        <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+        <span>{{ 'devices.rename-failed' | translate }}</span>
+      </p>
+    } @else if (!valid()) {
+      <p class="rename-field__hint">{{ 'devices.rename-invalid' | translate: { max: maxLength } }}</p>
+    }
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" (click)="onCancel()" [disabled]="busy()">
+        {{ 'devices.cancel' | translate }}
+      </button>
+      <button
+        type="submit"
+        id="devices-rename-save"
+        class="btn btn-primary"
+        [disabled]="busy() || !valid()"
+        [attr.aria-busy]="busy() || null"
+      >
+        @if (busy()) {
+          <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
+        }
+        {{ 'devices.save' | translate }}
+      </button>
+    </div>
+  </form>
+</div>

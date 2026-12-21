@@ -295,6 +295,71 @@ describe('IssuerMetadataCacheService', () => {
       ).resolves.toBeNull();
     });
 
+    describe('credentials issued before the versioned types', () => {
+      const w3c = (type: string, name: string): Partial<CredentialsConfigurationsSuppported> => ({
+        format: 'jwt_vc_json',
+        credential_definition: { type: ['VerifiableCredential', type] },
+        credential_metadata: buildMetadataDisplay(name),
+      });
+      const CURRENT = {
+        'learcredential.employee.sd.9': {
+          format: 'dc+sd-jwt',
+          vct: 'learcredential.employee.sd.9',
+          credential_metadata: buildMetadataDisplay('SD-JWT employee'),
+        },
+        'learcredential.employee.w3c.4': w3c('learcredential.employee.w3c.4', 'Employee'),
+        'learcredential.machine.w3c.3': w3c('learcredential.machine.w3c.3', 'Machine'),
+        'gx.labelcredential.w3c.2': w3c('gx.labelcredential.w3c.2', 'Label'),
+      };
+      // The order STG publishes: the old versions come first.
+      const WITH_OLD_VERSIONS = {
+        'learcredential.employee.w3c.2': w3c('LEARCredentialEmployee', 'Employee (DOME v2)'),
+        'learcredential.employee.w3c.3': w3c('LEARCredentialEmployee', 'Employee (DOME v3)'),
+        'learcredential.machine.w3c.2': w3c('LEARCredentialMachine', 'Machine (DOME v2)'),
+        'gx.labelcredential.w3c.1': w3c('gx:LabelCredential', 'Label v1'),
+        ...CURRENT,
+      };
+
+      const nameOf = async (type: string, format?: string) =>
+        service.findCredentialDisplayName('urn:uuid:unmapped', [type, 'VerifiableCredential'], format);
+
+      it.each([
+        ['LEARCredentialEmployee', 'Employee'],
+        ['LEARCredentialMachine', 'Machine'],
+        ['gx:LabelCredential', 'Label'],
+      ])('reads %s with the current version, whatever old versions the issuer publishes', async (type, expected) => {
+        seedIssuer(ISSUER, CURRENT);
+        await expect(nameOf(type, 'jwt_vc_json')).resolves.toBe(expected);
+
+        seedIssuer(ISSUER, WITH_OLD_VERSIONS);
+        await expect(nameOf(type, 'jwt_vc_json')).resolves.toBe(expected);
+      });
+
+      it('does not take SD-JWT metadata when the format of the credential is unknown', async () => {
+        seedIssuer(ISSUER, CURRENT);
+
+        await expect(nameOf('LEARCredentialEmployee')).resolves.toBe('Employee');
+      });
+
+      it('compares versions as numbers', async () => {
+        seedIssuer(ISSUER, {
+          'learcredential.employee.w3c.10': w3c('learcredential.employee.w3c.10', 'Version 10'),
+          'learcredential.employee.w3c.9': w3c('learcredential.employee.w3c.9', 'Version 9'),
+        });
+
+        await expect(nameOf('LEARCredentialEmployee')).resolves.toBe('Version 10');
+      });
+
+      it('keeps reading a current credential with its own version', async () => {
+        seedIssuer(ISSUER, {
+          'learcredential.employee.w3c.5': w3c('learcredential.employee.w3c.5', 'Employee v5'),
+          ...CURRENT,
+        });
+
+        await expect(nameOf('learcredential.employee.w3c.4')).resolves.toBe('Employee');
+      });
+    });
+
     it('skips a matching configuration that carries no credential_metadata', async () => {
       seedIssuer(ISSUER, { 'doctorid.sd.1': { format: 'dc+sd-jwt' } });
 
@@ -328,6 +393,34 @@ describe('IssuerMetadataCacheService', () => {
       await expect(
         service.findCredentialMetadata('urn:uuid:unmapped', ['doctorid.sd.1'])
       ).resolves.toBeNull();
+    });
+
+    describe('with a malformed configuration in the metadata of a known issuer', () => {
+      const EMPLOYEE = {
+        format: 'jwt_vc_json',
+        credential_definition: { type: ['VerifiableCredential', 'learcredential.employee.w3c.4'] },
+        credential_metadata: buildMetadataDisplay('Employee'),
+      };
+      const CURRENT_AND_OLD_TYPES = ['learcredential.employee.w3c.4', 'LEARCredentialEmployee'];
+      const nameOf = async (type: string) =>
+        service.findCredentialDisplayName('urn:uuid:unmapped', ['VerifiableCredential', type], 'jwt_vc_json');
+
+      it.each(CURRENT_AND_OLD_TYPES.flatMap(type => [null, 'text', 7].map(malformed => [type, malformed] as const)))(
+        'still describes %s when another issuer publishes %p as a configuration', async (type, malformed) => {
+          seedIssuer(ISSUER, { 'learcredential.employee.w3c.4': EMPLOYEE });
+          seedIssuer(OTHER_ISSUER, { broken: malformed as unknown as Partial<CredentialsConfigurationsSuppported> });
+
+          await expect(nameOf(type)).resolves.toBe('Employee');
+        });
+
+      it.each(CURRENT_AND_OLD_TYPES)('still describes %s when a configuration declares its type as a text', async type => {
+        seedIssuer(ISSUER, {
+          broken: { ...EMPLOYEE, credential_definition: { type: 'LEARCredentialEmployee' as unknown as string[] } },
+          'learcredential.employee.w3c.4': EMPLOYEE,
+        });
+
+        await expect(nameOf(type)).resolves.toBe('Employee');
+      });
     });
 
     it('returns null when no known issuer matches', async () => {
