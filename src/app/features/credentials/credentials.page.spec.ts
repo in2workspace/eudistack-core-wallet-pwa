@@ -4,7 +4,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from 'src/app/core/services/auth.service';
 import { EMPTY, of, throwError } from 'rxjs';
-import { CredentialOfferExpiredError } from 'src/app/core/models/error/Oid4vciError';
+import { CredentialOfferExpiredError, Oid4vciError, UserCancelledByBackError } from 'src/app/core/models/error/Oid4vciError';
 import { ModalController } from '@ionic/angular';
 import { CredentialsPage } from './credentials.page';
 import { VcViewComponent } from 'src/app/shared/components/vc-view/vc-view.component';
@@ -211,7 +211,7 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       (component as any).verifiablePresentationFlow(vpQrCode);
       tick();
 
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
     }));
 
     it('should show error alert after navigation completes', fakeAsync(() => {
@@ -245,7 +245,7 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
 
       expect(mockRouter.navigate).toHaveBeenCalledWith(
         ['/tabs/vc-selector/'],
-        expect.objectContaining({ queryParams: expect.any(Object) })
+        expect.objectContaining({ queryParams: expect.any(Object), replaceUrl: true })
       );
     }));
   });
@@ -462,7 +462,35 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       (component as any).credentialActivationFlow('https://issuer.example/credential-offer/abc');
       tick(1000);
 
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
+    }));
+
+    it('flowEngine_txCodeClosedByBack_staysSilentAndDoesNotNavigate', fakeAsync(() => {
+      // Arrange
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      performOid4vciFlow.mockRejectedValue(new UserCancelledByBackError());
+
+      // Act
+      (component as any).credentialActivationFlow('https://issuer.example/credential-offer/abc');
+      tick(1000);
+
+      // Assert
+      expect(mockToastServiceHandler.showErrorAlertByTranslateLabel).not.toHaveBeenCalled();
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+    }));
+
+    it('flowEngine_txCodeCancelledWithItsButton_staysSilentAndReturnsToTheList', fakeAsync(() => {
+      // Arrange
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      performOid4vciFlow.mockRejectedValue(new Oid4vciError('User cancelled tx_code entry', { code: 'user_cancelled' }));
+
+      // Act
+      (component as any).credentialActivationFlow('https://issuer.example/credential-offer/abc');
+      tick(1000);
+
+      // Assert
+      expect(mockToastServiceHandler.showErrorAlertByTranslateLabel).not.toHaveBeenCalled();
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
     }));
 
     it('keeps the generic alert for failures after the engine (e.g. finalize)', fakeAsync(() => {
@@ -746,7 +774,7 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
 
       // Assert
       expect(mockToastServiceHandler.showErrorAlertByTranslateLabel).toHaveBeenCalledWith('errors.failed-qr-process');
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
     }));
   });
 
@@ -868,6 +896,74 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       );
     }));
 
+    it('credentialActivationFlow_reviewClosedByBack_rejectsNotifiesTheIssuerAndStaysWhereTheHolderWent', fakeAsync(() => {
+      // Arrange
+      engine.performOid4vciFlow.mockResolvedValue(flowResult());
+      decision.showDecisionDialog.mockResolvedValue('REJECTED_BY_BACK');
+
+      // Act
+      (component as any).credentialActivationFlow('offer-uri');
+      tick();
+
+      // Assert
+      expect(wallet.finalizeCredentialIssuance).not.toHaveBeenCalled();
+      expect(notifications.notifyIssuer).toHaveBeenCalledWith(
+        'https://issuer.example/notify',
+        'at-123',
+        'n-1',
+        'credential_deleted',
+        'User rejected credential'
+      );
+      expect(decision.showTempMessage).toHaveBeenCalledWith('home.rejected-msg', 'error');
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+    }));
+
+    it('credentialActivationFlow_reviewRejectedWithItsButton_returnsToTheListReplacingTheEntry', fakeAsync(() => {
+      // Arrange
+      engine.performOid4vciFlow.mockResolvedValue(flowResult());
+      decision.showDecisionDialog.mockResolvedValue('REJECTED');
+
+      // Act
+      (component as any).credentialActivationFlow('offer-uri');
+      tick();
+
+      // Assert
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
+    }));
+
+    it('credentialActivationFlow_reviewClosedByBackWithoutIssuerNotifications_showsTheRejectionWithoutNotifying', fakeAsync(() => {
+      // Arrange
+      engine.performOid4vciFlow.mockResolvedValue(
+        flowResult({ issuerMetadata: { credentialIssuer: 'https://issuer.example', credential_configurations_supported: {} } })
+      );
+      decision.showDecisionDialog.mockResolvedValue('REJECTED_BY_BACK');
+
+      // Act
+      (component as any).credentialActivationFlow('offer-uri');
+      tick();
+
+      // Assert
+      expect(notifications.notifyIssuer).not.toHaveBeenCalled();
+      expect(decision.showTempMessage).toHaveBeenCalledWith('home.rejected-msg', 'error');
+    }));
+
+    it('credentialActivationFlow_reviewClosedByBackAndIssuerNotificationFails_stillShowsTheRejection', fakeAsync(() => {
+      // Arrange
+      const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      engine.performOid4vciFlow.mockResolvedValue(flowResult());
+      decision.showDecisionDialog.mockResolvedValue('REJECTED_BY_BACK');
+      notifications.notifyIssuer.mockReturnValue(throwError(() => new Error('notify down')));
+
+      // Act
+      (component as any).credentialActivationFlow('offer-uri');
+      tick();
+
+      // Assert
+      expect(decision.showTempMessage).toHaveBeenCalledWith('home.rejected-msg', 'error');
+      expect(mockToastServiceHandler.showErrorAlertByTranslateLabel).not.toHaveBeenCalled();
+      error.mockRestore();
+    }));
+
     it('does not break the issuance when the issuer notification fails', fakeAsync(() => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
       engine.performOid4vciFlow.mockResolvedValue(flowResult());
@@ -924,7 +1020,117 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       tick(1000);
 
       expect(mockToastServiceHandler.showErrorAlertByTranslateLabel).not.toHaveBeenCalled();
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
     }));
+  });
+
+  describe('single-use offers and requests (EUD-415)', () => {
+    const OFFER = 'https://issuer.example/credential-offer/abc';
+    const REQUEST = 'openid4vp://authorize?request_uri=http://verifier.example/request/1';
+    let activationFlow: jest.SpyInstance;
+    let presentationFlow: jest.SpyInstance;
+
+    beforeEach(() => {
+      activationFlow = jest
+        .spyOn(component as unknown as { sameDeviceVcActivationFlow: () => void }, 'sameDeviceVcActivationFlow')
+        .mockImplementation();
+      presentationFlow = jest
+        .spyOn(component as unknown as { verifiablePresentationFlow: () => void }, 'verifiablePresentationFlow')
+        .mockImplementation();
+      jest.spyOn(console, 'info').mockImplementation(() => undefined);
+    });
+
+    const start = (): void => (component as any).startPendingProtocolFlow();
+
+    it('startPendingProtocolFlow_offerInTheUrl_removesTheParamsReplacingTheHistoryEntry', () => {
+      // Arrange
+      component.credentialOfferUri = OFFER;
+
+      // Act
+      start();
+
+      // Assert
+      expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+        queryParams: { credentialOfferUri: null, credential_offer_uri: null, authorizationRequest: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }));
+      expect(activationFlow).toHaveBeenCalledWith(OFFER);
+    });
+
+    it('startPendingProtocolFlow_requestInTheUrl_removesTheParamsAndStartsThePresentation', () => {
+      // Arrange
+      (component as any).authorizationRequest = REQUEST;
+
+      // Act
+      start();
+
+      // Assert
+      expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+      expect(presentationFlow).toHaveBeenCalledWith(REQUEST);
+      expect(activationFlow).not.toHaveBeenCalled();
+    });
+
+    it('startPendingProtocolFlow_sameOfferReceivedAgain_doesNotRunItTwice', () => {
+      // Arrange
+      component.credentialOfferUri = OFFER;
+      start();
+
+      // Act
+      start();
+
+      // Assert
+      expect(activationFlow).toHaveBeenCalledTimes(1);
+    });
+
+    it('startPendingProtocolFlow_sameRequestReceivedAgain_doesNotRunItTwice', () => {
+      // Arrange
+      (component as any).authorizationRequest = REQUEST;
+      start();
+
+      // Act
+      start();
+
+      // Assert
+      expect(presentationFlow).toHaveBeenCalledTimes(1);
+    });
+
+    it('startPendingProtocolFlow_usedOfferReceivedAgain_stillRemovesTheParamsFromTheUrl', () => {
+      // Arrange
+      component.credentialOfferUri = OFFER;
+      start();
+      mockRouter.navigate.mockClear();
+
+      // Act
+      start();
+
+      // Assert
+      expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
+      expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+    });
+
+    it('startPendingProtocolFlow_differentOfferAfterAUsedOne_runsIt', () => {
+      // Arrange
+      component.credentialOfferUri = OFFER;
+      start();
+      component.credentialOfferUri = 'https://issuer.example/credential-offer/other';
+
+      // Act
+      start();
+
+      // Assert
+      expect(activationFlow).toHaveBeenCalledTimes(2);
+      expect(activationFlow).toHaveBeenLastCalledWith('https://issuer.example/credential-offer/other');
+    });
+
+    it('startPendingProtocolFlow_noOfferNorRequest_doesNothing', () => {
+      // Act
+      start();
+
+      // Assert
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+      expect(activationFlow).not.toHaveBeenCalled();
+      expect(presentationFlow).not.toHaveBeenCalled();
+    });
   });
 });

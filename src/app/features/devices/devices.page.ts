@@ -136,6 +136,7 @@ export class DevicesPage implements OnInit {
    */
   public async revoke(device: WalletInstance): Promise<void> {
     const current = device.current;
+    let revocation: Promise<boolean> | undefined;
     const modal = await this.modalController.create({
       component: ConfirmModalComponent,
       componentProps: {
@@ -148,15 +149,20 @@ export class DevicesPage implements OnInit {
         actionVariant: 'danger',
         busyKey: 'devices.revoking',
         errorKey: 'devices.revoke-failed',
-        action: () => firstValueFrom(this.walletInstances.revoke(device.id), { defaultValue: undefined }),
+        action: () => {
+          const request = firstValueFrom(this.walletInstances.revoke(device.id), { defaultValue: undefined });
+          revocation = request.then(() => true, () => false);
+          return request;
+        },
       },
       cssClass: 'confirm-modal',
       backdropDismiss: false,
       showBackdrop: false,
     });
     await modal.present();
-    const { role } = await modal.onDidDismiss();
-    if (role !== 'confirm') return;
+    await modal.onDidDismiss();
+    // The revocation decides, not how the dialog closed: going back closes it while the call is still running.
+    if (!(await revocation)) return;
     if (current) {
       await this.leaveRevokedDevice();
     } else {

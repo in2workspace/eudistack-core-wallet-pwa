@@ -11,6 +11,7 @@ import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
 import { UserPreferencesService} from "../../shared/services/user-preferences.service";
+import { AbandonedPresentationService } from './abandoned-presentation.service';
 
 describe('VcSelectorPage', () => {
   let component: VcSelectorPage;
@@ -21,6 +22,7 @@ describe('VcSelectorPage', () => {
   let mockAlertController: jest.Mocked<AlertController>;
   let mockAlert: any;
   let mockUserPrefs: any;
+  let mockAbandonedPresentations: { wasAbandoned: jest.Mock };
 
   const mockMandatee: Mandatee = {
     id: 'mandatee1',
@@ -179,6 +181,10 @@ describe('VcSelectorPage', () => {
       darkMode: jest.fn().mockReturnValue(false)
     };
 
+    mockAbandonedPresentations = {
+      wasAbandoned: jest.fn().mockReturnValue(false),
+    };
+
     // Setup default return values
     mockAlert.onDidDismiss.mockResolvedValue({ role: 'ok' });
     mockAlertController.create.mockResolvedValue(mockAlert);
@@ -193,7 +199,8 @@ describe('VcSelectorPage', () => {
         { provide: Oid4vpEngineService, useValue: mockOid4vpEngineService },
         { provide: CredentialDecisionService, useValue: mockCredentialDecisionService },
         { provide: LoaderService, useValue: mockLoader },
-        { provide: ToastServiceHandler, useValue: mockToast }
+        { provide: ToastServiceHandler, useValue: mockToast },
+        { provide: AbandonedPresentationService, useValue: mockAbandonedPresentations }
       ]
     }).compileComponents();
 
@@ -253,6 +260,51 @@ describe('VcSelectorPage', () => {
 
       expect(component._VCReply.clientName).toBe('');
       expect(component.clientName).toBe('client.example.com');
+    });
+  });
+
+  describe('returning to the selection through the history (EUD-415)', () => {
+    const selectionUrl = '/tabs/vc-selector?executionResponse=request';
+    const pageShow = (persisted: boolean) => ({ persisted }) as PageTransitionEvent;
+
+    beforeEach(() => {
+      Object.defineProperty(mockRouter, 'url', { configurable: true, value: selectionUrl });
+    });
+
+    it('IonViewWillEnter_AbandonedRequest_LeavesTheSelection', () => {
+      // Arrange
+      mockAbandonedPresentations.wasAbandoned.mockReturnValue(true);
+
+      // Act
+      component.ionViewWillEnter();
+
+      // Assert
+      expect(mockAbandonedPresentations.wasAbandoned).toHaveBeenCalledWith(selectionUrl);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
+    });
+
+    it('IonViewWillEnter_LiveRequest_StaysOnTheSelection', () => {
+      // Act
+      component.ionViewWillEnter();
+
+      // Assert
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('OnPageShow_RestoredFromCache_LeavesTheSelection', () => {
+      // Act
+      component.onPageShow(pageShow(true));
+
+      // Assert
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
+    });
+
+    it('OnPageShow_FreshLoad_StaysOnTheSelection', () => {
+      // Act
+      component.onPageShow(pageShow(false));
+
+      // Assert
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
   });
 
@@ -428,8 +480,43 @@ describe('VcSelectorPage', () => {
 
       await component.sendCred(mockCred);
 
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
       expect(component.selCredList).toEqual([]);
+    });
+
+    it('sendCred_presentationSent_returnsToTheListReplacingTheSelectionEntry', async () => {
+      // Arrange
+      mockAlert.onDidDismiss.mockResolvedValue({ role: 'ok' });
+
+      // Act
+      await component.sendCred(mockCred);
+
+      // Assert
+      expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).toHaveBeenCalledTimes(1);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
+    });
+
+    it('sendCred_confirmationClosedByBack_sendsNothing', async () => {
+      // Arrange
+      mockAlert.onDidDismiss.mockResolvedValue({ role: 'cancel', data: { reason: 'back' } });
+
+      // Act
+      await component.sendCred(mockCred);
+
+      // Assert
+      expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+      expect(component.selCredList).toEqual([]);
+    });
+  });
+
+  describe('goBack', () => {
+    it('goBack_called_returnsToTheListReplacingTheSelectionEntry', () => {
+      // Act
+      component.goBack();
+
+      // Assert
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials'], { replaceUrl: true });
     });
   });
 

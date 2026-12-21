@@ -36,10 +36,10 @@ describe('CredentialDecisionService', () => {
   describe('showDecisionDialog', () => {
     const mockPreview = { id: '1', type: 'Test' } as any;
 
-    async function setupModal(role: string) {
+    async function setupModal(role: string, data?: unknown) {
       const modalSpy = {
         present: jest.fn().mockResolvedValue(undefined),
-        onDidDismiss: jest.fn().mockResolvedValue({ role })
+        onDidDismiss: jest.fn().mockResolvedValue({ role, data })
       };
       modalControllerSpy.create.mockResolvedValue(modalSpy as any);
       return modalSpy;
@@ -54,6 +54,28 @@ describe('CredentialDecisionService', () => {
     it('should return REJECTED when role is cancel', async () => {
       await setupModal('cancel');
       const result = await service.showDecisionDialog(mockPreview);
+      expect(result).toBe('REJECTED');
+    });
+
+    it('showDecisionDialog_closedByBack_returnsRejectedByBack', async () => {
+      // Arrange
+      await setupModal('cancel', { reason: 'back' });
+
+      // Act
+      const result = await service.showDecisionDialog(mockPreview);
+
+      // Assert
+      expect(result).toBe('REJECTED_BY_BACK');
+    });
+
+    it('showDecisionDialog_cancelButtonWithOtherData_returnsRejected', async () => {
+      // Arrange
+      await setupModal('cancel', { reason: 'button' });
+
+      // Act
+      const result = await service.showDecisionDialog(mockPreview);
+
+      // Assert
       expect(result).toBe('REJECTED');
     });
 

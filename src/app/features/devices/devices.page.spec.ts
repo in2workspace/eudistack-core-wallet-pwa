@@ -3,7 +3,7 @@ import { EventEmitter, NO_ERRORS_SCHEMA } from '@angular/core';
 import { Router } from '@angular/router';
 import { ModalController, PopoverController } from '@ionic/angular';
 import { LangChangeEvent, TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { DEVICE_LIST_TIMEOUT_MS, DevicesPage } from './devices.page';
 import { ConfirmModalComponent } from 'src/app/shared/components/confirm-modal/confirm-modal.component';
 import { DeviceMenuComponent } from './device-menu/device-menu.component';
@@ -294,6 +294,65 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
 
       expect(instances.revoke).not.toHaveBeenCalled();
       expect(page.devices().map(d => d.id)).toContain('wi-2');
+    });
+
+    describe('dialog closed by going back while the revocation runs (EUD-415)', () => {
+      let finish: () => void;
+      let fail: (error: Error) => void;
+
+      const revokeAndGoBack = async (device: typeof MAC) => {
+        const pending = new Subject<void>();
+        finish = () => { pending.next(); pending.complete(); };
+        fail = error => pending.error(error);
+        instances.revoke.mockReturnValue(pending);
+        await create();
+        jest.spyOn(TestBed.inject(ModalController), 'create').mockImplementation(async options => ({
+          present: jest.fn(async () => {
+            void (options!.componentProps!['action'] as () => Promise<void>)().catch(() => undefined);
+          }),
+          onDidDismiss: jest.fn(async () => ({ role: 'cancel' })),
+        }) as unknown as HTMLIonModalElement);
+        return page.revoke(device);
+      };
+
+      it('Revoke_BackBeforeItEnds_RemovesTheDeviceWhenItEnds', async () => {
+        // Arrange
+        const running = revokeAndGoBack(MAC);
+        await new Promise(resolve => setTimeout(resolve));
+
+        // Act
+        finish();
+        await running;
+
+        // Assert
+        expect(page.devices().map(d => d.id)).not.toContain('wi-2');
+      });
+
+      it('Revoke_BackBeforeRevokingTheCurrentDevice_StillLogsOutWhenItEnds', async () => {
+        // Arrange
+        const running = revokeAndGoBack(CURRENT);
+        await new Promise(resolve => setTimeout(resolve));
+
+        // Act
+        finish();
+        await running;
+
+        // Assert
+        expect(auth.forceLogout).toHaveBeenCalled();
+      });
+
+      it('Revoke_BackAndThenTheCallFails_KeepsTheDevice', async () => {
+        // Arrange
+        const running = revokeAndGoBack(MAC);
+        await new Promise(resolve => setTimeout(resolve));
+
+        // Act
+        fail(new Error('down'));
+        await running;
+
+        // Assert
+        expect(page.devices().map(d => d.id)).toContain('wi-2');
+      });
     });
 
     it('keeps the dialog open when the revocation fails and never logs out', async () => {

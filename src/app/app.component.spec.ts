@@ -15,6 +15,7 @@ import { IssuerMetadataCacheService } from './core/services/issuer-metadata-cach
 import { UserPreferencesService } from './shared/services/user-preferences.service';
 import { SingleInstanceService } from './core/services/single-instance.service';
 import { SwUpdateService } from './core/services/sw-update.service';
+import { OverlayBackDismissService } from './shared/services/overlay-back-dismiss.service';
 
 describe('AppComponent', () => {
   let component: AppComponent;
@@ -170,6 +171,11 @@ describe('AppComponent', () => {
 
   it('should create the app component', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('constructor_appStarts_startsTheServiceThatClosesDialogsOnBack', () => {
+    // Assert
+    expect(component['_overlayBackDismiss']).toBe(TestBed.inject(OverlayBackDismissService));
   });
 
   it('should read logoSrc from ThemeService snapshot', () => {

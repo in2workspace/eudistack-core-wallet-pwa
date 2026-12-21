@@ -225,7 +225,6 @@ export class VcViewComponent implements OnDestroy {
   public cred_cbor = '';
   public isAlertOpenNotFound = false;
   public isAlertExpirationOpenNotFound = false;
-  public isAlertOpenDeleteNotFound = false;
   public isModalOpen = false;
   public isModalDeleteOpen = false;
   public isModalUnsignedOpen = false;
@@ -485,10 +484,6 @@ export class VcViewComponent implements OnDestroy {
 
   public setOpenNotFound(isOpen: boolean): void {
     this.isAlertOpenNotFound = isOpen;
-  }
-
-  public setOpenDeleteNotFound(isOpen: boolean): void {
-    this.isAlertOpenDeleteNotFound = isOpen;
   }
 
   public setOpenExpirationNotFound(isOpen: boolean): void {

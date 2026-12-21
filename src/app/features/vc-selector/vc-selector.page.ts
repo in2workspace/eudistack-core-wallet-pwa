@@ -16,6 +16,7 @@ import { getExtendedCredentialType, isValidCredentialType } from 'src/app/shared
 import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
 import {UserPreferencesService} from "../../shared/services/user-preferences.service";
+import { AbandonedPresentationService, SELECTION_PATH } from './abandoned-presentation.service';
 
 // todo: show only VCs with powers to login
 // todo: if user has only one VC, use this directly
@@ -78,6 +79,7 @@ export class VcSelectorPage {
   private readonly credentialDecisionService = inject(CredentialDecisionService);
   private readonly userPrefs = inject(UserPreferencesService);
   private readonly injector = inject(Injector);
+  private readonly abandonedPresentations = inject(AbandonedPresentationService);
 
   public constructor() {
       this.route.queryParams.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -92,6 +94,16 @@ export class VcSelectorPage {
         // (queryParams re-emitting later in the component's lifetime).
         afterNextRender(() => this.updateScrollIndicator(), { injector: this.injector });
     });
+  }
+
+  public ionViewWillEnter(): void {
+    if (this.abandonedPresentations.wasAbandoned(this.router.url)) this.goBack();
+  }
+
+  // Restored from the back-forward cache: the holder left the wallet and returned through the history.
+  @HostListener('window:pageshow', ['$event'])
+  public onPageShow({ persisted }: PageTransitionEvent): void {
+    if (persisted && this.router.url.startsWith(SELECTION_PATH)) this.goBack();
   }
 
   public getExecutionParamsFromQueryParams(params: Params){
@@ -154,7 +166,7 @@ export class VcSelectorPage {
   }
 
   public goBack(): void {
-    this.router.navigate(['/tabs/credentials']);
+    this.router.navigate(['/tabs/credentials'], { replaceUrl: true });
   }
 
   private extractDomain(url: string): string {
@@ -234,7 +246,7 @@ export class VcSelectorPage {
       try {
         await this.oid4vpEngineService.buildVerifiablePresentationWithSelectedVCs(this._VCReply);
 
-        void this.router.navigate(['/tabs/credentials']);
+        void this.router.navigate(['/tabs/credentials'], { replaceUrl: true });
         this.showSuccessToast();
       } catch (err) {
         this.handleError(err);
@@ -247,7 +259,7 @@ export class VcSelectorPage {
 
   private async handleError(err: any) {
     console.error(err);
-    void this.router.navigate(['/tabs/credentials']);
+    void this.router.navigate(['/tabs/credentials'], { replaceUrl: true });
     this.selCredList = [];
   }
 

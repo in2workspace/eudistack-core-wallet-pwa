@@ -7,6 +7,7 @@ import { WalletService } from 'src/app/core/services/wallet.service';
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { CredentialOffer } from '../../models/dto/CredentialOffer';
 import { AuthorisationServerMetadata } from '../../models/dto/AuthorisationServerMetadata';
+import { UserCancelledByBackError } from '../../models/error/Oid4vciError';
 
 const METADATA = { tokenEndpoint: 'https://as.example/token' } as AuthorisationServerMetadata;
 
@@ -114,6 +115,33 @@ describe('PreAuthorizedTokenService', () => {
     ).rejects.toMatchObject({ code: 'user_cancelled' });
 
     expect(postFromUrlForTextResponse).not.toHaveBeenCalled();
+  });
+
+  it('getPreAuthorizedToken_codeModalClosedByBack_throwsUserCancelledByBackError', async () => {
+    // Arrange
+    onDidDismiss.mockResolvedValue({ data: { reason: 'back' }, role: 'cancel' });
+
+    // Act & Assert
+    await expect(
+      service.getPreAuthorizedToken(
+        offerWith({ preAuthorizedCode: 'code-1', txCode: { length: 6, inputMode: 'numeric' } }),
+        METADATA
+      )
+    ).rejects.toBeInstanceOf(UserCancelledByBackError);
+    expect(postFromUrlForTextResponse).not.toHaveBeenCalled();
+  });
+
+  it('getPreAuthorizedToken_codeModalClosedByBack_keepsTheUserCancelledCodeSoNoErrorIsShown', async () => {
+    // Arrange
+    onDidDismiss.mockResolvedValue({ data: { reason: 'back' }, role: 'cancel' });
+
+    // Act & Assert
+    await expect(
+      service.getPreAuthorizedToken(
+        offerWith({ preAuthorizedCode: 'code-1', userPinRequired: true }),
+        METADATA
+      )
+    ).rejects.toMatchObject({ code: 'user_cancelled', translationKey: undefined });
   });
 
 });
