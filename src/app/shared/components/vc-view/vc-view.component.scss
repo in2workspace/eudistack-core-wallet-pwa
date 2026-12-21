@@ -494,6 +494,44 @@
   }
 }
 
+// ── Lists of objects (e.g. compliant credentials) ────
+
+.object-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.object-list__item {
+  padding: 10px 12px;
+  border: 1px solid var(--border-default, #D1D5DB);
+  border-radius: 8px;
+  background: var(--surface-page);
+}
+
+.object-list__entries {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.object-list__label {
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.object-list__value {
+  margin: 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
 // ── Permissions / Powers ─────────────────────────────
 
 .powers {

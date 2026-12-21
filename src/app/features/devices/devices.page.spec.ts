@@ -2,13 +2,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EventEmitter, NO_ERRORS_SCHEMA } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { ActionSheetController, AlertController } from '@ionic/angular';
+import { ModalController, PopoverController } from '@ionic/angular';
 import { LangChangeEvent, TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NEVER, Subject, of, throwError } from 'rxjs';
-import { DEVICE_LIST_TIMEOUT_MS, DevicesPage, bindNameCounter, nameCounter, showRevoking } from './devices.page';
+import { NEVER, of, throwError } from 'rxjs';
+import { DEVICE_LIST_TIMEOUT_MS, DevicesPage } from './devices.page';
+import { ConfirmModalComponent } from 'src/app/shared/components/confirm-modal/confirm-modal.component';
+import { DeviceMenuComponent } from './device-menu/device-menu.component';
+import { RenameDeviceModalComponent } from './rename-device-modal/rename-device-modal.component';
 import { RemoteAuthService } from 'src/app/core/services/auth.service';
 import { WalletInstance, WalletInstanceService } from 'src/app/core/services/wallet-instance.service';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
+import { PasskeyLockAlertService } from 'src/app/shared/services/passkey-lock-alert.service';
 
 const translate = {
   currentLang: 'es',
@@ -41,11 +45,24 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
   let page: DevicesPage;
   let instances: { list: jest.Mock; rename: jest.Mock; revoke: jest.Mock; forget: jest.Mock };
   let auth: { accountId: jest.Mock; forceLogout: jest.Mock };
-  let alerts: { create: jest.Mock };
-  let sheets: { create: jest.Mock };
-  let lastAlert: { present: jest.Mock; message?: string; buttons: { text: string; id?: string; handler?: (data?: unknown) => unknown }[] };
+  let modals: { create: jest.Mock };
+  let popovers: { create: jest.Mock };
+  /** Options of the last modal, and the role it is dismissed with (after running its work, as the modal does). */
+  let lastModal: { component: unknown; componentProps: Record<string, unknown>; cssClass?: string } | undefined;
+  let modalOutcome: 'confirm' | 'cancel';
+  let popoverRole: string | undefined;
+  let lockAlert: { showIfLocked: jest.Mock };
 
   async function create(mode: 'server' | 'browser' = 'server'): Promise<void> {
+    // IonicModule provides its controllers on the component: they are replaced there.
+    TestBed.overrideComponent(DevicesPage, {
+      add: {
+        providers: [
+          { provide: ModalController, useValue: modals },
+          { provide: PopoverController, useValue: popovers },
+        ],
+      },
+    });
     await TestBed.configureTestingModule({
       schemas: [NO_ERRORS_SCHEMA],
       imports: [DevicesPage, TranslateModule.forRoot()],
@@ -53,10 +70,11 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
         { provide: TranslateService, useValue: translate },
         { provide: WalletInstanceService, useValue: instances },
         { provide: RemoteAuthService, useValue: auth },
-        { provide: AlertController, useValue: alerts },
-        { provide: ActionSheetController, useValue: sheets },
+        { provide: ModalController, useValue: modals },
+        { provide: PopoverController, useValue: popovers },
         { provide: Router, useValue: { navigate: jest.fn() } },
         { provide: WalletDiscoveryService, useValue: { mode: () => mode } },
+        { provide: PasskeyLockAlertService, useValue: lockAlert },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(DevicesPage);
@@ -70,33 +88,29 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
   }
 
   /**
-   * The next alert is a real element: `present()` writes into it the markup Ionic renders for it (input and buttons
-   * with their ids, `.alert-button-inner` and the ripple), so the page code that runs after `present()` meets the
-   * same DOM as in the app, and nothing of it exists before.
+   * The modal runs its work as the real one does: confirm runs `action` (revoke) or `save` (rename) and closes with
+   * `confirm` when it ends; when it fails it stays open, so it is never dismissed while the test runs.
    */
-  function nextAlertWithDom(markup: string): HTMLIonAlertElement {
-    const element = document.createElement('div') as unknown as HTMLIonAlertElement;
-    alerts.create.mockImplementationOnce(async options => {
-      Object.assign(element, options, {
-        present: jest.fn(async () => { (element as unknown as HTMLElement).innerHTML = markup; }),
-      });
-      lastAlert = element as unknown as typeof lastAlert;
-      return element;
-    });
-    return element;
-  }
-
-  /** Markup of an alert button as Ionic renders it. */
-  function ionicButton(id: string, label: string): string {
-    return `<button id="${id}" class="alert-button"><span class="alert-button-inner">${label}</span>`
-      + '<ion-ripple-effect></ion-ripple-effect></button>';
-  }
-
-  /** The handler of the alert button with that text. */
-  function button(label: string): (data?: unknown) => unknown {
-    const found = lastAlert.buttons.find(b => b.text === label);
-    if (!found?.handler) throw new Error(`No handler for ${label}`);
-    return found.handler;
+  function fakeModal(options: { component: unknown; componentProps: Record<string, unknown>; cssClass?: string }) {
+    lastModal = options;
+    let dismissed: Promise<{ role: string }>;
+    return {
+      present: jest.fn(async () => {
+        dismissed = (async () => {
+          if (modalOutcome === 'cancel') return { role: 'cancel' };
+          const props = options.componentProps;
+          const work = (props['action'] as (() => Promise<void>) | undefined)
+            ?? (props['save'] ? () => (props['save'] as (n: string) => Promise<void>)(String(props['nameToSave'] ?? '')) : undefined);
+          try {
+            await work?.();
+            return { role: 'confirm' };
+          } catch {
+            return { role: 'failed-and-still-open' };
+          }
+        })();
+      }),
+      onDidDismiss: jest.fn(() => dismissed),
+    };
   }
 
   beforeEach(() => {
@@ -107,13 +121,17 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       forget: jest.fn().mockResolvedValue(undefined),
     };
     auth = { accountId: jest.fn().mockReturnValue('sub-1'), forceLogout: jest.fn() };
-    alerts = {
-      create: jest.fn().mockImplementation(async options => {
-        lastAlert = { present: jest.fn(), ...options };
-        return lastAlert;
-      }),
+    lastModal = undefined;
+    lockAlert = { showIfLocked: jest.fn().mockResolvedValue(true) };
+    modalOutcome = 'confirm';
+    popoverRole = undefined;
+    modals = { create: jest.fn().mockImplementation(async options => fakeModal(options)) };
+    popovers = {
+      create: jest.fn().mockImplementation(async () => ({
+        present: jest.fn(),
+        onDidDismiss: jest.fn(async () => ({ role: popoverRole })),
+      })),
     };
-    sheets = { create: jest.fn().mockResolvedValue({ present: jest.fn() }) };
   });
 
   afterEach(() => TestBed.resetTestingModule());
@@ -169,125 +187,92 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/tabs/settings']);
   });
 
-  it('offers Rename and Revoke in the menu of a device', async () => {
-    await create();
+  describe('menu of a device (EUD-334 QA: the wallet menu look)', () => {
+    it('opens Rename and Revoke as a popover with the look of the wallet menu, next to the [...] button', async () => {
+      await create();
+      const click = new MouseEvent('click');
 
-    await page.openMenu(MAC);
+      await page.openMenu(MAC, click);
 
-    const options = sheets.create.mock.calls[0][0].buttons.map((b: { text: string }) => b.text);
-    expect(options).toEqual(['devices.rename', 'devices.revoke', 'devices.cancel']);
+      const options = popovers.create.mock.calls[0][0];
+      expect(options.component).toBe(DeviceMenuComponent);
+      expect(options.componentProps).toEqual({ deviceName: 'Mac · Chrome' });
+      expect(options.cssClass).toBe('custom-popover');
+      expect(options.event).toBe(click);
+    });
+
+    it('opens "Renombrar" or "Revocar" for the option chosen, and nothing when closed', async () => {
+      await create();
+      modalOutcome = 'cancel';
+
+      popoverRole = 'rename';
+      await page.openMenu(MAC);
+      expect(lastModal?.component).toBe(RenameDeviceModalComponent);
+
+      popoverRole = 'revoke';
+      await page.openMenu(MAC);
+      expect(lastModal?.component).toBe(ConfirmModalComponent);
+
+      modals.create.mockClear();
+      popoverRole = 'backdrop';
+      await page.openMenu(MAC);
+      expect(modals.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('rename (FR-12, AC-13)', () => {
-    it('keeps the dialog open with a message for an empty or too long name', async () => {
+    it('opens the wallet modal with the current name', async () => {
       await create();
+      modalOutcome = 'cancel';
+
       await page.rename(MAC);
 
-      expect(await button('devices.save')({ displayName: '  ' })).toBe(false);
-      expect(await button('devices.save')({ displayName: 'x'.repeat(51) })).toBe(false);
-      expect(lastAlert.message).toContain('devices.rename-invalid');
+      expect(lastModal?.component).toBe(RenameDeviceModalComponent);
+      expect(lastModal?.componentProps['currentName']).toBe('Mac · Chrome');
+      expect(lastModal?.cssClass).toBe('confirm-modal');
       expect(instances.rename).not.toHaveBeenCalled();
     });
 
     it('saves a valid name and shows it in the list', async () => {
       instances.rename.mockReturnValue(of({ ...MAC, displayName: 'Portátil' }));
       await create();
+      modals.create.mockImplementationOnce(async options =>
+        fakeModal({ ...options, componentProps: { ...options.componentProps, nameToSave: 'Portátil' } }));
+
       await page.rename(MAC);
 
-      expect(await button('devices.save')({ displayName: 'Portátil' })).toBe(true);
       expect(instances.rename).toHaveBeenCalledWith('wi-2', 'Portátil');
       expect(text()).toContain('Portátil');
     });
 
-    it('does not cap the field in UTF-16 units: the counter and Guardar apply the 50 characters', async () => {
-      await create();
-      await page.rename(MAC);
-
-      const input = alerts.create.mock.calls[0][0].inputs[0];
-      expect(input.attributes).not.toHaveProperty('maxlength');
-      expect(await button('devices.save')({ displayName: '📱'.repeat(51) })).toBe(false);
-    });
-
-    it('opens with the counter of the current name and Guardar enabled (wireframe)', async () => {
-      await create();
-      await page.rename(MAC);
-
-      expect(alerts.create.mock.calls[0][0].message).toBe('12/50');
-      expect(lastAlert.buttons.find(b => b.text === 'devices.save')?.id).toBe('devices-rename-save');
-    });
-
-    it('updates the counter as the user types and disables Guardar for an empty or too long name', () => {
-      const dialog = document.createElement('div') as unknown as HTMLIonAlertElement;
-      dialog.innerHTML = '<input value="Mac"><button id="devices-rename-save">Guardar</button>';
-      const input = dialog.querySelector('input') as HTMLInputElement;
-      const save = dialog.querySelector('button') as HTMLButtonElement;
-
-      bindNameCounter(dialog);
-      expect(dialog.message).toBe('3/50');
-      expect(save.disabled).toBe(false);
-
-      input.value = '   ';
-      input.dispatchEvent(new Event('input'));
-      expect(dialog.message).toBe('0/50');
-      expect(save.disabled).toBe(true);
-
-      input.value = '📱'.repeat(51);
-      input.dispatchEvent(new Event('input'));
-      expect(dialog.message).toBe('51/50');
-      expect(save.disabled).toBe(true);
-
-      input.value = '📱'.repeat(50);
-      input.dispatchEvent(new Event('input'));
-      expect(dialog.message).toBe('50/50');
-      expect(save.disabled).toBe(false);
-    });
-
-    it('wires the counter and Guardar of the presented dialog once it is shown', async () => {
-      await create();
-      const dialog = nextAlertWithDom(
-        `<input value="Mac · Chrome">${ionicButton('devices-cancel', 'Cancelar')}${ionicButton('devices-rename-save', 'Guardar')}`,
-      );
-
-      await page.rename(MAC);
-      const input = dialog.querySelector('input') as HTMLInputElement;
-      const save = dialog.querySelector('#devices-rename-save') as HTMLButtonElement;
-      expect(dialog.present).toHaveBeenCalled();
-      expect(dialog.message).toBe('12/50');
-      expect(save.disabled).toBe(false);
-
-      input.value = '';
-      input.dispatchEvent(new Event('input'));
-      expect(dialog.message).toBe('0/50');
-      expect(save.disabled).toBe(true);
-
-      input.value = 'Mac‮iruf';
-      input.dispatchEvent(new Event('input'));
-      expect(save.disabled).toBe(true);
-    });
-
-    it('counts characters as the user sees them', () => {
-      expect(nameCounter('  Mac · Chrome ')).toBe('12/50');
-      expect(nameCounter('📱📱')).toBe('2/50');
-    });
-
-    it('keeps the dialog open when the name cannot be saved', async () => {
+    it('lets the modal show the failure: the save rejects and the list does not change', async () => {
       instances.rename.mockReturnValue(throwError(() => new Error('down')));
       await create();
       await page.rename(MAC);
 
-      expect(await button('devices.save')({ displayName: 'Portátil' })).toBe(false);
-      expect(lastAlert.message).toBe('devices.rename-failed');
+      const save = lastModal?.componentProps['save'] as (name: string) => Promise<void>;
+      await expect(save('Portátil')).rejects.toThrow('down');
+      expect(page.devices().find(d => d.id === 'wi-2')?.displayName).toBe('Mac · Chrome');
     });
   });
 
   describe('revoke (FR-13 to FR-17, AC-14, AC-15)', () => {
-    it('confirms another device and removes it from the list', async () => {
+    it('confirms another device in the wallet confirm modal and removes it from the list', async () => {
       await create();
       await page.revoke(MAC);
 
-      expect(alerts.create.mock.calls[0][0].header).toContain('devices.revoke-header');
-      expect(alerts.create.mock.calls[0][0].message).toBe('devices.revoke-message');
-      expect(await button('devices.revoke-confirm')()).toBe(true);
+      const props = lastModal?.componentProps ?? {};
+      expect(lastModal?.component).toBe(ConfirmModalComponent);
+      expect(lastModal?.cssClass).toBe('confirm-modal');
+      expect(props).toEqual(expect.objectContaining({
+        titleKey: 'devices.revoke-header',
+        titleParams: { name: 'Mac · Chrome' },
+        descriptionKey: 'devices.revoke-message',
+        actionKey: 'devices.revoke-confirm',
+        actionVariant: 'danger',
+        busyKey: 'devices.revoking',
+        errorKey: 'devices.revoke-failed',
+      }));
       expect(instances.revoke).toHaveBeenCalledWith('wi-2');
       expect(page.devices().map(d => d.id)).not.toContain('wi-2');
       expect(auth.forceLogout).not.toHaveBeenCalled();
@@ -297,60 +282,23 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       await create();
       await page.revoke(CURRENT);
 
-      expect(alerts.create.mock.calls[0][0].header).toBe('devices.revoke-current-header');
-      expect(alerts.create.mock.calls[0][0].message).toBe('devices.revoke-current-message');
-      expect(await button('devices.revoke-current-confirm')()).toBe(true);
+      expect(lastModal?.componentProps).toEqual(expect.objectContaining({
+        titleKey: 'devices.revoke-current-header',
+        descriptionKey: 'devices.revoke-current-message',
+        actionKey: 'devices.revoke-current-confirm',
+      }));
       expect(instances.forget).toHaveBeenCalledWith('sub-1');
       expect(auth.forceLogout).toHaveBeenCalled();
     });
 
-    it('shows "Revocando" inside the Ionic button content, keeping its layout and ripple, and puts it back (wireframe)', () => {
-      const dialog = document.createElement('div') as unknown as HTMLIonAlertElement;
-      (dialog as unknown as HTMLElement).innerHTML = ionicButton('devices-revoke-confirm', 'Revocar');
-      const confirm = dialog.querySelector('button') as HTMLButtonElement;
-      const inner = confirm.querySelector('.alert-button-inner') as HTMLElement;
-      const ripple = confirm.querySelector('ion-ripple-effect');
-      const label = inner.firstChild;
-
-      const restore = showRevoking(dialog, 'Revocando…');
-      expect(confirm.disabled).toBe(true);
-      expect(confirm.getAttribute('aria-busy')).toBe('true');
-      expect(confirm.querySelector('.alert-button-inner')).toBe(inner);
-      expect(confirm.querySelector('ion-ripple-effect')).toBe(ripple);
-      expect(inner.querySelector('ion-spinner')).not.toBeNull();
-      expect(inner.textContent).toBe('Revocando…');
-
-      restore();
-      expect(confirm.disabled).toBe(false);
-      expect(confirm.hasAttribute('aria-busy')).toBe(false);
-      expect(inner.firstChild).toBe(label);
-      expect(inner.textContent).toBe('Revocar');
-      expect(inner.querySelector('ion-spinner')).toBeNull();
-    });
-
-    it('shows "Revocando" on the presented dialog while it runs and enables the button again when it fails', async () => {
-      const outcome = new Subject<void>();
-      instances.revoke.mockReturnValue(outcome);
+    it('does nothing when cancelled', async () => {
       await create();
-      const dialog = nextAlertWithDom(
-        `${ionicButton('devices-cancel', 'Cancelar')}${ionicButton('devices-revoke-confirm', 'Revocar')}`,
-      );
+      modalOutcome = 'cancel';
+
       await page.revoke(MAC);
-      const confirm = dialog.querySelector('#devices-revoke-confirm') as HTMLButtonElement;
-      const inner = confirm.querySelector('.alert-button-inner') as HTMLElement;
 
-      const result = button('devices.revoke-confirm')() as Promise<boolean>;
-      expect(confirm.disabled).toBe(true);
-      expect(inner.textContent).toBe('devices.revoking');
-      expect(inner.querySelector('ion-spinner')).not.toBeNull();
-
-      outcome.error(new Error('down'));
-      expect(await result).toBe(false);
-      expect(confirm.disabled).toBe(false);
-      expect(confirm.hasAttribute('aria-busy')).toBe(false);
-      expect(inner.textContent).toBe('Revocar');
-      expect(confirm.querySelector('ion-ripple-effect')).not.toBeNull();
-      expect(dialog.message).toBe('devices.revoke-failed');
+      expect(instances.revoke).not.toHaveBeenCalled();
+      expect(page.devices().map(d => d.id)).toContain('wi-2');
     });
 
     it('keeps the dialog open when the revocation fails and never logs out', async () => {
@@ -358,10 +306,10 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       await create();
       await page.revoke(CURRENT);
 
-      expect(await button('devices.revoke-current-confirm')()).toBe(false);
-      expect(lastAlert.message).toBe('devices.revoke-failed');
+      expect(lockAlert.showIfLocked).not.toHaveBeenCalled();
       expect(auth.forceLogout).not.toHaveBeenCalled();
       expect(instances.forget).not.toHaveBeenCalled();
+      expect(page.devices().map(d => d.id)).toContain('wi-1');
     });
 
     it('shows the lock notice and removes nothing when the service answers 403 passkey_locked', async () => {
@@ -371,11 +319,8 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       await create();
       await page.revoke(MAC);
 
-      expect(await button('devices.revoke-confirm')()).toBe(true);
-      expect(alerts.create).toHaveBeenLastCalledWith(expect.objectContaining({
-        header: 'passkey-lock.title-devices',
-        message: 'passkey-lock.message:{"date":"25/12/2026"}',
-      }));
+      expect(instances.revoke).toHaveBeenCalledWith('wi-2');
+      expect(lockAlert.showIfLocked).toHaveBeenCalledWith(expect.any(HttpErrorResponse), 'devices');
       expect(page.devices().map(d => d.id)).toContain('wi-2');
       expect(auth.forceLogout).not.toHaveBeenCalled();
     });

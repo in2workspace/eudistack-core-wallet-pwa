@@ -4,9 +4,14 @@ import { NavController } from '@ionic/angular';
 import { filter, take } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from './auth.service';
-import { DEEP_LINK_PATH_PREFIXES, FRAGMENT_LINK_PATHS, PENDING_DEEP_LINK_KEY } from '../constants/deep-link.constants';
+import {
+  DEEP_LINK_PATH_PREFIXES,
+  FRAGMENT_LINK_PATHS,
+  PENDING_DEEP_LINK_KEY,
+  SCREEN_LINK_PATH_PREFIXES,
+} from '../constants/deep-link.constants';
 
-/** `continued`: the leader opened an onboarding ticket or "it was not me" link (task 46). */
+/** `continued`: the leader opened an onboarding ticket or "it was not me" link (task 46), or a screen linked from an email (EUD-334 QA). */
 type DeepLinkOutcome = 'navigated' | 'pending-login' | 'continued';
 
 interface SingleInstanceMessage {
@@ -290,8 +295,10 @@ export class SingleInstanceService implements OnDestroy {
       // AC-04: the ticket or token never stays in this tab's address bar nor history entry.
       history.replaceState(history.state, '', window.location.pathname + window.location.search);
     }
-    const isFragmentLink = SingleInstanceService.isFragmentLinkPath(appRelative);
-    const isDeepLink = SingleInstanceService.isDeepLinkPath(appRelative) || isFragmentLink;
+    const isOfferLink = SingleInstanceService.isDeepLinkPath(appRelative);
+    const isDeepLink = isOfferLink
+      || SingleInstanceService.isFragmentLinkPath(appRelative)
+      || SingleInstanceService.isScreenLinkPath(appRelative);
     let ack: NavigateAck | null = null;
     if (isDeepLink) {
       ack = await this.requestNavigation(currentUrl);
@@ -299,8 +306,8 @@ export class SingleInstanceService implements OnDestroy {
       this.postNavigate(currentUrl);
     }
 
-    // A fragment link the leader did not acknowledge was not opened: say only that the wallet is open.
-    this.renderDuplicateTabMessage(isDeepLink && (ack !== null || !isFragmentLink), ack);
+    // A fragment or screen link the leader did not acknowledge was not opened: say only that the wallet is open.
+    this.renderDuplicateTabMessage(isDeepLink && (ack !== null || isOfferLink), ack);
   }
 
   private requestNavigation(url: string): Promise<NavigateAck | null> {
@@ -411,6 +418,19 @@ export class SingleInstanceService implements OnDestroy {
             outcome: 'continued',
             leaderStandalone: SingleInstanceService.isStandalone(),
           } satisfies SingleInstanceMessage);
+        } else if (SingleInstanceService.isScreenLinkPath(appRelative)) {
+          // EUD-334 (QA): a wallet screen linked from an email ("Revisar mis dispositivos") is opened here, or kept
+          // for after login; the other tab says it went on in this one.
+          this.whenAuthInitialized(() => {
+            this.applyDeepLink(appRelative);
+            this.channel!.postMessage({
+              type: 'NAVIGATE_ACK',
+              tabId: this.tabId,
+              replyTo: msg.tabId,
+              outcome: 'continued',
+              leaderStandalone: SingleInstanceService.isStandalone(),
+            } satisfies SingleInstanceMessage);
+          });
         } else if (SingleInstanceService.isDeepLinkPath(appRelative)) {
           this.whenAuthInitialized(() => {
             const outcome = this.applyDeepLink(appRelative);
@@ -575,6 +595,12 @@ export class SingleInstanceService implements OnDestroy {
 
   private static isDeepLinkPath(appRelative: string): boolean {
     return DEEP_LINK_PATH_PREFIXES.some((prefix) => appRelative.startsWith(prefix));
+  }
+
+  /** A wallet screen linked from an email, such as `/tabs/devices` (EUD-334 QA). */
+  private static isScreenLinkPath(appRelative: string): boolean {
+    const path = appRelative.split(/[?#]/)[0];
+    return SCREEN_LINK_PATH_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
   }
 
   /** `/t#…` or `/not-me#…` (exact path, any query or fragment). */

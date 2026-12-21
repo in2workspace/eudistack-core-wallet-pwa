@@ -234,7 +234,49 @@ describe('CredentialDisplayService', () => {
 
       const [field] = service.buildFieldsFromClaims(subject, buildPowersMetadata());
 
-      expect(field.structured).toEqual([{ label: 'Name', value: 'Alice — Admin' }]);
+      expect(field.structured).toEqual([{
+        label: 'Name',
+        value: 'Alice — Admin',
+        entries: [
+          { label: 'Type', value: 'x' },
+          { label: 'Name', value: 'Alice' },
+          { label: 'Role', value: 'Admin' },
+        ],
+      }]);
+    });
+
+    it('describes each compliant credential of a label with its id, type and digest, without the namespace', () => {
+      const service = setupWithLanguage('en');
+      const meta = { claims: [{ path: ['credentialSubject', 'gx:compliantCredentials'], display: [] }] } as any;
+      const subject = {
+        'gx:compliantCredentials': [
+          { 'gx:digestSRI': 'sha256-a', type: 'gx:DataProtection', id: 'urn:criteria:dp-1' },
+          { id: 'urn:criteria:dp-2', type: '', 'gx:digestSRI': 'sha256-b' },
+        ],
+      };
+
+      const [section] = service.createSectionsFromClaims(subject, meta);
+
+      expect(section.fields[0].structured?.map(item => item.entries)).toEqual([
+        [
+          { label: 'ID', value: 'urn:criteria:dp-1' },
+          { label: 'Type', value: 'gx:DataProtection' },
+          { label: 'Digest SRI', value: 'sha256-a' },
+        ],
+        [
+          { label: 'ID', value: 'urn:criteria:dp-2' },
+          { label: 'Digest SRI', value: 'sha256-b' },
+        ],
+      ]);
+    });
+
+    it('does not show a claim whose list is empty', () => {
+      const service = setupWithLanguage('en');
+      const meta = { claims: [{ path: ['credentialSubject', 'gx:compliantCredentials'], display: [] }] } as any;
+      const subject = { 'gx:compliantCredentials': [] };
+
+      expect(service.createSectionsFromClaims(subject, meta)).toEqual([]);
+      expect(service.buildFieldsFromClaims(subject, meta)).toEqual([]);
     });
   });
 

@@ -179,7 +179,12 @@ export class VcViewComponent implements OnDestroy {
   }
 
   public isPowersSection(section: DisplaySection): boolean {
-    return section.fields.some(field => !!field.structured?.length);
+    return section.fields.some(field => !!field.structured?.length) && !this.isObjectListSection(section);
+  }
+
+  /** A list of objects that are not powers (e.g. the compliant credentials of a label). */
+  public isObjectListSection(section: DisplaySection): boolean {
+    return section.fields.some(field => field.structured?.some(item => !!item.entries));
   }
 
   public isWideField(field: DisplayField): boolean {

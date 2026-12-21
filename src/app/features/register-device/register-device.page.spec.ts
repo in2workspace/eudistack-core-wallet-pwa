@@ -100,16 +100,30 @@ describe('RegisterDevicePage (EUD-15 "Registrar este dispositivo")', () => {
     expect(name).not.toContain('device-registration');
   });
 
-  it('cannot continue with an empty name or one longer than 50 characters (AC-02)', async () => {
+  it('cannot continue with an empty name (AC-02)', async () => {
     await createShowingForm();
     page.form.controls.name.setValue('   ');
     expect(page.canContinue()).toBe(false);
 
-    page.form.controls.name.setValue('x'.repeat(51));
-    expect(page.canContinue()).toBe(false);
-
     page.form.controls.name.setValue('x'.repeat(50));
     expect(page.canContinue()).toBe(true);
+  });
+
+  it('never holds more than 50 characters: what is typed or pasted beyond them is dropped (EUD-334 QA)', async () => {
+    await createShowingForm();
+    page.form.controls.name.setValue('x'.repeat(72));
+
+    expect(page.form.controls.name.value).toBe('x'.repeat(50));
+    expect(page.length()).toBe(50);
+    expect(page.canContinue()).toBe(true);
+  });
+
+  it('cuts by characters as the user sees them, never splitting an emoji (EUD-334 QA)', async () => {
+    await createShowingForm();
+    page.form.controls.name.setValue('📱'.repeat(51));
+
+    expect(page.form.controls.name.value).toBe('📱'.repeat(50));
+    expect(page.length()).toBe(50);
   });
 
   it('does not cut the field in UTF-16 units: 50 characters outside the BMP are a valid name', async () => {
