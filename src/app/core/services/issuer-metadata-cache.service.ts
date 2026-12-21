@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Storage } from '@ionic/storage-angular';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { CredentialIssuerMetadata, CredentialMetadata } from '../models/dto/CredentialIssuerMetadata';
+import { CredentialIssuerMetadata, CredentialMetadata, CredentialsConfigurationsSuppported } from '../models/dto/CredentialIssuerMetadata';
 
 interface CachedIssuerMetadata {
   metadata: CredentialIssuerMetadata;
@@ -14,10 +14,19 @@ interface CredentialIssuerMapping {
   configId: string;
 }
 
+interface DescribedConfiguration {
+  configId: string;
+  config: CredentialsConfigurationsSuppported;
+  metadata: CredentialMetadata;
+}
+
 const KNOWN_ISSUERS_KEY = 'known-issuers';
 const ISSUER_META_PREFIX = 'issuer-meta:';
 const CRED_ISSUER_PREFIX = 'cred-issuer:';
 const STALE_TTL_MS = 24 * 60 * 60 * 1000; // 24h
+
+/** `<type>.<format>.<version>`, e.g. `learcredential.employee.w3c.4`: the type and the version are captured. */
+const VERSIONED_CONFIG_ID = /^(.+)\.[^.]+\.(\d+)$/;
 
 /** Maps backend CredentialFormats enum names to OID4VCI protocol format strings. */
 const BACKEND_TO_PROTOCOL_FORMAT: Record<string, string> = {
@@ -176,37 +185,82 @@ export class IssuerMetadataCacheService {
   }
 
   /**
-   * Searches across all known issuers for a configuration matching the credential types.
+   * Searches the known issuers for the configuration that describes a credential. One named exactly by
+   * the credential (configuration id or `vct`) wins; otherwise the newest version of its type, which is
+   * how a credential issued before the versioned types (`LEARCredentialEmployee`) is read.
    */
   private async findMetadataByType(credentialTypes: string[], credentialFormat?: string): Promise<CredentialMetadata | null> {
-    const knownIssuers: string[] = (await this.storage.get(KNOWN_ISSUERS_KEY)) ?? [];
     // Exclude generic types that are shared across all credentials
     const specificTypes = credentialTypes.filter(t => t !== 'VerifiableCredential');
     if (specificTypes.length === 0) return null;
 
     // Map backend enum names to OID4VCI protocol format strings
     const protocolFormat = credentialFormat ? BACKEND_TO_PROTOCOL_FORMAT[credentialFormat] ?? credentialFormat : undefined;
+    const configsByIssuer = await this.findDescribedConfigurations(protocolFormat);
 
-    for (const issuerUrl of knownIssuers) {
-      const cached: CachedIssuerMetadata | null = await this.storage.get(`${ISSUER_META_PREFIX}${issuerUrl}`);
-      if (!cached?.metadata?.credential_configurations_supported) continue;
+    for (const configs of configsByIssuer) {
+      const exact = configs.find(({ configId, config }) =>
+        specificTypes.includes(configId) || (config.vct != null && specificTypes.includes(config.vct))
+      );
+      if (exact) return exact.metadata;
+    }
 
-      for (const [configId, config] of Object.entries(cached.metadata.credential_configurations_supported)) {
-        // If we know the format, only match configs with the same format
-        if (protocolFormat && config.format && config.format !== protocolFormat) continue;
-
-        const matchesConfigId = specificTypes.includes(configId);
-        const matchesDefinitionType = config.credential_definition?.type?.some(
-          t => t !== 'VerifiableCredential' && specificTypes.includes(t)
-        );
-        const matchesVct = config.vct != null && specificTypes.includes(config.vct);
-
-        if ((matchesConfigId || matchesDefinitionType || matchesVct) && config.credential_metadata) {
-          return config.credential_metadata;
-        }
-      }
+    for (const configs of configsByIssuer) {
+      const newest = findNewestOfType(configs, specificTypes);
+      if (newest) return newest.metadata;
     }
 
     return null;
   }
+
+  /** The configurations with display metadata of each known issuer, only those of `protocolFormat` when it is known. */
+  private async findDescribedConfigurations(protocolFormat?: string): Promise<DescribedConfiguration[][]> {
+    const knownIssuers: string[] = (await this.storage.get(KNOWN_ISSUERS_KEY)) ?? [];
+    const configsByIssuer: DescribedConfiguration[][] = [];
+
+    for (const issuerUrl of knownIssuers) {
+      const cached: CachedIssuerMetadata | null = await this.storage.get(`${ISSUER_META_PREFIX}${issuerUrl}`);
+      const configs: DescribedConfiguration[] = [];
+      for (const [configId, config] of Object.entries(cached?.metadata?.credential_configurations_supported ?? {})) {
+        // Every configuration of every known issuer is read: a malformed one must not break the rest.
+        if (!config || typeof config !== 'object') continue;
+        if (protocolFormat && config.format && config.format !== protocolFormat) continue;
+        if (config.credential_metadata) {
+          configs.push({ configId, config, metadata: config.credential_metadata });
+        }
+      }
+      configsByIssuer.push(configs);
+    }
+
+    return configsByIssuer;
+  }
+}
+
+function findNewestOfType(configs: DescribedConfiguration[], specificTypes: string[]): DescribedConfiguration | null {
+  const typeNames = new Set(specificTypes.map(normalizeTypeName));
+  let newest: DescribedConfiguration | null = null;
+  let newestVersion = -Infinity;
+
+  for (const candidate of configs) {
+    // Only W3C configurations declare types, so a W3C credential never takes the metadata of an SD-JWT one.
+    const declaredTypes = candidate.config.credential_definition?.type;
+    if (!Array.isArray(declaredTypes)) continue;
+
+    const parsed = VERSIONED_CONFIG_ID.exec(candidate.configId);
+    const isOfType = declaredTypes.some(t => specificTypes.includes(t))
+      || (parsed !== null && typeNames.has(normalizeTypeName(parsed[1])));
+    const version = parsed ? Number(parsed[2]) : 0;
+
+    if (isOfType && version > newestVersion) {
+      newest = candidate;
+      newestVersion = version;
+    }
+  }
+
+  return newest;
+}
+
+/** `LEARCredentialEmployee` and `learcredential.employee` are the same type written in two ways. */
+function normalizeTypeName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }

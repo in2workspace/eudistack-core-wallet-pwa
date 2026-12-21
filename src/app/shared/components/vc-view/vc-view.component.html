@@ -196,6 +196,24 @@
               }
             }
           </section>
+        } @else if(isObjectListSection(section)) {
+          <section class="drawer-section">
+            <h3 class="drawer-section__title">{{ section.section | translate }}</h3>
+            @for(field of section.fields; track field.label) {
+              <ul class="object-list">
+                @for(item of field.structured; track $index) {
+                  <li class="object-list__item">
+                    <dl class="object-list__entries">
+                      @for(entry of item.entries; track entry.label) {
+                        <dt class="object-list__label">{{ entry.label }}</dt>
+                        <dd class="object-list__value" [attr.translate]="'no'">{{ entry.value }}</dd>
+                      }
+                    </dl>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
         } @else {
           <section class="drawer-section">
             <h3 class="drawer-section__title">{{ section.section | translate }}</h3>

@@ -45,7 +45,7 @@ export class CredentialDisplayService {
     const fields: DisplayField[] = [];
     for (const claim of meta.claims) {
       const value = resolveByPath(subject, claim.path);
-      if (value == null || value === '') continue;
+      if (isEmptyValue(value)) continue;
 
       const label = this.resolveDisplayName(claim.display, claim.path[claim.path.length - 1]);
 
@@ -123,10 +123,11 @@ export class CredentialDisplayService {
       return {
         label: humanizeKey(String(entries[0][0])),
         value: entries.map(([, v]) => stringifyValue(v)).join(' — '),
+        entries: describeObject(obj),
       };
     }
 
-    return { label: '', value: stringifyValue(obj) };
+    return { label: '', value: stringifyValue(obj), entries: describeObject(obj) };
   }
 
   /** Power functions/actions are issuer-defined identifiers; unknown ones are shown as issued. */
@@ -144,7 +145,7 @@ export class CredentialDisplayService {
 
     for (const claim of meta.claims) {
       const value = resolveByPath(subject, claim.path);
-      if (value == null || value === '') continue;
+      if (isEmptyValue(value)) continue;
 
       // Array of objects → dedicated section
       if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'object') {
@@ -207,6 +208,10 @@ function walkPath(obj: any, path: string[]): unknown {
   return current === undefined ? undefined : current;
 }
 
+function isEmptyValue(value: unknown): boolean {
+  return value == null || value === '' || (Array.isArray(value) && value.length === 0);
+}
+
 function stringifyValue(value: unknown): string {
   if (value == null) return '';
   if (typeof value === 'string') return value;
@@ -216,8 +221,18 @@ function stringifyValue(value: unknown): string {
   return String(value);
 }
 
+/** The attributes that have a value, with the ones that identify the object (`id`, `type`) first. */
+function describeObject(obj: Record<string, unknown>): DisplayField[] {
+  const { id, type, ...rest } = obj;
+  return Object.entries({ ID: id, type, ...rest })
+    .map(([key, value]) => ({ label: humanizeKey(key), value: stringifyValue(value) }))
+    .filter(({ value }) => value !== '');
+}
+
+/** `gx:digestSRI` → `Digest SRI`: the namespace of a JSON-LD term says nothing to the holder. */
 function humanizeKey(str: string): string {
   const spaced = str
+    .replace(/^[a-z]+:/i, '')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[_-]/g, ' ');
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
