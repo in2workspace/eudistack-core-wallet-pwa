@@ -274,6 +274,7 @@
     "resource-not-found": "No s'ha trobat el recurs sol·licitat. Torna-ho a provar.",
     "server-error": "El servidor ha trobat un error. Torna-ho a provar més tard.",
     "verifier-post-failed": "No hem pogut enviar la resposta d'inici de sessió. Torna-ho a provar.",
+    "verifier-decline-redirect-refused": "Has rebutjat compartir les teves dades, però no hem pogut tornar a la pàgina que te les va demanar. Torna-hi per continuar.",
     "verifier-redirect-refused": "Has compartit les teves dades, però no hem pogut tornar a la pàgina que te les va demanar. Torna-hi i torna-ho a provar.",
     "credential-revoked": "Aquesta acreditació ja no és vàlida per entrar. Demana'n una de nova.",
     "signature-failed": "No hem pogut signar l'enviament. Torna-ho a provar.",

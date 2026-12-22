@@ -604,21 +604,29 @@ describe('Oid4vpEngineService.declineAuthorizationRequest (OpenID4VP 1.0 §8.5)'
     const { service, walletService } = setup();
     walletService.postOid4vpErrorResponse.mockReturnValue(of('{"redirect_uri":"https://verifier.example.com/denied"}'));
 
-    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toBe('https://verifier.example.com/denied');
+    expect(await service.declineAuthorizationRequest(responseUri, 'state-1'))
+      .toEqual({ kind: 'follow', url: 'https://verifier.example.com/denied' });
   });
 
-  it('returns null for a redirect_uri of another origin', async () => {
+  it('reports as refused a redirect_uri of another origin', async () => {
     const { service, walletService } = setup();
     walletService.postOid4vpErrorResponse.mockReturnValue(of('{"redirect_uri":"https://evil.example.net/denied"}'));
 
-    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toBeNull();
+    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toEqual({ kind: 'refused' });
   });
 
-  it('returns null without throwing when the Verifier refuses the answer', async () => {
+  it('reports none when the answer has no redirect_uri', async () => {
+    const { service, walletService } = setup();
+    walletService.postOid4vpErrorResponse.mockReturnValue(of('{}'));
+
+    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toEqual({ kind: 'none' });
+  });
+
+  it('reports none without throwing when the Verifier refuses the answer', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { service, walletService } = setup();
     walletService.postOid4vpErrorResponse.mockReturnValue(throwError(() => new Error('400')));
 
-    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toBeNull();
+    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toEqual({ kind: 'none' });
   });
 });

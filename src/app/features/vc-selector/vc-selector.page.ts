@@ -13,6 +13,7 @@ import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { getExtendedCredentialType, isValidCredentialType } from 'src/app/shared/helpers/get-credential-type.helpers';
 import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.service';
+import { VerifierRedirect } from 'src/app/core/protocol/oid4vp/verifier-redirect.util';
 import { TabBarVisibilityService } from 'src/app/core/services/tab-bar-visibility.service';
 import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
 import { PresentationDoneComponent } from '../presentation-done/presentation-done.component';
@@ -196,18 +197,21 @@ export class VcSelectorPage implements OnDestroy {
     this.sharing.set(true);
     const { redirectUri, state } = this._VCReply;
     this.loader.addLoadingProcess();
-    let verifierRedirect: string | null = null;
+    let verifierRedirect: VerifierRedirect = { kind: 'none' };
     try {
-      verifierRedirect = redirectUri && state
-        ? await this.oid4vpEngineService.declineAuthorizationRequest(redirectUri, state)
-        : null;
+      if (redirectUri && state) {
+        verifierRedirect = await this.oid4vpEngineService.declineAuthorizationRequest(redirectUri, state);
+      }
     } finally {
       this.loader.removeLoadingProcess();
     }
     if (this.destroyed || request !== this.request) return;
-    if (verifierRedirect) {
-      this.browserNavigation.follow(verifierRedirect);
+    if (verifierRedirect.kind === 'follow') {
+      this.browserNavigation.follow(verifierRedirect.url);
       return;
+    }
+    if (verifierRedirect.kind === 'refused') {
+      this.toastService.showErrorAlertByTranslateLabel('errors.verifier-decline-redirect-refused').subscribe();
     }
     this.sharing.set(false);
     this.goBack();

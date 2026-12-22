@@ -7,6 +7,7 @@ import { of, Subject } from 'rxjs';
 import { VcSelectorPage } from './vc-selector.page';
 import { VerifiableCredential, CredentialStatus, Issuer, CredentialSubject, Mandate, Mandatee, Mandator, Power, LifeCycleStatus } from 'src/app/core/models/verifiable-credential';
 import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.service';
+import { VerifierRedirect } from 'src/app/core/protocol/oid4vp/verifier-redirect.util';
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { TabBarVisibilityService } from 'src/app/core/services/tab-bar-visibility.service';
@@ -177,7 +178,7 @@ describe('VcSelectorPage', () => {
 
       mockOid4vpEngineService = {
       buildVerifiablePresentationWithSelectedVCs: jest.fn().mockResolvedValue({ redirectUri: null }),
-      declineAuthorizationRequest: jest.fn().mockResolvedValue(null),
+      declineAuthorizationRequest: jest.fn().mockResolvedValue({ kind: 'none' }),
     } as any;
 
     mockLoader = {
@@ -186,7 +187,7 @@ describe('VcSelectorPage', () => {
     } as any;
 
     mockToast = {
-      showErrorAlertByTranslateLabel: jest.fn(),
+      showErrorAlertByTranslateLabel: jest.fn().mockReturnValue(of(undefined)),
     } as any;
 
     mockBrowserNavigation = { follow: jest.fn() };
@@ -511,7 +512,8 @@ describe('VcSelectorPage', () => {
       });
 
       it('follows the Verifier redirect_uri after a cancel instead of going to the credentials', async () => {
-        mockOid4vpEngineService.declineAuthorizationRequest.mockResolvedValueOnce('https://verifier.example.com/denied');
+        mockOid4vpEngineService.declineAuthorizationRequest
+          .mockResolvedValueOnce({ kind: 'follow', url: 'https://verifier.example.com/denied' });
 
         await open(1);
 
@@ -519,15 +521,32 @@ describe('VcSelectorPage', () => {
         expect(mockRouter.navigate).not.toHaveBeenCalled();
       });
 
+      it('warns and goes to the credentials when the Verifier redirect_uri of a cancel cannot be followed', async () => {
+        mockOid4vpEngineService.declineAuthorizationRequest.mockResolvedValueOnce({ kind: 'refused' });
+
+        await open(1);
+
+        expect(mockToast.showErrorAlertByTranslateLabel).toHaveBeenCalledWith('errors.verifier-decline-redirect-refused');
+        expect(mockBrowserNavigation.follow).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      });
+
+      it('goes to the credentials without a warning when a cancel has no Verifier redirect_uri', async () => {
+        await open(1);
+
+        expect(mockToast.showErrorAlertByTranslateLabel).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      });
+
       it('does not navigate after a cancel when the page was left while the Verifier answered', async () => {
-        let release: (value: string | null) => void = () => undefined;
+        let release: (value: VerifierRedirect) => void = () => undefined;
         mockOid4vpEngineService.declineAuthorizationRequest.mockReturnValueOnce(
           new Promise((resolve) => { release = resolve; })
         );
         await open(1);
 
         fixture.destroy();
-        release('https://verifier.example.com/denied');
+        release({ kind: 'follow', url: 'https://verifier.example.com/denied' });
         await new Promise((resolve) => setTimeout(resolve));
 
         expect(mockBrowserNavigation.follow).not.toHaveBeenCalled();

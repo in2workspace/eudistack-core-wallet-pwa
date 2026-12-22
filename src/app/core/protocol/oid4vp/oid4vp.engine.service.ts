@@ -40,16 +40,15 @@ export class Oid4vpEngineService {
     return this.keyStorageProvider.asksForPasskey;
   }
 
-  public async declineAuthorizationRequest(responseUri: string, state: string): Promise<string | null> {
+  public async declineAuthorizationRequest(responseUri: string, state: string): Promise<VerifierRedirect> {
     try {
       const body = await firstValueFrom(
         this.walletService.postOid4vpErrorResponse(responseUri, state, 'access_denied')
       );
-      const redirect = resolveVerifierRedirect(body, responseUri);
-      return redirect.kind === 'follow' ? redirect.url : null;
+      return resolveVerifierRedirect(body, responseUri);
     } catch (e: unknown) {
       console.warn('[OID4VP] The Verifier did not take the access_denied response.', e);
-      return null;
+      return { kind: 'none' };
     }
   }
 
