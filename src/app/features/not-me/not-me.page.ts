@@ -38,7 +38,7 @@ export type NotMeScreen = 'confirm' | 'done' | 'invalid';
 export class NotMePage implements OnInit {
   public readonly screen = signal<NotMeScreen>('confirm');
   /** What the disavowal undid; decides the text of the `done` screen. */
-  public readonly undone = signal<DisavowedKind>('PASSKEY');
+  public readonly undone = signal<DisavowedKind>('UNKNOWN');
   public readonly busy = signal(false);
   public readonly errorKey = signal('');
 
@@ -74,8 +74,7 @@ export class NotMePage implements OnInit {
     this.busy.set(true);
     this.errorKey.set('');
     try {
-      const kind = await firstValueFrom(this.onboardingTickets.disavow(this.token));
-      this.undone.set(kind === 'EMAIL' || kind === 'DEVICE' ? kind : 'PASSKEY');
+      this.undone.set(await firstValueFrom(this.onboardingTickets.disavow(this.token)));
       this.token = '';
       await this.forgetDisavowedSession();
       this.goTo('done');

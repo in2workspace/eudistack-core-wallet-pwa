@@ -83,7 +83,7 @@ describe('OnboardingTicketService (EUD-315)', () => {
       return result;
     };
 
-    it.each(['PASSKEY', 'EMAIL', 'DEVICE'])('answers what was undone: %s', async (kind) => {
+    it.each(['PASSKEY', 'EMAIL', 'DEVICE', 'NONE'])('answers what was undone: %s', async (kind) => {
       await expect(disavow({ undone: kind })).resolves.toBe(kind);
     });
 
@@ -92,12 +92,12 @@ describe('OnboardingTicketService (EUD-315)', () => {
       ['an unknown kind', { undone: 'SOMETHING' }],
       ['a body without the kind', {}],
       ['a kind that is not text', { undone: 3 }],
-    ])('answers PASSKEY for %s', async (_label, body) => {
-      await expect(disavow(body)).resolves.toBe('PASSKEY');
+    ])('answers UNKNOWN for %s', async (_label, body) => {
+      await expect(disavow(body)).resolves.toBe('UNKNOWN');
     });
 
-    it('answers PASSKEY on 204 of an older service', async () => {
-      await expect(disavow(null, 204)).resolves.toBe('PASSKEY');
+    it('answers UNKNOWN on 204 of an older service', async () => {
+      await expect(disavow(null, 204)).resolves.toBe('UNKNOWN');
     });
   });
 

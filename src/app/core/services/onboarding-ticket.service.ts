@@ -8,9 +8,9 @@ import { UrlResolverService } from './url-resolver.service';
 export const ONBOARDING_TICKET_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
 /** What the disavowal undid: the change its notice announced (C5). */
-export type DisavowedKind = 'PASSKEY' | 'EMAIL' | 'DEVICE';
+export type DisavowedKind = 'PASSKEY' | 'EMAIL' | 'DEVICE' | 'NONE' | 'UNKNOWN';
 
-const DISAVOWED_KINDS: readonly DisavowedKind[] = ['PASSKEY', 'EMAIL', 'DEVICE'];
+const DISAVOWED_KINDS: readonly DisavowedKind[] = ['PASSKEY', 'EMAIL', 'DEVICE', 'NONE'];
 
 /** Shape of an "it was not me" token (`POST /auth/onboarding-tickets/disavowals`). */
 export const DISAVOWAL_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22,64}$/;
@@ -77,7 +77,7 @@ export class OnboardingTicketService {
 
   /**
    * Confirms "it was not me" with the token of the notice email and answers what was undone.
-   * An empty or unknown body answers PASSKEY. 401 `invalid_token` when used or expired.
+   * An empty or unknown body answers UNKNOWN. 401 `invalid_token` when used or expired.
    */
   public disavow(token: string): Observable<DisavowedKind> {
     return this.http.post<{ undone?: unknown } | null>(`${this.base}/disavowals`, { token }).pipe(map(toDisavowedKind));
@@ -96,7 +96,7 @@ export class OnboardingTicketService {
 }
 
 function toDisavowedKind(body: { undone?: unknown } | null): DisavowedKind {
-  return DISAVOWED_KINDS.find((kind) => kind === body?.undone) ?? 'PASSKEY';
+  return DISAVOWED_KINDS.find((kind) => kind === body?.undone) ?? 'UNKNOWN';
 }
 
 function toRedemption(body: RedeemResponse | null): OnboardingTicketRedemption {
