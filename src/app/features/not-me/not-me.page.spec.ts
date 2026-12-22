@@ -81,12 +81,13 @@ describe('NotMePage (EUD-315)', () => {
   });
 
   describe('result per kind (C5)', () => {
-    const doneKeys = ['done-passkey', 'done-email', 'done-device'].map((key) => `wallet-access.not-me.${key}`);
+    const doneKeys = ['done-passkey', 'done-email', 'done-device', 'done-unknown'].map((key) => `wallet-access.not-me.${key}`);
 
     it.each([
       ['PASSKEY', 'done-passkey'],
       ['EMAIL', 'done-email'],
       ['DEVICE', 'done-device'],
+      ['UNKNOWN', 'done-unknown'],
     ])('shows only the text of %s', async (kind, key) => {
       disavow.mockReturnValue(of(kind));
       open();
@@ -98,17 +99,7 @@ describe('NotMePage (EUD-315)', () => {
       doneKeys.filter((other) => !other.endsWith(key)).forEach((other) => expect(text()).not.toContain(other));
     });
 
-    it.each([[undefined], ['SOMETHING'], [null]])('shows the PASSKEY text for %p', async (kind) => {
-      disavow.mockReturnValue(of(kind));
-      open();
-
-      await page.confirm();
-      fixture.detectChanges();
-
-      expect(text()).toContain('wallet-access.not-me.done-passkey');
-    });
-
-    it.each(['PASSKEY', 'EMAIL', 'DEVICE'])('adds the advice to ask the issuer to revoke for %s', async (kind) => {
+    it.each(['PASSKEY', 'EMAIL', 'DEVICE', 'UNKNOWN'])('adds the advice to ask the issuer to revoke for %s', async (kind) => {
       disavow.mockReturnValue(of(kind));
       open();
 

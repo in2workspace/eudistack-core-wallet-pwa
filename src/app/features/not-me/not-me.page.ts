@@ -15,7 +15,8 @@ export const NOT_ME_TOKEN_FREE_PATH = '/not-me';
 /**
  * Screens of "No he sido yo" (EUD-315, wireframes "No he sido yo", FR-29, FR-32):
  * - `confirm`: the question, with confirm and cancel.
- * - `done`: the service undid the change of the notice (the passkey, an email or a device).
+ * - `done`: the service answered. It says what was undone (the passkey, an email or a device) or, when the service does
+ *   not say it, only that the notice was received.
  * - `invalid`: the link was used or expired.
  */
 export type NotMeScreen = 'confirm' | 'done' | 'invalid';
@@ -38,7 +39,7 @@ export type NotMeScreen = 'confirm' | 'done' | 'invalid';
 export class NotMePage implements OnInit {
   public readonly screen = signal<NotMeScreen>('confirm');
   /** What the disavowal undid; decides the text of the `done` screen. */
-  public readonly undone = signal<DisavowedKind>('PASSKEY');
+  public readonly undone = signal<DisavowedKind>('UNKNOWN');
   public readonly busy = signal(false);
   public readonly errorKey = signal('');
 
@@ -74,8 +75,7 @@ export class NotMePage implements OnInit {
     this.busy.set(true);
     this.errorKey.set('');
     try {
-      const kind = await firstValueFrom(this.onboardingTickets.disavow(this.token));
-      this.undone.set(kind === 'EMAIL' || kind === 'DEVICE' ? kind : 'PASSKEY');
+      this.undone.set(await firstValueFrom(this.onboardingTickets.disavow(this.token)));
       this.token = '';
       await this.forgetDisavowedSession();
       this.goTo('done');

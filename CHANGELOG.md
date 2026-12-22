@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "cardFields": { "DoctorID": ["fullName", "collegeName", "membershipNumber"] }
   ```
 
+- **"No he sido yo" says what was undone**: the text follows `undone` of the answer (`PASSKEY`, `EMAIL`, `DEVICE`). When the service does not say it (an older one answers 204) or says a kind this version does not know, the page says "Hemos recibido tu aviso." instead of "Hecho", so it never claims a change that may not have been undone (`wallet-access.not-me.done-unknown`, es, ca and en).
 - Texts in es, ca and en: `wallet-access.ticket-return.*`, `wallet-access.create-passkey.{ticket-subtitle,other-key-notice,help-link}`, `wallet-access.errors.key-already-here`, `passkeys.*`, `account-emails.*`, `passkey-lock.*`, `menu.passkeys`, `menu.emails`.
 
 ### Removed (copy of the credential and account of the wallet)

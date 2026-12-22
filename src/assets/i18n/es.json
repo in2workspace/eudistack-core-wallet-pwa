@@ -856,6 +856,7 @@
       "done-passkey": "Hecho. Si quieres usar la cartera, entra con tu email.",
       "done-email": "Hecho. Hemos quitado ese correo de la cuenta.",
       "done-device": "Hecho. Hemos desvinculado ese dispositivo y cerrado sus sesiones.",
+      "done-unknown": "Hemos recibido tu aviso.",
       "done-issuer": "Si no pediste una copia de una credencial, pide a su emisor que la revoque.",
       "invalid": "Este enlace ya no es válido."
     },
