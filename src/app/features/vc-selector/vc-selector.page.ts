@@ -16,6 +16,7 @@ import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.
 import { VerifierRedirect } from 'src/app/core/protocol/oid4vp/verifier-redirect.util';
 import { TabBarVisibilityService } from 'src/app/core/services/tab-bar-visibility.service';
 import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
+import { SingleInstanceService } from 'src/app/core/services/single-instance.service';
 import { PresentationDoneComponent } from '../presentation-done/presentation-done.component';
 import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 import {UserPreferencesService} from "../../shared/services/user-preferences.service";
@@ -25,6 +26,8 @@ interface TextPart {
   text: string;
   shield: boolean;
 }
+
+const PRESENTATION_HOLD = 'presentation';
 
 /**
  * The presentation screen is a request, not a list: the bottom tab bar is hidden while it is shown,
@@ -86,6 +89,7 @@ export class VcSelectorPage implements OnDestroy {
   private readonly browserNavigation = inject(BrowserNavigationService);
   private readonly displayService = inject(CredentialDisplayService);
   private readonly alertController = inject(AlertController);
+  private readonly singleInstance = inject(SingleInstanceService);
   /** The confirmation alert while it is open: closed with the page, so it never outlives the request. */
   private confirmAlert?: HTMLIonAlertElement;
   private destroyed = false;
@@ -163,17 +167,21 @@ export class VcSelectorPage implements OnDestroy {
 
   /** Ionic lifecycle: the page can stay cached in the stack, so the tab bar follows enter and leave. */
   public ionViewWillEnter(): void {
-    if (!this.done()) this.tabBar.hide();
+    if (this.done()) return;
+    this.tabBar.hide();
+    this.singleInstance.holdLeadership(PRESENTATION_HOLD);
   }
 
   public ionViewWillLeave(): void {
     this.tabBar.show();
+    this.singleInstance.releaseLeadership(PRESENTATION_HOLD);
   }
 
   public ngOnDestroy(): void {
     this.destroyed = true;
     void this.confirmAlert?.dismiss(undefined, 'page-left');
     this.tabBar.show();
+    this.singleInstance.releaseLeadership(PRESENTATION_HOLD);
   }
 
   public goBack(): void {
@@ -186,6 +194,7 @@ export class VcSelectorPage implements OnDestroy {
     this.sharing.set(false);
     this.selectedIndex.set(null);
     this.tabBar.hide();
+    this.singleInstance.holdLeadership(PRESENTATION_HOLD);
     const open = this.confirmAlert;
     this.confirmAlert = undefined;
     void open?.dismiss(undefined, 'replaced');
@@ -427,6 +436,7 @@ export class VcSelectorPage implements OnDestroy {
       } else {
         this.tabBar.show();
         this.done.set(true);
+        this.singleInstance.releaseLeadership(PRESENTATION_HOLD);
       }
     } catch (err) {
       if (request !== this.request) return;

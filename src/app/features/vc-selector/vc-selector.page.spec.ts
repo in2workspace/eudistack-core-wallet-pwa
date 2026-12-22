@@ -13,6 +13,7 @@ import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { TabBarVisibilityService } from 'src/app/core/services/tab-bar-visibility.service';
 import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
 import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
+import { SingleInstanceService } from 'src/app/core/services/single-instance.service';
 import { UserPreferencesService} from "../../shared/services/user-preferences.service";
 
 const TEXTS: Record<string, string> = {
@@ -149,6 +150,7 @@ describe('VcSelectorPage', () => {
   let mockAlertController: { create: jest.Mock };
   /** The role and data the next confirmation alert is dismissed with. */
   let alertRole: string;
+  let mockSingleInstance: { holdLeadership: jest.Mock; releaseLeadership: jest.Mock };
   let alertData: unknown;
 
   beforeEach(async () => {
@@ -191,6 +193,7 @@ describe('VcSelectorPage', () => {
     } as any;
 
     mockBrowserNavigation = { follow: jest.fn() };
+    mockSingleInstance = { holdLeadership: jest.fn(), releaseLeadership: jest.fn() };
     mockDisplayService = { getDisplayName: jest.fn().mockResolvedValue('DoctorID') };
     alertRole = 'cancel';
     alertData = undefined;
@@ -213,6 +216,7 @@ describe('VcSelectorPage', () => {
         { provide: TranslateService, useValue: mockTranslateService },
         { provide: Oid4vpEngineService, useValue: mockOid4vpEngineService },
         { provide: BrowserNavigationService, useValue: mockBrowserNavigation },
+        { provide: SingleInstanceService, useValue: mockSingleInstance },
         { provide: CredentialDisplayService, useValue: mockDisplayService },
         { provide: LoaderService, useValue: mockLoader },
         { provide: ToastServiceHandler, useValue: mockToast },
@@ -393,6 +397,53 @@ describe('VcSelectorPage', () => {
         await open(1);
         expect(component.done()).toBe(true);
         expect(tabBar.hidden()).toBe(false);
+      });
+    });
+
+    describe('tab leadership', () => {
+      const lastCallOf = (mock: jest.Mock) => Math.max(0, ...mock.mock.invocationCallOrder);
+      const lastHold = () =>
+        lastCallOf(mockSingleInstance.holdLeadership) > lastCallOf(mockSingleInstance.releaseLeadership)
+          ? 'held'
+          : 'released';
+
+      it('holds it while the consent is open, so an offer or onboarding link in another tab does not take it', async () => {
+        mockAlertController.create.mockImplementation(async () => ({
+          present: jest.fn().mockResolvedValue(undefined),
+          onDidDismiss: jest.fn().mockReturnValue(new Promise(() => undefined)),
+          dismiss: jest.fn().mockResolvedValue(true),
+        }));
+
+        await open(1);
+
+        expect(mockSingleInstance.holdLeadership).toHaveBeenCalledWith('presentation');
+        expect(lastHold()).toBe('held');
+      });
+
+      it('lets it go when the page is left and holds it again when it comes back to the request', async () => {
+        await open(1);
+
+        component.ionViewWillLeave();
+        expect(lastHold()).toBe('released');
+        component.ionViewWillEnter();
+        expect(lastHold()).toBe('held');
+      });
+
+      it('lets it go when the success screen is shown', async () => {
+        alertRole = 'confirm';
+
+        await open(1);
+
+        expect(component.done()).toBe(true);
+        expect(lastHold()).toBe('released');
+      });
+
+      it('lets it go when the page is destroyed', async () => {
+        await open(1);
+
+        fixture.destroy();
+
+        expect(lastHold()).toBe('released');
       });
     });
 
