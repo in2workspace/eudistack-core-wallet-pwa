@@ -857,7 +857,7 @@
       "done-email": "Done. We removed that email from the account.",
       "done-device": "Done. We unlinked that device and ended its sessions.",
       "done-none": "We did not remove that email because it is the one that gets the account notices. We have told your organization.",
-      "done-unknown": "Done. We have told your organization.",
+      "done-unknown": "We have received your notice.",
       "done-issuer": "If you did not ask for a copy of a credential, ask its issuer to revoke it.",
       "invalid": "This link is no longer valid."
     },

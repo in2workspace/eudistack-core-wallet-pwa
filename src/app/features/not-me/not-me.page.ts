@@ -15,7 +15,8 @@ export const NOT_ME_TOKEN_FREE_PATH = '/not-me';
 /**
  * Screens of "No he sido yo" (EUD-315, wireframes "No he sido yo", FR-29, FR-32):
  * - `confirm`: the question, with confirm and cancel.
- * - `done`: the service undid the change of the notice (the passkey, an email or a device).
+ * - `done`: the service answered. It says what was undone (the passkey, an email or a device) or, when the service does
+ *   not say it, only that the notice was received.
  * - `invalid`: the link was used or expired.
  */
 export type NotMeScreen = 'confirm' | 'done' | 'invalid';

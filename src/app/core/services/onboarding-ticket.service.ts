@@ -7,7 +7,10 @@ import { UrlResolverService } from './url-resolver.service';
 /** Shape of an onboarding ticket (EUD-8 `annex/openapi.yaml`, `POST /auth/onboarding-tickets/redeem`). */
 export const ONBOARDING_TICKET_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
-/** What the disavowal undid: the change its notice announced (C5). */
+/**
+ * What the disavowal undid: the change its notice announced (C5). `UNKNOWN` when the service does not say it, or says
+ * something this version does not know: the Wallet App must not claim that a change was undone.
+ */
 export type DisavowedKind = 'PASSKEY' | 'EMAIL' | 'DEVICE' | 'NONE' | 'UNKNOWN';
 
 const DISAVOWED_KINDS: readonly DisavowedKind[] = ['PASSKEY', 'EMAIL', 'DEVICE', 'NONE'];

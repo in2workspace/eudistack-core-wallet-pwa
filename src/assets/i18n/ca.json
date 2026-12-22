@@ -857,7 +857,7 @@
       "done-email": "Fet. Hem tret aquest correu del compte.",
       "done-device": "Fet. Hem desvinculat aquest dispositiu i hem tancat les seves sessions.",
       "done-none": "No hem tret aquest correu perquè és el que rep els avisos del compte. Hem avisat la teva organització.",
-      "done-unknown": "Fet. Hem avisat la teva organització.",
+      "done-unknown": "Hem rebut el teu avís.",
       "done-issuer": "Si no vas demanar una còpia d'una credencial, demana al seu emissor que la revoqui.",
       "invalid": "Aquest enllaç ja no és vàlid."
     },
