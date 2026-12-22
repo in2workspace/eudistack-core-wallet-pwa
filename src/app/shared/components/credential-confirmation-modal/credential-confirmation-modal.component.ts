@@ -252,7 +252,7 @@ export class CredentialConfirmationModalComponent {
   /** Booleans and empty values as a person reads them, not as the credential stores them. */
   displayValue(value: unknown): string {
     if (value === null || value === undefined) return this.translate.instant('confirmation.offer.not-stated');
-    const text = (typeof value === 'object' ? JSON.stringify(value) : String(value)).trim();
+    const text = (typeof value === 'string' ? value : JSON.stringify(value) ?? '').trim();
     if (text === '') return this.translate.instant('confirmation.offer.not-stated');
     if (text.toLowerCase() === 'true') return this.translate.instant('confirmation.offer.yes');
     if (text.toLowerCase() === 'false') return this.translate.instant('confirmation.offer.no');
