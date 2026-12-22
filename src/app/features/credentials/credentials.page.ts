@@ -129,6 +129,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   private initialized = false;
 
   public constructor(){
+    this.destroyRef.onDestroy(() => this.dropPending('Offer left without a decision'));
     //todo move to ngOnInit to avoid using credentialOfferUri
     this.route.queryParams
       .pipe(takeUntilDestroyed())
@@ -380,7 +381,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
           this.keepPending(flowResult, preview, deadline);
           return of(null);
         }
-        this.clearPending();
+        if (this.pendingOffer()?.flowResult === flowResult) this.clearPending();
         if (decision === 'ACCEPTED') {
           return this.handleCredentialAccepted(flowResult);
         }
@@ -399,7 +400,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   }
 
   private keepPending(flowResult: FinalizeIssuancePayload, preview: CredentialPreview, deadline: number): void {
-    this.clearPending();
+    this.dropPending('Replaced by a newer offer', flowResult);
     this.pendingOffer.set({ flowResult, preview, deadline });
     // Not decided by the deadline: the same outcome as a timeout in the panel.
     this.pendingOfferTimer = setTimeout(() => {
@@ -413,6 +414,14 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
     if (this.pendingOfferTimer != null) clearTimeout(this.pendingOfferTimer);
     this.pendingOfferTimer = undefined;
     this.pendingOffer.set(null);
+  }
+
+  private dropPending(description: string, keep?: FinalizeIssuancePayload): void {
+    const pending = this.pendingOffer();
+    this.clearPending();
+    if (pending && pending.flowResult !== keep) {
+      this.notifyIssuer(pending.flowResult, NOTIFICATION_EVENT.CREDENTIAL_FAILURE, description);
+    }
   }
 
   private handleCredentialAccepted(flowResult: FinalizeIssuancePayload): Observable<boolean> {

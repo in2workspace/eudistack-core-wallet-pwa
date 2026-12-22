@@ -1,4 +1,4 @@
-import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, ActivatedRoute } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -14,7 +14,7 @@ import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { WalletService } from 'src/app/core/services/wallet.service';
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
-import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
+import { CredentialDecisionService, DECISION_WINDOW_MS } from 'src/app/core/services/credential-decision.service';
 import { IssuerNotificationService } from 'src/app/core/services/issuer-notification.service';
 import { IssuerMetadataCacheService } from 'src/app/core/services/issuer-metadata-cache.service';
 import { ActivityService } from 'src/app/core/services/activity.service';
@@ -880,6 +880,67 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       expect(decision.showTempMessage).toHaveBeenCalledWith('home.ok-msg');
       error.mockRestore();
     }));
+
+    describe('an offer closed without a decision', () => {
+      const offer = (notificationId: string) => flowResult({
+        credentialResponseWithStatus: {
+          statusCode: 200,
+          credentialResponse: { credentials: [{ credential: 'jwt' }], notification_id: notificationId },
+        },
+      });
+      const failureFor = (notificationId: string, description: string) => [
+        'https://issuer.example/notify', 'at-123', notificationId, 'credential_failure', description,
+      ];
+      const arrive = (result: any, outcome: string) => {
+        engine.performOid4vciFlow.mockResolvedValueOnce(result);
+        decision.showDecisionDialog.mockResolvedValueOnce(outcome);
+        (component as any).credentialActivationFlow('offer-uri');
+        tick();
+      };
+
+      it('keeps the pending offer when a second offer is decided', fakeAsync(() => {
+        const first = offer('n-A');
+        arrive(first, 'DEFERRED');
+        arrive(offer('n-B'), 'REJECTED');
+
+        expect(component.pendingOffer()?.flowResult).toBe(first);
+        expect(notifications.notifyIssuer).not.toHaveBeenCalledWith(...failureFor('n-A', 'Replaced by a newer offer'));
+        flush();
+      }));
+
+      it('tells the issuer of the pending offer when a second offer replaces it', fakeAsync(() => {
+        arrive(offer('n-A'), 'DEFERRED');
+        const second = offer('n-B');
+        arrive(second, 'DEFERRED');
+
+        expect(notifications.notifyIssuer).toHaveBeenCalledWith(...failureFor('n-A', 'Replaced by a newer offer'));
+        expect(component.pendingOffer()?.flowResult).toBe(second);
+        flush();
+      }));
+
+      it('does not tell the issuer when the same offer is closed again', fakeAsync(() => {
+        const first = offer('n-A');
+        arrive(first, 'DEFERRED');
+        decision.showDecisionDialog.mockResolvedValueOnce('DEFERRED');
+        component.reviewPendingOffer();
+        tick();
+
+        expect(notifications.notifyIssuer).not.toHaveBeenCalled();
+        expect(component.pendingOffer()?.flowResult).toBe(first);
+        flush();
+      }));
+
+      it('stops the timer and tells the issuer when the page is destroyed', fakeAsync(() => {
+        arrive(offer('n-A'), 'DEFERRED');
+
+        fixture.destroy();
+        expect(notifications.notifyIssuer).toHaveBeenCalledWith(...failureFor('n-A', 'Offer left without a decision'));
+
+        notifications.notifyIssuer.mockClear();
+        tick(DECISION_WINDOW_MS + 1);
+        expect(notifications.notifyIssuer).not.toHaveBeenCalled();
+      }));
+    });
   });
 
   describe('verifiablePresentationFlow — credential selection strategy', () => {
