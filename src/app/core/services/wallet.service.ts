@@ -315,6 +315,21 @@ export class WalletService {
     });
   }
 
+  public postOid4vpErrorResponse(responseUri: string, state: string, error: string): Observable<string> {
+    const body = new HttpParams()
+      .set('state', state)
+      .set('error', error);
+
+    const headers = new HttpHeaders({
+      [CONTENT_TYPE]: CONTENT_TYPE_URL_ENCODED_FORM,
+    });
+
+    return this.http.post(responseUri, body.toString(), {
+      headers,
+      responseType: TEXT as 'text',
+    });
+  }
+
   // --- Private: browser-mode credential finalization ---
 
   private async finalizeLocally(payload: FinalizeIssuancePayload): Promise<void> {

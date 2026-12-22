@@ -773,6 +773,34 @@ describe('SingleInstanceService', () => {
         expect(sessionStorage.getItem('wallet_moved_to_other_tab')).toBeNull();
       });
 
+      it('keeps leading while a page holds work, so the newer tab hands the link over', async () => {
+        void service.elect();
+        await flushMicrotasks();
+        service.holdLeadership('credential-offer');
+        const newTab = new BroadcastChannelMock('wallet-single-instance');
+
+        newTab.postMessage({ type: 'TAKEOVER', tabId: 'new-tab' });
+        await flushMicrotasks();
+
+        expect((service as any).isLeader).toBe(true);
+        expect(authServiceMock.dispose).not.toHaveBeenCalled();
+        expect(locks.held).toBe(true);
+        expect(reloadSpy).not.toHaveBeenCalled();
+      });
+
+      it('steps down again once the work is released', async () => {
+        void service.elect();
+        await flushMicrotasks();
+        service.holdLeadership('credential-offer');
+        service.releaseLeadership('credential-offer');
+        const newTab = new BroadcastChannelMock('wallet-single-instance');
+
+        newTab.postMessage({ type: 'TAKEOVER', tabId: 'new-tab' });
+        await flushMicrotasks();
+
+        expect(reloadSpy).toHaveBeenCalledWith('/wallet/');
+      });
+
       it('keeps leading when it has no lock to hand over (message election)', () => {
         (service as any).isLeader = true;
         (service as any).channel = new BroadcastChannelMock('wallet-single-instance');

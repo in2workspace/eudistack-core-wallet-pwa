@@ -45,10 +45,7 @@ export class PasskeyTourComponent implements OnInit, OnDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   public ngOnInit(): void {
-    if (!prefersReducedMotion()) {
-      this.playing.set(true);
-      this.timer = setInterval(() => this.advance(), PASSKEY_TOUR_STEP_MS);
-    }
+    this.play();
   }
 
   public ngOnDestroy(): void {
@@ -72,6 +69,14 @@ export class PasskeyTourComponent implements OnInit, OnDestroy {
     if (!other) return;
     this.override.set(other);
     this.step.set(0);
+    this.play();
+  }
+
+  private play(): void {
+    this.stop();
+    if (prefersReducedMotion()) return;
+    this.playing.set(true);
+    this.timer = setInterval(() => this.advance(), PASSKEY_TOUR_STEP_MS);
   }
 
   private advance(): void {

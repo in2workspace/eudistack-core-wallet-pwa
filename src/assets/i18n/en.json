@@ -87,7 +87,8 @@
     "identify": "Identify yourself",
     "pending-offer": {
       "text": "Your {{name}} is waiting to be saved.",
-      "review": "Review"
+      "review": "Review",
+      "until": "Available until {{time}}."
     }
   },
   "faqs": {
@@ -504,6 +505,8 @@
     "resource-not-found": "The requested resource was not found. Please try again.",
     "server-error": "The server encountered an error. Please try again later.",
     "verifier-post-failed": "We couldn’t send the login response. Please try again.",
+    "verifier-decline-redirect-refused": "You declined to share your data, but we could not take you back to the page that asked for it. Go back to it to continue.",
+    "verifier-redirect-refused": "Your data was shared, but we could not take you back to the page that asked for it. Go back to it and try again.",
     "credential-revoked": "This credential is no longer valid to sign in. Ask for a new one.",
     "signature-failed": "We couldn’t sign the presentation. Please try again.",
     "failed-qr-process": "We couldn't process the QR code. It might be invalid or already used. Please refresh it. If the problem persists, report it to {{supportLink}}.",

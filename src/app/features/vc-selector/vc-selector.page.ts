@@ -13,8 +13,10 @@ import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { getExtendedCredentialType, isValidCredentialType } from 'src/app/shared/helpers/get-credential-type.helpers';
 import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.service';
+import { VerifierRedirect } from 'src/app/core/protocol/oid4vp/verifier-redirect.util';
 import { TabBarVisibilityService } from 'src/app/core/services/tab-bar-visibility.service';
 import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
+import { SingleInstanceService } from 'src/app/core/services/single-instance.service';
 import { PresentationDoneComponent } from '../presentation-done/presentation-done.component';
 import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
 import {UserPreferencesService} from "../../shared/services/user-preferences.service";
@@ -24,6 +26,8 @@ interface TextPart {
   text: string;
   shield: boolean;
 }
+
+const PRESENTATION_HOLD = 'presentation';
 
 /**
  * The presentation screen is a request, not a list: the bottom tab bar is hidden while it is shown,
@@ -85,13 +89,16 @@ export class VcSelectorPage implements OnDestroy {
   private readonly browserNavigation = inject(BrowserNavigationService);
   private readonly displayService = inject(CredentialDisplayService);
   private readonly alertController = inject(AlertController);
+  private readonly singleInstance = inject(SingleInstanceService);
   /** The confirmation alert while it is open: closed with the page, so it never outlives the request. */
   private confirmAlert?: HTMLIonAlertElement;
   private destroyed = false;
+  private request = 0;
 
   public constructor() {
       this.tabBar.hide();
       this.route.queryParams.pipe(takeUntilDestroyed()).subscribe((params) => {
+        this.startRequest();
         this.getExecutionParamsFromQueryParams(params);
         this.formatCredList();
         this.loadLabels();
@@ -160,21 +167,63 @@ export class VcSelectorPage implements OnDestroy {
 
   /** Ionic lifecycle: the page can stay cached in the stack, so the tab bar follows enter and leave. */
   public ionViewWillEnter(): void {
-    if (!this.done()) this.tabBar.hide();
+    if (this.done()) return;
+    this.tabBar.hide();
+    this.singleInstance.holdLeadership(PRESENTATION_HOLD);
   }
 
   public ionViewWillLeave(): void {
     this.tabBar.show();
+    this.singleInstance.releaseLeadership(PRESENTATION_HOLD);
   }
 
   public ngOnDestroy(): void {
     this.destroyed = true;
     void this.confirmAlert?.dismiss(undefined, 'page-left');
     this.tabBar.show();
+    this.singleInstance.releaseLeadership(PRESENTATION_HOLD);
   }
 
   public goBack(): void {
     this.router.navigate(['/tabs/credentials']);
+  }
+
+  private startRequest(): void {
+    this.request++;
+    this.done.set(false);
+    this.sharing.set(false);
+    this.selectedIndex.set(null);
+    this.tabBar.hide();
+    this.singleInstance.holdLeadership(PRESENTATION_HOLD);
+    const open = this.confirmAlert;
+    this.confirmAlert = undefined;
+    void open?.dismiss(undefined, 'replaced');
+  }
+
+  public async cancel(): Promise<void> {
+    if (this.sharing()) return;
+    const request = this.request;
+    this.sharing.set(true);
+    const { redirectUri, state } = this._VCReply;
+    this.loader.addLoadingProcess();
+    let verifierRedirect: VerifierRedirect = { kind: 'none' };
+    try {
+      if (redirectUri && state) {
+        verifierRedirect = await this.oid4vpEngineService.declineAuthorizationRequest(redirectUri, state);
+      }
+    } finally {
+      this.loader.removeLoadingProcess();
+    }
+    if (this.destroyed || request !== this.request) return;
+    if (verifierRedirect.kind === 'follow') {
+      this.browserNavigation.follow(verifierRedirect.url);
+      return;
+    }
+    if (verifierRedirect.kind === 'refused') {
+      this.toastService.showErrorAlertByTranslateLabel('errors.verifier-decline-redirect-refused').subscribe();
+    }
+    this.sharing.set(false);
+    this.goBack();
   }
 
   private extractDomain(url: string): string {
@@ -316,12 +365,13 @@ export class VcSelectorPage implements OnDestroy {
   }
 
   private shieldedParts(key: string, verifierText: string, credentialText: string): TextPart[] {
-    const verifier = '\u0001V\u0001';
-    const credential = '\u0001C\u0001';
+    // Private-use markers: they are not control characters and never appear in translated text.
+    const verifier = '\uE000V\uE000';
+    const credential = '\uE000C\uE000';
     const raw: string = this.translate.instant(key, { verifier, credential }) ?? '';
     const names: Record<string, string> = { [verifier]: verifierText, [credential]: credentialText };
     return raw
-      .split(/(\u0001[VC]\u0001)/)
+      .split(/(\uE000[VC]\uE000)/)
       .filter((part) => part !== '')
       .map((part) => (part in names ? { text: names[part], shield: true } : { text: part, shield: false }));
   }
@@ -333,6 +383,7 @@ export class VcSelectorPage implements OnDestroy {
    */
   public async ask(): Promise<void> {
     if (this.sharing() || this.confirmAlert || this.destroyed) return;
+    const request = this.request;
     const several = this.hasSeveral;
     const credential = this.credLabels()[0] ?? '';
     const alert = await this.alertController.create({
@@ -349,14 +400,14 @@ export class VcSelectorPage implements OnDestroy {
         { text: this.shareButtonLabel, role: 'confirm' },
       ],
     });
-    if (this.destroyed) return;
+    if (this.destroyed || request !== this.request || this.confirmAlert) return;
     this.confirmAlert = alert;
     await alert.present();
     const { role, data } = await alert.onDidDismiss();
-    this.confirmAlert = undefined;
-    if (this.destroyed) return;
+    if (this.confirmAlert === alert) this.confirmAlert = undefined;
+    if (this.destroyed || request !== this.request) return;
     if (role !== 'confirm') {
-      this.goBack();
+      await this.cancel();
       return;
     }
     const chosen = several ? Number(data?.values ?? 0) : 0;
@@ -370,12 +421,14 @@ export class VcSelectorPage implements OnDestroy {
   public async share(): Promise<void> {
     const cred = this.selectedCred;
     if (!cred || this.sharing()) return;
+    const request = this.request;
     this.sharing.set(true);
     this._VCReply.selectedVcList = [cred];
     this.loader.addLoadingProcess();
     try {
-      const { redirectUri } = await this.oid4vpEngineService.buildVerifiablePresentationWithSelectedVCs(this._VCReply);
+      const { redirectUri } = await this.oid4vpEngineService.buildVerifiablePresentationWithSelectedVCs({ ...this._VCReply });
 
+      if (request !== this.request) return;
       if (redirectUri) {
         // Same-device: OpenID4VP 1.0 §8.2 — the whole tab goes to the Verifier's page.
         // `sharing` stays true: the page is being left and must not send twice.
@@ -383,8 +436,10 @@ export class VcSelectorPage implements OnDestroy {
       } else {
         this.tabBar.show();
         this.done.set(true);
+        this.singleInstance.releaseLeadership(PRESENTATION_HOLD);
       }
     } catch (err) {
+      if (request !== this.request) return;
       this.sharing.set(false);
       this.selectedIndex.set(null);
       this.handleError(err);

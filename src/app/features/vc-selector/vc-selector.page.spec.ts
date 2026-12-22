@@ -3,15 +3,17 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { EventEmitter } from '@angular/core';
 import { LangChangeEvent, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { VcSelectorPage } from './vc-selector.page';
 import { VerifiableCredential, CredentialStatus, Issuer, CredentialSubject, Mandate, Mandatee, Mandator, Power, LifeCycleStatus } from 'src/app/core/models/verifiable-credential';
 import { Oid4vpEngineService } from 'src/app/core/protocol/oid4vp/oid4vp.engine.service';
+import { VerifierRedirect } from 'src/app/core/protocol/oid4vp/verifier-redirect.util';
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { TabBarVisibilityService } from 'src/app/core/services/tab-bar-visibility.service';
 import { BrowserNavigationService } from 'src/app/core/services/browser-navigation.service';
 import { CredentialDisplayService } from 'src/app/core/services/credential-display.service';
+import { SingleInstanceService } from 'src/app/core/services/single-instance.service';
 import { UserPreferencesService} from "../../shared/services/user-preferences.service";
 
 const TEXTS: Record<string, string> = {
@@ -148,6 +150,7 @@ describe('VcSelectorPage', () => {
   let mockAlertController: { create: jest.Mock };
   /** The role and data the next confirmation alert is dismissed with. */
   let alertRole: string;
+  let mockSingleInstance: { holdLeadership: jest.Mock; releaseLeadership: jest.Mock };
   let alertData: unknown;
 
   beforeEach(async () => {
@@ -177,6 +180,7 @@ describe('VcSelectorPage', () => {
 
       mockOid4vpEngineService = {
       buildVerifiablePresentationWithSelectedVCs: jest.fn().mockResolvedValue({ redirectUri: null }),
+      declineAuthorizationRequest: jest.fn().mockResolvedValue({ kind: 'none' }),
     } as any;
 
     mockLoader = {
@@ -185,10 +189,11 @@ describe('VcSelectorPage', () => {
     } as any;
 
     mockToast = {
-      showErrorAlertByTranslateLabel: jest.fn(),
+      showErrorAlertByTranslateLabel: jest.fn().mockReturnValue(of(undefined)),
     } as any;
 
     mockBrowserNavigation = { follow: jest.fn() };
+    mockSingleInstance = { holdLeadership: jest.fn(), releaseLeadership: jest.fn() };
     mockDisplayService = { getDisplayName: jest.fn().mockResolvedValue('DoctorID') };
     alertRole = 'cancel';
     alertData = undefined;
@@ -211,6 +216,7 @@ describe('VcSelectorPage', () => {
         { provide: TranslateService, useValue: mockTranslateService },
         { provide: Oid4vpEngineService, useValue: mockOid4vpEngineService },
         { provide: BrowserNavigationService, useValue: mockBrowserNavigation },
+        { provide: SingleInstanceService, useValue: mockSingleInstance },
         { provide: CredentialDisplayService, useValue: mockDisplayService },
         { provide: LoaderService, useValue: mockLoader },
         { provide: ToastServiceHandler, useValue: mockToast },
@@ -394,6 +400,53 @@ describe('VcSelectorPage', () => {
       });
     });
 
+    describe('tab leadership', () => {
+      const lastCallOf = (mock: jest.Mock) => Math.max(0, ...mock.mock.invocationCallOrder);
+      const lastHold = () =>
+        lastCallOf(mockSingleInstance.holdLeadership) > lastCallOf(mockSingleInstance.releaseLeadership)
+          ? 'held'
+          : 'released';
+
+      it('holds it while the consent is open, so an offer or onboarding link in another tab does not take it', async () => {
+        mockAlertController.create.mockImplementation(async () => ({
+          present: jest.fn().mockResolvedValue(undefined),
+          onDidDismiss: jest.fn().mockReturnValue(new Promise(() => undefined)),
+          dismiss: jest.fn().mockResolvedValue(true),
+        }));
+
+        await open(1);
+
+        expect(mockSingleInstance.holdLeadership).toHaveBeenCalledWith('presentation');
+        expect(lastHold()).toBe('held');
+      });
+
+      it('lets it go when the page is left and holds it again when it comes back to the request', async () => {
+        await open(1);
+
+        component.ionViewWillLeave();
+        expect(lastHold()).toBe('released');
+        component.ionViewWillEnter();
+        expect(lastHold()).toBe('held');
+      });
+
+      it('lets it go when the success screen is shown', async () => {
+        alertRole = 'confirm';
+
+        await open(1);
+
+        expect(component.done()).toBe(true);
+        expect(lastHold()).toBe('released');
+      });
+
+      it('lets it go when the page is destroyed', async () => {
+        await open(1);
+
+        fixture.destroy();
+
+        expect(lastHold()).toBe('released');
+      });
+    });
+
     const alertOptions = (call = 0) => mockAlertController.create.mock.calls[call][0];
 
     describe('one valid credential', () => {
@@ -424,6 +477,17 @@ describe('VcSelectorPage', () => {
         await open(1);
         const shielded = Array.from(title().querySelectorAll('[translate="no"]')).map((n) => n.textContent?.trim());
         expect(shielded).toEqual(['Cliente Test', 'DoctorID']);
+      });
+
+      it('splits the title in plain and shielded parts, keeping marker-like text in a name literal', async () => {
+        await open(1);
+        component.clientName = '{{C}} \uE000C\uE000';
+
+        expect(component.titleParts).toEqual([
+          { text: '{{C}} \uE000C\uE000', shield: true },
+          { text: ' te pide tu ', shield: false },
+          { text: 'DoctorID', shield: true },
+        ]);
       });
 
       it('shares the credential when the alert is confirmed', async () => {
@@ -489,6 +553,55 @@ describe('VcSelectorPage', () => {
 
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
         expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
+      });
+
+      it('tells the Verifier the holder denied the request when the alert is cancelled', async () => {
+        await open(1);
+
+        expect(mockOid4vpEngineService.declineAuthorizationRequest)
+          .toHaveBeenCalledWith('http://example.com/callback', 'test-state');
+      });
+
+      it('follows the Verifier redirect_uri after a cancel instead of going to the credentials', async () => {
+        mockOid4vpEngineService.declineAuthorizationRequest
+          .mockResolvedValueOnce({ kind: 'follow', url: 'https://verifier.example.com/denied' });
+
+        await open(1);
+
+        expect(mockBrowserNavigation.follow).toHaveBeenCalledWith('https://verifier.example.com/denied');
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+      });
+
+      it('warns and goes to the credentials when the Verifier redirect_uri of a cancel cannot be followed', async () => {
+        mockOid4vpEngineService.declineAuthorizationRequest.mockResolvedValueOnce({ kind: 'refused' });
+
+        await open(1);
+
+        expect(mockToast.showErrorAlertByTranslateLabel).toHaveBeenCalledWith('errors.verifier-decline-redirect-refused');
+        expect(mockBrowserNavigation.follow).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      });
+
+      it('goes to the credentials without a warning when a cancel has no Verifier redirect_uri', async () => {
+        await open(1);
+
+        expect(mockToast.showErrorAlertByTranslateLabel).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      });
+
+      it('does not navigate after a cancel when the page was left while the Verifier answered', async () => {
+        let release: (value: VerifierRedirect) => void = () => undefined;
+        mockOid4vpEngineService.declineAuthorizationRequest.mockReturnValueOnce(
+          new Promise((resolve) => { release = resolve; })
+        );
+        await open(1);
+
+        fixture.destroy();
+        release({ kind: 'follow', url: 'https://verifier.example.com/denied' });
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(mockBrowserNavigation.follow).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
       });
 
       it('goes to the credentials and allows sharing again when building the presentation fails', async () => {
@@ -585,6 +698,109 @@ describe('VcSelectorPage', () => {
       });
     });
 
+    describe('a new request in the same page (the page stays cached)', () => {
+      let requests: Subject<Record<string, string>>;
+      const request = (state: string) => ({
+        executionResponse: JSON.stringify({
+          ...mockExecutionResponse,
+          state,
+          selectableVcList: [validCred('vc1')],
+        }),
+      });
+      const start = async () => {
+        await settle();
+        fixture.destroy();
+        requests = new Subject();
+        mockActivatedRoute.queryParams = requests.asObservable();
+        mockAlertController.create.mockClear();
+        mockRouter.navigate.mockClear();
+        mockBrowserNavigation.follow.mockClear();
+        mockOid4vpEngineService.declineAuthorizationRequest.mockClear();
+        mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockClear();
+        fixture = TestBed.createComponent(VcSelectorPage);
+        component = fixture.componentInstance;
+      };
+
+      it('asks again after a cross-device presentation', async () => {
+        await start();
+        alertRole = 'confirm';
+        requests.next(request('state-1'));
+        await settle();
+        expect(component.done()).toBe(true);
+
+        requests.next(request('state-2'));
+        await settle();
+
+        expect(mockAlertController.create).toHaveBeenCalledTimes(2);
+        expect(component._VCReply.state).toBe('state-2');
+        expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).toHaveBeenCalledTimes(2);
+        expect(component.done()).toBe(true);
+      });
+
+      it('shows the request, not the final screen, while the new consent is open', async () => {
+        await start();
+        alertRole = 'confirm';
+        requests.next(request('state-1'));
+        await settle();
+        mockAlertController.create.mockImplementationOnce(async () => ({
+          present: jest.fn().mockResolvedValue(undefined),
+          onDidDismiss: () => new Promise(() => undefined),
+          dismiss: jest.fn(),
+        }));
+
+        requests.next(request('state-2'));
+        await settle();
+
+        expect(component.done()).toBe(false);
+        expect(component.sharing()).toBe(false);
+        expect(tabBar.hidden()).toBe(true);
+      });
+
+      it('closes the open consent without cancelling the new request', async () => {
+        await start();
+        let dismissOpen: (value: { role: string }) => void = () => undefined;
+        const openAlert = {
+          present: jest.fn().mockResolvedValue(undefined),
+          onDidDismiss: () => new Promise((resolve) => { dismissOpen = resolve; }),
+          dismiss: jest.fn().mockImplementation(async (_data: unknown, role: string) => { dismissOpen({ role }); return true; }),
+        };
+        mockAlertController.create.mockImplementationOnce(async () => openAlert);
+        requests.next(request('state-1'));
+        await settle();
+
+        alertRole = 'confirm';
+        requests.next(request('state-2'));
+        await settle();
+
+        expect(openAlert.dismiss).toHaveBeenCalledWith(undefined, 'replaced');
+        expect(mockOid4vpEngineService.declineAuthorizationRequest).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        expect(mockAlertController.create).toHaveBeenCalledTimes(2);
+        expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs)
+          .toHaveBeenCalledWith(expect.objectContaining({ state: 'state-2' }));
+      });
+
+      it('ignores the answer of the previous presentation', async () => {
+        await start();
+        let finishFirst: (value: { redirectUri: string | null }) => void = () => undefined;
+        mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs.mockReturnValueOnce(
+          new Promise((resolve) => { finishFirst = resolve; })
+        );
+        alertRole = 'confirm';
+        requests.next(request('state-1'));
+        await settle();
+
+        alertRole = 'cancel';
+        requests.next(request('state-2'));
+        await settle();
+        finishFirst({ redirectUri: 'https://verifier.example.com/old' });
+        await settle();
+
+        expect(mockBrowserNavigation.follow).not.toHaveBeenCalled();
+        expect(component.done()).toBe(false);
+      });
+    });
+
     describe('no valid credential (as before)', () => {
       beforeEach(() => open(0));
 
@@ -599,6 +815,26 @@ describe('VcSelectorPage', () => {
       it('keeps the tab bar hidden and shields the verifier name', () => {
         expect(title().getAttribute('translate')).toBe('no');
         expect(tabBar.hidden()).toBe(true);
+      });
+
+      it('tells the Verifier the holder denied the request when Cancel is tapped', async () => {
+        mockOid4vpEngineService.declineAuthorizationRequest.mockClear();
+        mockRouter.navigate.mockClear();
+        await click('.cancel-button');
+
+        expect(mockOid4vpEngineService.declineAuthorizationRequest)
+          .toHaveBeenCalledWith('http://example.com/callback', 'test-state');
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      });
+
+      it('sends the denial once when Cancel is tapped twice', async () => {
+        mockOid4vpEngineService.declineAuthorizationRequest.mockClear();
+        mockOid4vpEngineService.declineAuthorizationRequest.mockReturnValueOnce(new Promise(() => undefined));
+
+        await click('.cancel-button');
+        await click('.cancel-button');
+
+        expect(mockOid4vpEngineService.declineAuthorizationRequest).toHaveBeenCalledTimes(1);
       });
     });
 

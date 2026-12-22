@@ -1,8 +1,8 @@
 <ion-content [fullscreen]="true" class="auth-bg">
   <div class="auth-page">
     <div class="auth-wrapper">
-      <main class="auth-content" role="status">
-        <h1 class="auth-title">{{ 'presentation-done.title' | translate }}</h1>
+      <main class="auth-content">
+        <h1 class="auth-title"><output>{{ 'presentation-done.title' | translate }}</output></h1>
         <p class="auth-subtitle">{{ 'presentation-done.body' | translate }}</p>
         <button type="button" class="auth-button" (click)="continue.emit()">
           {{ 'presentation-done.button' | translate }}

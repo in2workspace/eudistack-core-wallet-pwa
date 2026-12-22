@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { AlertController, IonicModule, ModalController } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../../../core/models/credential-preview';
+import { DECISION_WINDOW_MS } from '../../../core/constants/credential-offer.constants';
 
 @Component({
   selector: 'app-credential-confirmation-modal',
@@ -223,7 +224,7 @@ export class CredentialConfirmationModalComponent {
 
   @Input() preview!: CredentialPreview;
   /** Epoch ms after which the offer is treated as not decided (dismissed with role 'timeout'). */
-  @Input() deadline = Date.now() + 10 * 60 * 1000;
+  @Input() deadline = Date.now() + DECISION_WINDOW_MS;
 
   animateIn = false;
   formattedExpiration = '';
@@ -251,22 +252,22 @@ export class CredentialConfirmationModalComponent {
   /** Booleans and empty values as a person reads them, not as the credential stores them. */
   displayValue(value: unknown): string {
     if (value === null || value === undefined) return this.translate.instant('confirmation.offer.not-stated');
-    const text = String(value).trim();
+    const text = (typeof value === 'string' ? value : JSON.stringify(value) ?? '').trim();
     if (text === '') return this.translate.instant('confirmation.offer.not-stated');
     if (text.toLowerCase() === 'true') return this.translate.instant('confirmation.offer.yes');
     if (text.toLowerCase() === 'false') return this.translate.instant('confirmation.offer.no');
     return text;
   }
 
-  onAccept(): void {
+  async onAccept(): Promise<void> {
     this.clearDeadline();
-    this.modalCtrl.dismiss(null, 'confirm');
+    await this.modalCtrl.dismiss(null, 'confirm');
   }
 
   /** The X only closes: the offer stays pending and can be reopened until the deadline. */
-  onClose(): void {
+  async onClose(): Promise<void> {
     this.clearDeadline();
-    this.modalCtrl.dismiss(null, 'close');
+    await this.modalCtrl.dismiss(null, 'close');
   }
 
   /** The same dialog as the share confirmation, over the panel. Closing it in any other way keeps the offer. */

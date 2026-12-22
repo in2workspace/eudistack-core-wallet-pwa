@@ -113,6 +113,54 @@ describe('PasskeyTourComponent ("Mira cómo es")', () => {
     expect(caption?.getAttribute('aria-live')).toBe('off');
   });
 
+  describe('switching the system plays the other tour from the start', () => {
+    it('after the tour has played to the end', async () => {
+      await create('mac');
+      jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS * PASSKEY_TOUR_STEPS);
+      expect(tour.playing()).toBe(false);
+
+      tour.switchPlatform();
+
+      expect(tour.step()).toBe(0);
+      expect(tour.playing()).toBe(true);
+      jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS);
+      expect(tour.step()).toBe(1);
+    });
+
+    it('after a dot stopped the play', async () => {
+      await create('windows');
+      tour.goTo(2);
+
+      tour.switchPlatform();
+
+      expect(tour.step()).toBe(0);
+      jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS);
+      expect(tour.step()).toBe(1);
+    });
+
+    it('while it plays, with a full first screen', async () => {
+      await create('mac');
+      jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS + PASSKEY_TOUR_STEP_MS / 2);
+
+      tour.switchPlatform();
+      jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS - 1);
+      expect(tour.step()).toBe(0);
+      jest.advanceTimersByTime(1);
+      expect(tour.step()).toBe(1);
+    });
+
+    it('but not with reduced motion', async () => {
+      setReducedMotion(true);
+      await create('mac');
+
+      tour.switchPlatform();
+      jest.advanceTimersByTime(PASSKEY_TOUR_STEP_MS * 3);
+
+      expect(tour.step()).toBe(0);
+      expect(tour.playing()).toBe(false);
+    });
+  });
+
   it('a dot shows its screen and stops the play; «Entendido» closes', async () => {
     await create('windows');
     const closed = jest.fn();

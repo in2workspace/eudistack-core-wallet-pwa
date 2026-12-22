@@ -3,32 +3,44 @@
  * with `{"redirect_uri": "..."}` and the Wallet MUST follow it. The value comes from a remote party, so it is
  * followed only if it is an absolute https URL on the origin of the `response_uri` the request used.
  *
- * Returns the URL to follow, or `null` when the body has no usable `redirect_uri` (cross-device, or refused).
+ * - `follow`: the URL to follow.
+ * - `none`: the body has no `redirect_uri` (cross-device).
+ * - `refused`: the body has a `redirect_uri` that must not be followed.
  */
-export function resolveVerifierRedirect(responseBody: string | null | undefined, responseUri: string): string | null {
-  if (!responseBody) return null;
+export type VerifierRedirect =
+  | { kind: 'follow'; url: string }
+  | { kind: 'none' }
+  | { kind: 'refused' };
+
+export function resolveVerifierRedirect(responseBody: string | null | undefined, responseUri: string): VerifierRedirect {
+  if (!responseBody) return { kind: 'none' };
 
   let candidate: unknown;
   try {
     candidate = (JSON.parse(responseBody) as { redirect_uri?: unknown } | null)?.redirect_uri;
   } catch {
-    return null;
+    return { kind: 'none' };
   }
-  if (typeof candidate !== 'string' || candidate.length === 0) return null;
+  if (candidate === undefined || candidate === null || candidate === '') return { kind: 'none' };
+  if (typeof candidate !== 'string') {
+    console.warn('[OID4VP] redirect_uri refused: not a string.');
+    return { kind: 'refused' };
+  }
 
   try {
     const target = new URL(candidate);
     const expected = new URL(responseUri);
     if (target.protocol !== 'https:' || target.username || target.password) {
       console.warn('[OID4VP] redirect_uri refused: not an absolute https URL.');
-      return null;
+      return { kind: 'refused' };
     }
     if (target.origin !== expected.origin) {
       console.warn('[OID4VP] redirect_uri refused: origin differs from the response_uri.');
-      return null;
+      return { kind: 'refused' };
     }
-    return target.href;
+    return { kind: 'follow', url: target.href };
   } catch {
-    return null;
+    console.warn('[OID4VP] redirect_uri refused: not a URL.');
+    return { kind: 'refused' };
   }
 }

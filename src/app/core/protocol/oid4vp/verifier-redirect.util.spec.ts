@@ -5,9 +5,9 @@ describe('resolveVerifierRedirect', () => {
 
   beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => undefined));
 
-  it('accepts an https redirect_uri on the origin of the response_uri', () => {
+  it('follows an https redirect_uri on the origin of the response_uri', () => {
     expect(resolveVerifierRedirect('{"redirect_uri":"https://verifier.example.com/ok#frag"}', responseUri))
-      .toBe('https://verifier.example.com/ok#frag');
+      .toEqual({ kind: 'follow', url: 'https://verifier.example.com/ok#frag' });
   });
 
   it.each([
@@ -18,10 +18,17 @@ describe('resolveVerifierRedirect', () => {
     ['relative', '{"redirect_uri":"/ok"}'],
     ['user info', '{"redirect_uri":"https://user:pw@verifier.example.com/ok"}'],
     ['not a string', '{"redirect_uri":42}'],
+  ])('refuses %s', (_name, body) => {
+    expect(resolveVerifierRedirect(body, responseUri)).toEqual({ kind: 'refused' });
+  });
+
+  it.each([
     ['no member', '{}'],
+    ['a null member', '{"redirect_uri":null}'],
+    ['an empty member', '{"redirect_uri":""}'],
     ['not JSON', 'ok'],
     ['empty', ''],
-  ])('refuses %s', (_name, body) => {
-    expect(resolveVerifierRedirect(body, responseUri)).toBeNull();
+  ])('has nothing to follow with %s', (_name, body) => {
+    expect(resolveVerifierRedirect(body, responseUri)).toEqual({ kind: 'none' });
   });
 });

@@ -74,7 +74,8 @@
     "identify": "Identifica't",
     "pending-offer": {
       "text": "El teu {{name}} està pendent de desar.",
-      "review": "Revisar"
+      "review": "Revisar",
+      "until": "Disponible fins a les {{time}}."
     }
   },
   "faqs": {
@@ -280,6 +281,8 @@
     "resource-not-found": "No s'ha trobat el recurs sol·licitat. Torna-ho a provar.",
     "server-error": "El servidor ha trobat un error. Torna-ho a provar més tard.",
     "verifier-post-failed": "No hem pogut enviar la resposta d'inici de sessió. Torna-ho a provar.",
+    "verifier-decline-redirect-refused": "Has rebutjat compartir les teves dades, però no hem pogut tornar a la pàgina que te les va demanar. Torna-hi per continuar.",
+    "verifier-redirect-refused": "Has compartit les teves dades, però no hem pogut tornar a la pàgina que te les va demanar. Torna-hi i torna-ho a provar.",
     "credential-revoked": "Aquesta acreditació ja no és vàlida per entrar. Demana'n una de nova.",
     "signature-failed": "No hem pogut signar l'enviament. Torna-ho a provar.",
     "failed-qr-process": "Hi ha hagut un error en llegir el codi QR. Pot ser que no sigui vàlid o que ja s'hagi fet servir. Actualitza la pàgina. Si el problema continua, contacta amb {{supportLink}}",

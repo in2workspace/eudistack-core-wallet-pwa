@@ -14,7 +14,7 @@ import { LoaderHandledFlowService } from 'src/app/shared/services/loader-handled
 import { CredentialCacheService } from 'src/app/shared/services/credential-cache.service';
 import { ActivityService } from 'src/app/core/services/activity.service';
 import { didKeyToJwk } from '../../utils/did-key.utils';
-import { resolveVerifierRedirect } from './verifier-redirect.util';
+import { resolveVerifierRedirect, VerifierRedirect } from './verifier-redirect.util';
 import { resolveCounterpartyName } from 'src/app/shared/utils/activity-format.util';
 
 /** `redirectUri`: page the Verifier asked the Wallet to open (OpenID4VP 1.0 §8.2), already validated; `null` if none. */
@@ -40,6 +40,18 @@ export class Oid4vpEngineService {
     return this.keyStorageProvider.asksForPasskey;
   }
 
+  public async declineAuthorizationRequest(responseUri: string, state: string): Promise<VerifierRedirect> {
+    try {
+      const body = await firstValueFrom(
+        this.walletService.postOid4vpErrorResponse(responseUri, state, 'access_denied')
+      );
+      return resolveVerifierRedirect(body, responseUri);
+    } catch (e: unknown) {
+      console.warn('[OID4VP] The Verifier did not take the access_denied response.', e);
+      return { kind: 'none' };
+    }
+  }
+
   public async buildVerifiablePresentationWithSelectedVCs(selectorResponse: VCReply): Promise<PresentationOutcome> {
     console.info('Starting OID4VP flow.');
 
@@ -47,7 +59,7 @@ export class Oid4vpEngineService {
       logPrefix: '[Oid4vpEngine]',
       errorToTranslationKey: (e) => this.errorToTranslationKey(e),
       fn: async () => {
-        let redirectUri: string | null = null;
+        let redirect: VerifierRedirect;
         console.debug('[OID4VP] Step 1: Getting signed VC from credential...');
         const selectedVC = this.extractSignedVcJwt(selectorResponse);
         console.debug('[OID4VP] Step 1 OK: Got signed VC');
@@ -68,7 +80,7 @@ export class Oid4vpEngineService {
 
         if (this.sdJwtParser.isSdJwt(selectedVC)) {
           console.debug('[OID4VP] Detected SD-JWT credential, using KB-JWT presentation.');
-          redirectUri = await this.presentSdJwt(selectedVC, holderJwk, selectorResponse);
+          redirect = await this.presentSdJwt(selectedVC, holderJwk, selectorResponse);
           await this.logPresentedActivity(selectorResponse, this.deriveSharedAttributeNames(selectedVC));
         } else {
           console.debug('[OID4VP] Step 4: Checking credentialSubject.id...');
@@ -82,12 +94,17 @@ export class Oid4vpEngineService {
             });
           }
           console.debug('[OID4VP] Step 4 OK: credentialSubject.id=', credentialSubjectId);
-          redirectUri = await this.presentJwtVc(selectedVC, credentialSubjectId, holderJwk, selectorResponse);
+          redirect = await this.presentJwtVc(selectedVC, credentialSubjectId, holderJwk, selectorResponse);
           await this.logPresentedActivity(selectorResponse);
         }
 
+        if (redirect.kind === 'refused') {
+          throw new Oid4vpError('The Verifier answered with a redirect_uri the wallet must not follow', {
+            translationKey: 'errors.verifier-redirect-refused',
+          });
+        }
         console.info('OID4VP flow completed successfully.');
-        return { redirectUri };
+        return { redirectUri: redirect.kind === 'follow' ? redirect.url : null };
       }});
   }
 
@@ -98,7 +115,7 @@ export class Oid4vpEngineService {
     credentialSubjectId: string,
     publicKey: JsonWebKey,
     selectorResponse: VCReply
-  ): Promise<string | null> {
+  ): Promise<VerifierRedirect> {
     const verifiablePresentation = this.createVerifiablePresentation(selectedVC, credentialSubjectId);
     const aud = selectorResponse.clientId ?? selectorResponse.redirectUri;
     const issueTime = Math.floor(Date.now() / 1000);
@@ -136,7 +153,7 @@ export class Oid4vpEngineService {
     sdJwtCompact: string,
     publicKey: JsonWebKey,
     selectorResponse: VCReply
-  ): Promise<string | null> {
+  ): Promise<VerifierRedirect> {
     console.debug('[OID4VP-SDJWT] Resolving signing key...');
     const thumbprint = await this.keyStorageProvider.computeJwkThumbprint(publicKey);
     const keyId = await this.findKeyId(thumbprint, selectorResponse);
@@ -315,7 +332,7 @@ export class Oid4vpEngineService {
     redirectUri: string,
     state: string,
     vpToken: string
-  ): Promise<string | null> {
+  ): Promise<VerifierRedirect> {
     try {
       const body = await firstValueFrom(
         this.walletService.postOid4vpAuthorizationResponse(

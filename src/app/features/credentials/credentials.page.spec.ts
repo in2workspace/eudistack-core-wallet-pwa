@@ -1,4 +1,4 @@
-import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, ActivatedRoute } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -16,6 +16,7 @@ import { WalletService } from 'src/app/core/services/wallet.service';
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
 import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
 import { CredentialDuplicateService } from 'src/app/core/services/credential-duplicate.service';
+import { DECISION_WINDOW_MS } from 'src/app/core/constants/credential-offer.constants';
 import { IssuerNotificationService } from 'src/app/core/services/issuer-notification.service';
 import { IssuerMetadataCacheService } from 'src/app/core/services/issuer-metadata-cache.service';
 import { ActivityService } from 'src/app/core/services/activity.service';
@@ -31,6 +32,7 @@ import { StorageService } from 'src/app/shared/services/storage.service';
 import { UserPreferencesService } from 'src/app/shared/services/user-preferences.service';
 import { VerifiableCredential } from 'src/app/core/models/verifiable-credential';
 import { InvalidQrError } from 'src/app/core/protocol/oid4vp/authorization-request.service';
+import { SingleInstanceService } from 'src/app/core/services/single-instance.service';
 
 const mockModalController = {
   create: jest.fn().mockResolvedValue({
@@ -178,6 +180,7 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         { provide: ServerSessionDataService, useValue: mockSessionData },
         { provide: WalletDiscoveryService, useValue: mockDiscovery },
         { provide: Oid4vciEngineService, useValue: { performOid4vciFlow: jest.fn() } },
+        { provide: SingleInstanceService, useValue: { holdLeadership: jest.fn(), releaseLeadership: jest.fn() } },
         { provide: ModalController, useValue: mockModalController },
         // EUD-15 design §2.2: scanning is off while the session is not bound to its device.
         { provide: AuthService, useValue: mockAuth },
@@ -945,6 +948,110 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       expect(decision.showTempMessage).toHaveBeenCalledWith('home.ok-msg');
       error.mockRestore();
     }));
+
+    describe('an offer closed without a decision', () => {
+      const offer = (notificationId: string) => flowResult({
+        credentialResponseWithStatus: {
+          statusCode: 200,
+          credentialResponse: { credentials: [{ credential: 'jwt' }], notification_id: notificationId },
+        },
+      });
+      const failureFor = (notificationId: string, description: string) => [
+        'https://issuer.example/notify', 'at-123', notificationId, 'credential_failure', description,
+      ];
+      const arrive = (result: any, outcome: string) => {
+        engine.performOid4vciFlow.mockResolvedValueOnce(result);
+        decision.showDecisionDialog.mockResolvedValueOnce(outcome);
+        (component as any).credentialActivationFlow('offer-uri');
+        tick();
+      };
+
+      it('says until when the pending offer can be saved', fakeAsync(() => {
+        const deadline = Date.now() + DECISION_WINDOW_MS;
+        component.pendingOffer.set({ flowResult: offer('n-A'), preview: { displayName: 'DoctorID' } as any, deadline });
+        fixture.detectChanges();
+
+        const banner = fixture.nativeElement.querySelector('.pending-offer-banner') as HTMLElement;
+        expect(banner.textContent).toContain('credentials.pending-offer.until');
+        expect(component.pendingUntil(deadline)).toBe(component.formatSyncTime(new Date(deadline)));
+      }));
+
+      it('keeps the pending offer when a second offer is decided', fakeAsync(() => {
+        const first = offer('n-A');
+        arrive(first, 'DEFERRED');
+        arrive(offer('n-B'), 'REJECTED');
+
+        expect(component.pendingOffer()?.flowResult).toBe(first);
+        expect(notifications.notifyIssuer).not.toHaveBeenCalledWith(...failureFor('n-A', 'Replaced by a newer offer'));
+        flush();
+      }));
+
+      it('tells the issuer of the pending offer when a second offer replaces it', fakeAsync(() => {
+        arrive(offer('n-A'), 'DEFERRED');
+        const second = offer('n-B');
+        arrive(second, 'DEFERRED');
+
+        expect(notifications.notifyIssuer).toHaveBeenCalledWith(...failureFor('n-A', 'Replaced by a newer offer'));
+        expect(component.pendingOffer()?.flowResult).toBe(second);
+        flush();
+      }));
+
+      it('does not tell the issuer when the same offer is closed again', fakeAsync(() => {
+        const first = offer('n-A');
+        arrive(first, 'DEFERRED');
+        decision.showDecisionDialog.mockResolvedValueOnce('DEFERRED');
+        component.reviewPendingOffer();
+        tick();
+
+        expect(notifications.notifyIssuer).not.toHaveBeenCalled();
+        expect(component.pendingOffer()?.flowResult).toBe(first);
+        flush();
+      }));
+
+      describe('the tab keeps the wallet while an offer waits (no takeover by another tab)', () => {
+        let singleInstance: { holdLeadership: jest.Mock; releaseLeadership: jest.Mock };
+        const lastCallOf = (mock: jest.Mock) => Math.max(0, ...mock.mock.invocationCallOrder);
+        const lastHold = () =>
+          lastCallOf(singleInstance.holdLeadership) > lastCallOf(singleInstance.releaseLeadership) ? 'held' : 'released';
+
+        beforeEach(() => {
+          singleInstance = TestBed.inject(SingleInstanceService) as any;
+        });
+
+        it('holds it while the offer panel is open', fakeAsync(() => {
+          let decide: (outcome: string) => void = () => undefined;
+          engine.performOid4vciFlow.mockResolvedValueOnce(offer('n-A'));
+          decision.showDecisionDialog.mockReturnValueOnce(new Promise((resolve) => { decide = resolve; }));
+
+          (component as any).credentialActivationFlow('offer-uri');
+          tick();
+          expect(lastHold()).toBe('held');
+
+          decide('REJECTED');
+          tick();
+          expect(lastHold()).toBe('released');
+        }));
+
+        it('holds it while the offer is pending, and lets it go when the page is destroyed', fakeAsync(() => {
+          arrive(offer('n-A'), 'DEFERRED');
+          expect(lastHold()).toBe('held');
+
+          fixture.destroy();
+          expect(lastHold()).toBe('released');
+        }));
+      });
+
+      it('stops the timer and tells the issuer when the page is destroyed', fakeAsync(() => {
+        arrive(offer('n-A'), 'DEFERRED');
+
+        fixture.destroy();
+        expect(notifications.notifyIssuer).toHaveBeenCalledWith(...failureFor('n-A', 'Offer left without a decision'));
+
+        notifications.notifyIssuer.mockClear();
+        tick(DECISION_WINDOW_MS + 1);
+        expect(notifications.notifyIssuer).not.toHaveBeenCalled();
+      }));
+    });
   });
 
   describe('verifiablePresentationFlow — credential selection strategy', () => {

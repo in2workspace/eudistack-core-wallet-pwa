@@ -91,6 +91,7 @@ export class SingleInstanceService implements OnDestroy {
   private isLeader = false;
   /** Lets go of the leader lock; set while this tab holds it. */
   private releaseLock: (() => void) | null = null;
+  private readonly holds = new Set<string>();
   private titleBeforeFlag: string | null = null;
   /**
    * Fragment of the address the tab was opened with, read when the app starts: the onboarding ticket and
@@ -109,6 +110,14 @@ export class SingleInstanceService implements OnDestroy {
    */
   public whenLeaderDecided(): Promise<boolean> {
     return this.leadership;
+  }
+
+  public holdLeadership(reason: string): void {
+    this.holds.add(reason);
+  }
+
+  public releaseLeadership(reason: string): void {
+    this.holds.delete(reason);
   }
 
   /** Resolves `true` if this tab becomes the leader, `false` if one already exists. */
@@ -398,6 +407,7 @@ export class SingleInstanceService implements OnDestroy {
         break;
 
       case 'TAKEOVER':
+        if (this.holds.size > 0) break;
         this.stepDown();
         break;
 
@@ -512,7 +522,8 @@ export class SingleInstanceService implements OnDestroy {
 
     const moved = sessionStorage.getItem(MOVED_FLAG_KEY) !== null;
     sessionStorage.removeItem(MOVED_FLAG_KEY);
-    const scenario = ack?.outcome ?? (isDeepLink ? 'sent' : moved ? 'moved' : 'already-open');
+    const fallbackScenario = moved ? 'moved' : 'already-open';
+    const scenario = ack?.outcome ?? (isDeepLink ? 'sent' : fallbackScenario);
     const copy = DUPLICATE_TAB_COPY[scenario];
     const title = this.translate.instant(copy.title, params);
     document.title = title;

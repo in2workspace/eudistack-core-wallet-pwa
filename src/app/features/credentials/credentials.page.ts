@@ -19,8 +19,10 @@ import { Oid4vciEngineService } from 'src/app/core/protocol/oid4vci/oid4vci.engi
 import { AuthorizationRequestService, InvalidQrError } from 'src/app/core/protocol/oid4vp/authorization-request.service';
 import { CredentialCacheService } from 'src/app/shared/services/credential-cache.service';
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
-import { CredentialDecisionService, DECISION_WINDOW_MS, DecisionResult } from 'src/app/core/services/credential-decision.service';
+import { CredentialDecisionService, DecisionResult } from 'src/app/core/services/credential-decision.service';
+import { DECISION_WINDOW_MS } from 'src/app/core/constants/credential-offer.constants';
 import { CredentialDuplicateService } from 'src/app/core/services/credential-duplicate.service';
+import { SingleInstanceService } from 'src/app/core/services/single-instance.service';
 import { CredentialPreview } from 'src/app/core/models/credential-preview';
 import { IssuerNotificationService, NOTIFICATION_EVENT } from 'src/app/core/services/issuer-notification.service';
 import { FinalizeIssuancePayload } from 'src/app/core/models/FinalizeIssuancePayload';
@@ -40,6 +42,8 @@ import {
 } from 'src/app/core/utils/credential-filter.util';
 import { SupportLinkPipe } from 'src/app/shared/pipes/support-link.pipe';
 import { FilterOption, FilterSelectComponent } from 'src/app/shared/components/filter-select/filter-select.component';
+
+const OFFER_HOLD = 'credential-offer';
 
 @Component({
     selector: 'app-credentials',
@@ -127,10 +131,16 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   private readonly typeNamesLoader = effect(() => {
     void this.loadTypeNames(this.credList());
   });
+  private readonly singleInstance = inject(SingleInstanceService);
+  private decisionsOpen = 0;
   /** True once ngOnInit has run; distinguishes first mount from later (cached-page) navigations. */
   private initialized = false;
 
   public constructor(){
+    this.destroyRef.onDestroy(() => {
+      this.dropPending('Offer left without a decision');
+      this.singleInstance.releaseLeadership(OFFER_HOLD);
+    });
     //todo move to ngOnInit to avoid using credentialOfferUri
     this.route.queryParams
       .pipe(takeUntilDestroyed())
@@ -296,6 +306,10 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
       : '';
   }
 
+  public pendingUntil(deadline: number): string {
+    return this.formatSyncTime(new Date(deadline));
+  }
+
   private async loadTypeNames(credentials: VerifiableCredential[]): Promise<void> {
     const request = ++this.typeNamesRequest;
     const names = new Map<string, string>();
@@ -389,19 +403,37 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   }
 
   private decide(flowResult: FinalizeIssuancePayload, preview: CredentialPreview, deadline: number): Observable<boolean | null> {
-    return from(this.credentialDecisionService.showDecisionDialog(preview, deadline)).pipe(
+    return from(this.openDecision(preview, deadline)).pipe(
       switchMap((decision: DecisionResult) => {
         if (decision === 'DEFERRED') {
           this.keepPending(flowResult, preview, deadline);
           return of(null);
         }
-        this.clearPending();
+        if (this.pendingOffer()?.flowResult === flowResult) this.clearPending();
         if (decision === 'ACCEPTED') {
           return this.handleCredentialAccepted(flowResult);
         }
         return this.handleCredentialRejected(flowResult, decision);
       })
     );
+  }
+
+  private openDecision(preview: CredentialPreview, deadline: number): Promise<DecisionResult> {
+    this.decisionsOpen++;
+    this.syncOfferHold();
+    return this.credentialDecisionService.showDecisionDialog(preview, deadline)
+      .finally(() => {
+        this.decisionsOpen--;
+        this.syncOfferHold();
+      });
+  }
+
+  private syncOfferHold(): void {
+    if (this.pendingOffer() !== null || this.decisionsOpen > 0) {
+      this.singleInstance.holdLeadership(OFFER_HOLD);
+    } else {
+      this.singleInstance.releaseLeadership(OFFER_HOLD);
+    }
   }
 
   /** Reopens the panel of the offer the holder closed. */
@@ -414,8 +446,9 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   }
 
   private keepPending(flowResult: FinalizeIssuancePayload, preview: CredentialPreview, deadline: number): void {
-    this.clearPending();
+    this.dropPending('Replaced by a newer offer', flowResult);
     this.pendingOffer.set({ flowResult, preview, deadline });
+    this.syncOfferHold();
     // Not decided by the deadline: the same outcome as a timeout in the panel.
     this.pendingOfferTimer = setTimeout(() => {
       const pending = this.pendingOffer();
@@ -428,6 +461,15 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
     if (this.pendingOfferTimer != null) clearTimeout(this.pendingOfferTimer);
     this.pendingOfferTimer = undefined;
     this.pendingOffer.set(null);
+    this.syncOfferHold();
+  }
+
+  private dropPending(description: string, keep?: FinalizeIssuancePayload): void {
+    const pending = this.pendingOffer();
+    this.clearPending();
+    if (pending && pending.flowResult !== keep) {
+      this.notifyIssuer(pending.flowResult, NOTIFICATION_EVENT.CREDENTIAL_FAILURE, description);
+    }
   }
 
   private handleCredentialAccepted(flowResult: FinalizeIssuancePayload): Observable<boolean> {
