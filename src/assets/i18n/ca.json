@@ -72,7 +72,8 @@
     "identify": "Identifica't",
     "pending-offer": {
       "text": "El teu {{name}} està pendent de desar.",
-      "review": "Revisar"
+      "review": "Revisar",
+      "until": "Disponible fins a les {{time}}."
     }
   },
   "faqs": {

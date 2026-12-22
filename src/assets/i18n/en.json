@@ -85,7 +85,8 @@
     "identify": "Identify yourself",
     "pending-offer": {
       "text": "Your {{name}} is waiting to be saved.",
-      "review": "Review"
+      "review": "Review",
+      "until": "Available until {{time}}."
     }
   },
   "faqs": {

@@ -14,7 +14,8 @@ import { ToastServiceHandler } from 'src/app/shared/services/toast.service';
 import { LoaderService } from 'src/app/shared/services/loader.service';
 import { WalletService } from 'src/app/core/services/wallet.service';
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
-import { CredentialDecisionService, DECISION_WINDOW_MS } from 'src/app/core/services/credential-decision.service';
+import { CredentialDecisionService } from 'src/app/core/services/credential-decision.service';
+import { DECISION_WINDOW_MS } from 'src/app/core/constants/credential-offer.constants';
 import { IssuerNotificationService } from 'src/app/core/services/issuer-notification.service';
 import { IssuerMetadataCacheService } from 'src/app/core/services/issuer-metadata-cache.service';
 import { ActivityService } from 'src/app/core/services/activity.service';
@@ -897,6 +898,16 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         (component as any).credentialActivationFlow('offer-uri');
         tick();
       };
+
+      it('says until when the pending offer can be saved', fakeAsync(() => {
+        const deadline = Date.now() + DECISION_WINDOW_MS;
+        component.pendingOffer.set({ flowResult: offer('n-A'), preview: { displayName: 'DoctorID' } as any, deadline });
+        fixture.detectChanges();
+
+        const banner = fixture.nativeElement.querySelector('.pending-offer-banner') as HTMLElement;
+        expect(banner.textContent).toContain('credentials.pending-offer.until');
+        expect(component.pendingUntil(deadline)).toBe(component.formatSyncTime(new Date(deadline)));
+      }));
 
       it('keeps the pending offer when a second offer is decided', fakeAsync(() => {
         const first = offer('n-A');

@@ -2,16 +2,11 @@ import { inject, Injectable } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../models/credential-preview';
+import { DECISION_WINDOW_MS } from '../constants/credential-offer.constants';
 import { CredentialConfirmationModalComponent } from '../../shared/components/credential-confirmation-modal/credential-confirmation-modal.component';
 
 /** DEFERRED: the holder closed the panel without deciding; the offer can be reopened until the deadline. */
 export type DecisionResult = 'ACCEPTED' | 'REJECTED' | 'TIMEOUT' | 'DEFERRED';
-
-/**
- * Time the holder has to decide, with no visible countdown. It stays under the issuer's access
- * token lifetime (15 min), which the wallet needs to notify the issuer of the decision.
- */
-export const DECISION_WINDOW_MS = 10 * 60 * 1000;
 
 @Injectable({ providedIn: 'root' })
 export class CredentialDecisionService {

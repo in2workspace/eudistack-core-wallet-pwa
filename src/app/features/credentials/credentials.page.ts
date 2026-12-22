@@ -19,7 +19,8 @@ import { Oid4vciEngineService } from 'src/app/core/protocol/oid4vci/oid4vci.engi
 import { AuthorizationRequestService, InvalidQrError } from 'src/app/core/protocol/oid4vp/authorization-request.service';
 import { CredentialCacheService } from 'src/app/shared/services/credential-cache.service';
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
-import { CredentialDecisionService, DECISION_WINDOW_MS, DecisionResult } from 'src/app/core/services/credential-decision.service';
+import { CredentialDecisionService, DecisionResult } from 'src/app/core/services/credential-decision.service';
+import { DECISION_WINDOW_MS } from 'src/app/core/constants/credential-offer.constants';
 import { CredentialPreview } from 'src/app/core/models/credential-preview';
 import { IssuerNotificationService, NOTIFICATION_EVENT } from 'src/app/core/services/issuer-notification.service';
 import { FinalizeIssuancePayload } from 'src/app/core/models/FinalizeIssuancePayload';
@@ -293,6 +294,10 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
     return date
       ? date.toLocaleTimeString(this.translate.currentLang || undefined, { hour: '2-digit', minute: '2-digit' })
       : '';
+  }
+
+  public pendingUntil(deadline: number): string {
+    return this.formatSyncTime(new Date(deadline));
   }
 
   private async loadTypeNames(credentials: VerifiableCredential[]): Promise<void> {

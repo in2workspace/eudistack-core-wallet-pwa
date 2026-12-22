@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { AlertController, IonicModule, ModalController } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../../../core/models/credential-preview';
+import { DECISION_WINDOW_MS } from '../../../core/constants/credential-offer.constants';
 
 @Component({
   selector: 'app-credential-confirmation-modal',
@@ -223,7 +224,7 @@ export class CredentialConfirmationModalComponent {
 
   @Input() preview!: CredentialPreview;
   /** Epoch ms after which the offer is treated as not decided (dismissed with role 'timeout'). */
-  @Input() deadline = Date.now() + 10 * 60 * 1000;
+  @Input() deadline = Date.now() + DECISION_WINDOW_MS;
 
   animateIn = false;
   formattedExpiration = '';

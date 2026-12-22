@@ -72,7 +72,8 @@
     "identify": "Identifícate",
     "pending-offer": {
       "text": "Tu {{name}} está pendiente de guardar.",
-      "review": "Revisar"
+      "review": "Revisar",
+      "until": "Disponible hasta las {{time}}."
     }
   },
   "faqs": {
