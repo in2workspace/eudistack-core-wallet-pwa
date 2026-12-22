@@ -177,6 +177,28 @@ export class VcSelectorPage implements OnDestroy {
     this.router.navigate(['/tabs/credentials']);
   }
 
+  public async cancel(): Promise<void> {
+    if (this.sharing()) return;
+    this.sharing.set(true);
+    const { redirectUri, state } = this._VCReply;
+    this.loader.addLoadingProcess();
+    let verifierRedirect: string | null = null;
+    try {
+      verifierRedirect = redirectUri && state
+        ? await this.oid4vpEngineService.declineAuthorizationRequest(redirectUri, state)
+        : null;
+    } finally {
+      this.loader.removeLoadingProcess();
+    }
+    if (this.destroyed) return;
+    if (verifierRedirect) {
+      this.browserNavigation.follow(verifierRedirect);
+      return;
+    }
+    this.sharing.set(false);
+    this.goBack();
+  }
+
   private extractDomain(url: string): string {
     try {
       return new URL(url).hostname;
@@ -357,7 +379,7 @@ export class VcSelectorPage implements OnDestroy {
     this.confirmAlert = undefined;
     if (this.destroyed) return;
     if (role !== 'confirm') {
-      this.goBack();
+      await this.cancel();
       return;
     }
     const chosen = several ? Number(data?.values ?? 0) : 0;

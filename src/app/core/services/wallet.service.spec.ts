@@ -601,4 +601,25 @@ describe('WalletService', () => {
       req.flush('ok');
     });
   });
+
+  describe('postOid4vpErrorResponse', () => {
+    beforeEach(() => createModule('browser'));
+
+    it('posts the state and the error as a form, with no vp_token', (done) => {
+      service.postOid4vpErrorResponse('https://verifier.dome.example/oid4vp/auth-response', 'state-1', 'access_denied')
+        .subscribe((body) => {
+          expect(body).toBe('{}');
+          done();
+        });
+
+      const req = httpTestingController.expectOne('https://verifier.dome.example/oid4vp/auth-response');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.headers.get('Content-Type')).toBe('application/x-www-form-urlencoded');
+      const sent = new URLSearchParams(req.request.body);
+      expect(sent.get('state')).toBe('state-1');
+      expect(sent.get('error')).toBe('access_denied');
+      expect(sent.has('vp_token')).toBe(false);
+      req.flush('{}');
+    });
+  });
 });

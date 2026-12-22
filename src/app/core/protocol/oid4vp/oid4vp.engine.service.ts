@@ -40,6 +40,18 @@ export class Oid4vpEngineService {
     return this.keyStorageProvider.asksForPasskey;
   }
 
+  public async declineAuthorizationRequest(responseUri: string, state: string): Promise<string | null> {
+    try {
+      const body = await firstValueFrom(
+        this.walletService.postOid4vpErrorResponse(responseUri, state, 'access_denied')
+      );
+      return resolveVerifierRedirect(body, responseUri);
+    } catch (e: unknown) {
+      console.warn('[OID4VP] The Verifier did not take the access_denied response.', e);
+      return null;
+    }
+  }
+
   public async buildVerifiablePresentationWithSelectedVCs(selectorResponse: VCReply): Promise<PresentationOutcome> {
     console.info('Starting OID4VP flow.');
 

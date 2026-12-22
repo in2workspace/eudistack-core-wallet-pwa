@@ -146,7 +146,10 @@ function setup() {
   const keyStorageProvider = buildKeyStorageProviderMock();
   const credentialCacheService = { extractSignedJwt: jest.fn() };
   const activityService = { log: jest.fn().mockResolvedValue(undefined) };
-  const walletService = { postOid4vpAuthorizationResponse: jest.fn().mockReturnValue(of('ok')) };
+  const walletService = {
+    postOid4vpAuthorizationResponse: jest.fn().mockReturnValue(of('ok')),
+    postOid4vpErrorResponse: jest.fn().mockReturnValue(of('')),
+  };
   const loaderHandledFlowService = { run: jest.fn().mockImplementation((opts: { fn: () => Promise<unknown> }) => opts.fn()) };
 
   TestBed.configureTestingModule({
@@ -570,5 +573,39 @@ describe('Oid4vpEngineService — same-device return (OpenID4VP 1.0 §8.2)', () 
 
   it('returns null when the response is not JSON', async () => {
     expect((await present('ok')).redirectUri).toBeNull();
+  });
+});
+
+describe('Oid4vpEngineService.declineAuthorizationRequest (OpenID4VP 1.0 §8.5)', () => {
+  const responseUri = 'https://verifier.example.com/callback';
+
+  it('sends access_denied with the state to the response_uri', async () => {
+    const { service, walletService } = setup();
+
+    await service.declineAuthorizationRequest(responseUri, 'state-1');
+
+    expect(walletService.postOid4vpErrorResponse).toHaveBeenCalledWith(responseUri, 'state-1', 'access_denied');
+  });
+
+  it('returns the redirect_uri of a same-device answer', async () => {
+    const { service, walletService } = setup();
+    walletService.postOid4vpErrorResponse.mockReturnValue(of('{"redirect_uri":"https://verifier.example.com/denied"}'));
+
+    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toBe('https://verifier.example.com/denied');
+  });
+
+  it('returns null for a redirect_uri of another origin', async () => {
+    const { service, walletService } = setup();
+    walletService.postOid4vpErrorResponse.mockReturnValue(of('{"redirect_uri":"https://evil.example.net/denied"}'));
+
+    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toBeNull();
+  });
+
+  it('returns null without throwing when the Verifier refuses the answer', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { service, walletService } = setup();
+    walletService.postOid4vpErrorResponse.mockReturnValue(throwError(() => new Error('400')));
+
+    expect(await service.declineAuthorizationRequest(responseUri, 'state-1')).toBeNull();
   });
 });

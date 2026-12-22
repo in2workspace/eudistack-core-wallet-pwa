@@ -177,6 +177,7 @@ describe('VcSelectorPage', () => {
 
       mockOid4vpEngineService = {
       buildVerifiablePresentationWithSelectedVCs: jest.fn().mockResolvedValue({ redirectUri: null }),
+      declineAuthorizationRequest: jest.fn().mockResolvedValue(null),
     } as any;
 
     mockLoader = {
@@ -502,6 +503,37 @@ describe('VcSelectorPage', () => {
         expect(mockOid4vpEngineService.buildVerifiablePresentationWithSelectedVCs).not.toHaveBeenCalled();
       });
 
+      it('tells the Verifier the holder denied the request when the alert is cancelled', async () => {
+        await open(1);
+
+        expect(mockOid4vpEngineService.declineAuthorizationRequest)
+          .toHaveBeenCalledWith('http://example.com/callback', 'test-state');
+      });
+
+      it('follows the Verifier redirect_uri after a cancel instead of going to the credentials', async () => {
+        mockOid4vpEngineService.declineAuthorizationRequest.mockResolvedValueOnce('https://verifier.example.com/denied');
+
+        await open(1);
+
+        expect(mockBrowserNavigation.follow).toHaveBeenCalledWith('https://verifier.example.com/denied');
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+      });
+
+      it('does not navigate after a cancel when the page was left while the Verifier answered', async () => {
+        let release: (value: string | null) => void = () => undefined;
+        mockOid4vpEngineService.declineAuthorizationRequest.mockReturnValueOnce(
+          new Promise((resolve) => { release = resolve; })
+        );
+        await open(1);
+
+        fixture.destroy();
+        release('https://verifier.example.com/denied');
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(mockBrowserNavigation.follow).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+      });
+
       it('goes to the credentials and allows sharing again when building the presentation fails', async () => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         alertRole = 'confirm';
@@ -610,6 +642,26 @@ describe('VcSelectorPage', () => {
       it('keeps the tab bar hidden and shields the verifier name', () => {
         expect(title().getAttribute('translate')).toBe('no');
         expect(tabBar.hidden()).toBe(true);
+      });
+
+      it('tells the Verifier the holder denied the request when Cancel is tapped', async () => {
+        mockOid4vpEngineService.declineAuthorizationRequest.mockClear();
+        mockRouter.navigate.mockClear();
+        await click('.cancel-button');
+
+        expect(mockOid4vpEngineService.declineAuthorizationRequest)
+          .toHaveBeenCalledWith('http://example.com/callback', 'test-state');
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/tabs/credentials']);
+      });
+
+      it('sends the denial once when Cancel is tapped twice', async () => {
+        mockOid4vpEngineService.declineAuthorizationRequest.mockClear();
+        mockOid4vpEngineService.declineAuthorizationRequest.mockReturnValueOnce(new Promise(() => undefined));
+
+        await click('.cancel-button');
+        await click('.cancel-button');
+
+        expect(mockOid4vpEngineService.declineAuthorizationRequest).toHaveBeenCalledTimes(1);
       });
     });
 
