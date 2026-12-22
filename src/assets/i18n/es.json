@@ -498,6 +498,7 @@
     "resource-not-found": "No se ha encontrado el recurso solicitado. Vuelve a intentarlo.",
     "server-error": "El servidor ha encontrado un error. Vuelve a intentarlo más tarde.",
     "verifier-post-failed": "No hemos podido enviar la respuesta de inicio de sesión. Inténtalo otra vez.",
+    "verifier-redirect-refused": "Has compartido tus datos, pero no hemos podido volver a la página que te los pidió. Vuelve a ella e inténtalo otra vez.",
     "credential-revoked": "Esta acreditación ya no es válida para entrar. Pide una nueva.",
     "signature-failed": "No hemos podido firmar el envío. Inténtalo otra vez.",
     "failed-qr-process": "Ha habido un error al leer el código QR. Puede que no sea válido o que ya se haya usado. Actualiza la página. Si el problema continúa, contacta con {{supportLink}}",

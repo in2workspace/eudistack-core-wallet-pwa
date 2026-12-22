@@ -562,9 +562,22 @@ describe('Oid4vpEngineService — same-device return (OpenID4VP 1.0 §8.2)', () 
     expect(outcome.redirectUri).toBe('https://verifier.example.com/done?x=1');
   });
 
-  it('returns null for a redirect_uri of another origin', async () => {
-    const outcome = await present('{"redirect_uri":"https://evil.example.net/done"}');
-    expect(outcome.redirectUri).toBeNull();
+  it('fails, after logging the presentation, for a redirect_uri of another origin', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { service, credentialCacheService, walletService, activityService } = setup();
+    const sdJwt = buildSdJwt(
+      { iss: 'https://issuer.example.com', iat: 1_700_000_000, exp: 1_700_003_600, vct: 'https://example.com/credentials/employee', cnf: HOLDER_CNF },
+      [['given_name', 'Jane']]
+    );
+    credentialCacheService.extractSignedJwt.mockReturnValue(sdJwt);
+    jest.spyOn(service as any, 'computeSdHash').mockResolvedValue('fake-sd-hash');
+    walletService.postOid4vpAuthorizationResponse.mockReturnValue(of('{"redirect_uri":"https://evil.example.net/done"}'));
+
+    const err = await service.buildVerifiablePresentationWithSelectedVCs(selectorResponseFor(sdJwt)).catch((e) => e);
+
+    expect(err).toBeInstanceOf(Oid4vpError);
+    expect(err.translationKey).toBe('errors.verifier-redirect-refused');
+    expect(activityService.log).toHaveBeenCalled();
   });
 
   it('returns null when the response has no redirect_uri', async () => {
