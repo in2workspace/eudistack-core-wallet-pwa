@@ -88,10 +88,12 @@ export class VcSelectorPage implements OnDestroy {
   /** The confirmation alert while it is open: closed with the page, so it never outlives the request. */
   private confirmAlert?: HTMLIonAlertElement;
   private destroyed = false;
+  private request = 0;
 
   public constructor() {
       this.tabBar.hide();
       this.route.queryParams.pipe(takeUntilDestroyed()).subscribe((params) => {
+        this.startRequest();
         this.getExecutionParamsFromQueryParams(params);
         this.formatCredList();
         this.loadLabels();
@@ -177,8 +179,20 @@ export class VcSelectorPage implements OnDestroy {
     this.router.navigate(['/tabs/credentials']);
   }
 
+  private startRequest(): void {
+    this.request++;
+    this.done.set(false);
+    this.sharing.set(false);
+    this.selectedIndex.set(null);
+    this.tabBar.hide();
+    const open = this.confirmAlert;
+    this.confirmAlert = undefined;
+    void open?.dismiss(undefined, 'replaced');
+  }
+
   public async cancel(): Promise<void> {
     if (this.sharing()) return;
+    const request = this.request;
     this.sharing.set(true);
     const { redirectUri, state } = this._VCReply;
     this.loader.addLoadingProcess();
@@ -190,7 +204,7 @@ export class VcSelectorPage implements OnDestroy {
     } finally {
       this.loader.removeLoadingProcess();
     }
-    if (this.destroyed) return;
+    if (this.destroyed || request !== this.request) return;
     if (verifierRedirect) {
       this.browserNavigation.follow(verifierRedirect);
       return;
@@ -356,6 +370,7 @@ export class VcSelectorPage implements OnDestroy {
    */
   public async ask(): Promise<void> {
     if (this.sharing() || this.confirmAlert || this.destroyed) return;
+    const request = this.request;
     const several = this.hasSeveral;
     const credential = this.credLabels()[0] ?? '';
     const alert = await this.alertController.create({
@@ -372,12 +387,12 @@ export class VcSelectorPage implements OnDestroy {
         { text: this.shareButtonLabel, role: 'confirm' },
       ],
     });
-    if (this.destroyed) return;
+    if (this.destroyed || request !== this.request || this.confirmAlert) return;
     this.confirmAlert = alert;
     await alert.present();
     const { role, data } = await alert.onDidDismiss();
-    this.confirmAlert = undefined;
-    if (this.destroyed) return;
+    if (this.confirmAlert === alert) this.confirmAlert = undefined;
+    if (this.destroyed || request !== this.request) return;
     if (role !== 'confirm') {
       await this.cancel();
       return;
@@ -393,12 +408,14 @@ export class VcSelectorPage implements OnDestroy {
   public async share(): Promise<void> {
     const cred = this.selectedCred;
     if (!cred || this.sharing()) return;
+    const request = this.request;
     this.sharing.set(true);
     this._VCReply.selectedVcList = [cred];
     this.loader.addLoadingProcess();
     try {
-      const { redirectUri } = await this.oid4vpEngineService.buildVerifiablePresentationWithSelectedVCs(this._VCReply);
+      const { redirectUri } = await this.oid4vpEngineService.buildVerifiablePresentationWithSelectedVCs({ ...this._VCReply });
 
+      if (request !== this.request) return;
       if (redirectUri) {
         // Same-device: OpenID4VP 1.0 §8.2 — the whole tab goes to the Verifier's page.
         // `sharing` stays true: the page is being left and must not send twice.
@@ -408,6 +425,7 @@ export class VcSelectorPage implements OnDestroy {
         this.done.set(true);
       }
     } catch (err) {
+      if (request !== this.request) return;
       this.sharing.set(false);
       this.selectedIndex.set(null);
       this.handleError(err);
