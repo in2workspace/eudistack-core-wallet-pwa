@@ -31,6 +31,7 @@ import { StorageService } from 'src/app/shared/services/storage.service';
 import { UserPreferencesService } from 'src/app/shared/services/user-preferences.service';
 import { VerifiableCredential } from 'src/app/core/models/verifiable-credential';
 import { InvalidQrError } from 'src/app/core/protocol/oid4vp/authorization-request.service';
+import { SingleInstanceService } from 'src/app/core/services/single-instance.service';
 
 const mockModalController = {
   create: jest.fn().mockResolvedValue({
@@ -177,6 +178,7 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         { provide: ServerSessionDataService, useValue: mockSessionData },
         { provide: WalletDiscoveryService, useValue: mockDiscovery },
         { provide: Oid4vciEngineService, useValue: { performOid4vciFlow: jest.fn() } },
+        { provide: SingleInstanceService, useValue: { holdLeadership: jest.fn() } },
         { provide: ModalController, useValue: mockModalController },
         // EUD-15 design §2.2: scanning is off while the session is not bound to its device.
         { provide: AuthService, useValue: mockAuth },
@@ -940,6 +942,37 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         expect(component.pendingOffer()?.flowResult).toBe(first);
         flush();
       }));
+
+      describe('the tab keeps the wallet while an offer waits (no takeover by another tab)', () => {
+        let singleInstance: { holdLeadership: jest.Mock };
+        const lastHold = () => singleInstance.holdLeadership.mock.calls[singleInstance.holdLeadership.mock.calls.length - 1];
+
+        beforeEach(() => {
+          singleInstance = TestBed.inject(SingleInstanceService) as any;
+        });
+
+        it('holds it while the offer panel is open', fakeAsync(() => {
+          let decide: (outcome: string) => void = () => undefined;
+          engine.performOid4vciFlow.mockResolvedValueOnce(offer('n-A'));
+          decision.showDecisionDialog.mockReturnValueOnce(new Promise((resolve) => { decide = resolve; }));
+
+          (component as any).credentialActivationFlow('offer-uri');
+          tick();
+          expect(lastHold()).toEqual(['credential-offer', true]);
+
+          decide('REJECTED');
+          tick();
+          expect(lastHold()).toEqual(['credential-offer', false]);
+        }));
+
+        it('holds it while the offer is pending, and lets it go when the page is destroyed', fakeAsync(() => {
+          arrive(offer('n-A'), 'DEFERRED');
+          expect(lastHold()).toEqual(['credential-offer', true]);
+
+          fixture.destroy();
+          expect(lastHold()).toEqual(['credential-offer', false]);
+        }));
+      });
 
       it('stops the timer and tells the issuer when the page is destroyed', fakeAsync(() => {
         arrive(offer('n-A'), 'DEFERRED');
