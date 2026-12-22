@@ -776,7 +776,7 @@ describe('SingleInstanceService', () => {
       it('keeps leading while a page holds work, so the newer tab hands the link over', async () => {
         void service.elect();
         await flushMicrotasks();
-        service.holdLeadership('credential-offer', true);
+        service.holdLeadership('credential-offer');
         const newTab = new BroadcastChannelMock('wallet-single-instance');
 
         newTab.postMessage({ type: 'TAKEOVER', tabId: 'new-tab' });
@@ -791,8 +791,8 @@ describe('SingleInstanceService', () => {
       it('steps down again once the work is released', async () => {
         void service.elect();
         await flushMicrotasks();
-        service.holdLeadership('credential-offer', true);
-        service.holdLeadership('credential-offer', false);
+        service.holdLeadership('credential-offer');
+        service.releaseLeadership('credential-offer');
         const newTab = new BroadcastChannelMock('wallet-single-instance');
 
         newTab.postMessage({ type: 'TAKEOVER', tabId: 'new-tab' });

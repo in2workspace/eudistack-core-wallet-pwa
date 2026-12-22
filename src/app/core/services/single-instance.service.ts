@@ -112,12 +112,12 @@ export class SingleInstanceService implements OnDestroy {
     return this.leadership;
   }
 
-  public holdLeadership(reason: string, held: boolean): void {
-    if (held) {
-      this.holds.add(reason);
-    } else {
-      this.holds.delete(reason);
-    }
+  public holdLeadership(reason: string): void {
+    this.holds.add(reason);
+  }
+
+  public releaseLeadership(reason: string): void {
+    this.holds.delete(reason);
   }
 
   /** Resolves `true` if this tab becomes the leader, `false` if one already exists. */

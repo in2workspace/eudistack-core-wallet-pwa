@@ -178,7 +178,7 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
         { provide: ServerSessionDataService, useValue: mockSessionData },
         { provide: WalletDiscoveryService, useValue: mockDiscovery },
         { provide: Oid4vciEngineService, useValue: { performOid4vciFlow: jest.fn() } },
-        { provide: SingleInstanceService, useValue: { holdLeadership: jest.fn() } },
+        { provide: SingleInstanceService, useValue: { holdLeadership: jest.fn(), releaseLeadership: jest.fn() } },
         { provide: ModalController, useValue: mockModalController },
         // EUD-15 design §2.2: scanning is off while the session is not bound to its device.
         { provide: AuthService, useValue: mockAuth },
@@ -944,8 +944,10 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
       }));
 
       describe('the tab keeps the wallet while an offer waits (no takeover by another tab)', () => {
-        let singleInstance: { holdLeadership: jest.Mock };
-        const lastHold = () => singleInstance.holdLeadership.mock.calls[singleInstance.holdLeadership.mock.calls.length - 1];
+        let singleInstance: { holdLeadership: jest.Mock; releaseLeadership: jest.Mock };
+        const lastCallOf = (mock: jest.Mock) => Math.max(0, ...mock.mock.invocationCallOrder);
+        const lastHold = () =>
+          lastCallOf(singleInstance.holdLeadership) > lastCallOf(singleInstance.releaseLeadership) ? 'held' : 'released';
 
         beforeEach(() => {
           singleInstance = TestBed.inject(SingleInstanceService) as any;
@@ -958,19 +960,19 @@ describe('CredentialsPage - verifiablePresentationFlow', () => {
 
           (component as any).credentialActivationFlow('offer-uri');
           tick();
-          expect(lastHold()).toEqual(['credential-offer', true]);
+          expect(lastHold()).toBe('held');
 
           decide('REJECTED');
           tick();
-          expect(lastHold()).toEqual(['credential-offer', false]);
+          expect(lastHold()).toBe('released');
         }));
 
         it('holds it while the offer is pending, and lets it go when the page is destroyed', fakeAsync(() => {
           arrive(offer('n-A'), 'DEFERRED');
-          expect(lastHold()).toEqual(['credential-offer', true]);
+          expect(lastHold()).toBe('held');
 
           fixture.destroy();
-          expect(lastHold()).toEqual(['credential-offer', false]);
+          expect(lastHold()).toBe('released');
         }));
       });
 

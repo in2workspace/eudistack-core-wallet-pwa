@@ -137,7 +137,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   public constructor(){
     this.destroyRef.onDestroy(() => {
       this.dropPending('Offer left without a decision');
-      this.singleInstance.holdLeadership(OFFER_HOLD, false);
+      this.singleInstance.releaseLeadership(OFFER_HOLD);
     });
     //todo move to ngOnInit to avoid using credentialOfferUri
     this.route.queryParams
@@ -414,7 +414,11 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   }
 
   private syncOfferHold(): void {
-    this.singleInstance.holdLeadership(OFFER_HOLD, this.pendingOffer() !== null || this.decisionsOpen > 0);
+    if (this.pendingOffer() !== null || this.decisionsOpen > 0) {
+      this.singleInstance.holdLeadership(OFFER_HOLD);
+    } else {
+      this.singleInstance.releaseLeadership(OFFER_HOLD);
+    }
   }
 
   /** Reopens the panel of the offer the holder closed. */
