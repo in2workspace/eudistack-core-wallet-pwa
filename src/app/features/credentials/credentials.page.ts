@@ -21,6 +21,7 @@ import { CredentialCacheService } from 'src/app/shared/services/credential-cache
 import { CredentialPreviewBuilderService } from 'src/app/core/services/credential-preview-builder.service';
 import { CredentialDecisionService, DecisionResult } from 'src/app/core/services/credential-decision.service';
 import { DECISION_WINDOW_MS } from 'src/app/core/constants/credential-offer.constants';
+import { CredentialDuplicateService } from 'src/app/core/services/credential-duplicate.service';
 import { SingleInstanceService } from 'src/app/core/services/single-instance.service';
 import { CredentialPreview } from 'src/app/core/models/credential-preview';
 import { IssuerNotificationService, NOTIFICATION_EVENT } from 'src/app/core/services/issuer-notification.service';
@@ -77,6 +78,7 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly credentialCacheService = inject(CredentialCacheService);
   private readonly credentialDecisionService = inject(CredentialDecisionService);
+  private readonly credentialDuplicates = inject(CredentialDuplicateService);
   private readonly credentialPreviewBuilder = inject(CredentialPreviewBuilderService);
   private readonly destroyRef = inject(DestroyRef);
   private pendingFlowStart?: Subscription;
@@ -362,18 +364,12 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
               .pipe(switchMap(() => this.handleActivationSuccess()));
           }
 
-          // Normal flow (200): show preview and ask user
-          const configId = flowResult.credentialConfigurationId;
-          const config = flowResult.issuerMetadata.credential_configurations_supported?.[configId];
-          const credentialMetadata = config?.credential_metadata;
-
-          const preview = this.credentialPreviewBuilder.buildPreview(
-            flowResult.credentialResponseWithStatus.credentialResponse,
-            credentialMetadata,
-            flowResult.format
+          // Normal flow (200): a copy the wallet already holds is not offered; otherwise show preview and ask user
+          return this.credentialDuplicates.isDuplicate(flowResult).pipe(
+            switchMap((duplicate) => duplicate
+              ? this.handleDuplicate(flowResult)
+              : this.previewAndDecide(flowResult))
           );
-
-          return this.decide(flowResult, preview, Date.now() + DECISION_WINDOW_MS);
         }),
 
         catchError((err: ExtendedHttpErrorResponse) => {
@@ -385,6 +381,25 @@ export class CredentialsPage implements OnInit, ViewWillEnter {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe();
+  }
+
+  private previewAndDecide(flowResult: FinalizeIssuancePayload): Observable<boolean | null> {
+    const configId = flowResult.credentialConfigurationId;
+    const config = flowResult.issuerMetadata.credential_configurations_supported?.[configId];
+    const preview = this.credentialPreviewBuilder.buildPreview(
+      flowResult.credentialResponseWithStatus.credentialResponse,
+      config?.credential_metadata,
+      flowResult.format
+    );
+    return this.decide(flowResult, preview, Date.now() + DECISION_WINDOW_MS);
+  }
+
+  /** The holder already has this copy: it is not saved, and the issuer learns it was deleted (OID4VCI 1.0 §11.1). */
+  private handleDuplicate(flowResult: FinalizeIssuancePayload): Observable<boolean> {
+    return from(this.credentialDecisionService.showDuplicateNotice()).pipe(
+      tap(() => this.notifyIssuer(flowResult, NOTIFICATION_EVENT.CREDENTIAL_DELETED, 'Duplicate credential')),
+      switchMap(() => from(this.router.navigate(['/tabs/credentials'])))
+    );
   }
 
   private decide(flowResult: FinalizeIssuancePayload, preview: CredentialPreview, deadline: number): Observable<boolean | null> {

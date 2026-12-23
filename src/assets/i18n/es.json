@@ -14,7 +14,9 @@
     "about": "Acerca de",
     "logout": "Cerrar sesión",
     "install": "Instalar app",
-    "wallet": "Cartera"
+    "wallet": "Cartera",
+    "passkeys": "Llaves de acceso",
+    "emails": "Mis correos"
   },
   "camera-selector": {
     "device-label": "Cámara",
@@ -78,6 +80,11 @@
   },
   "faqs": {
     "title": "Faqs"
+  },
+  "credential-duplicate": {
+    "title": "Ya tienes esta credencial en esta cartera",
+    "message": "No la guardaremos otra vez.",
+    "button": "Entendido"
   },
   "home": {
     "ok-msg": "Acreditación guardada",
@@ -795,7 +802,10 @@
     },
     "create-passkey": {
       "attestations-warning": "Si creas una llave de acceso nueva, tendrás que pedir otra vez tus acreditaciones.",
-      "shared-device-tip": "¿Otra persona usa tu mismo usuario en este ordenador? Guarda la llave de acceso en tu móvil."
+      "shared-device-tip": "¿Otra persona usa tu mismo usuario en este ordenador? Guarda la llave de acceso en tu móvil.",
+      "ticket-subtitle": "Entrarás con tu huella, tu cara o tu PIN.",
+      "other-key-notice": "Aquí no verás lo que guardaste con otra llave.",
+      "help-link": "¿Necesitas ayuda?"
     },
     "passkey-incompatible": {
       "title": "Esta llave de acceso no sirve",
@@ -808,14 +818,6 @@
       "body": "Tu navegador necesita que confirmes una vez más para comprobar que esta llave de acceso puede proteger tus claves.",
       "button": "Comprobar llave de acceso"
     },
-    "other-sessions": {
-      "title": "Has añadido una llave de acceso",
-      "email-sent": "Te hemos enviado un aviso por email.",
-      "body": "Si no reconoces algún móvil u ordenador con tu cartera abierta, cierra las demás sesiones.",
-      "keep": "Mantenerlas",
-      "close": "Cerrar las demás sesiones",
-      "failed": "No se han podido cerrar las demás sesiones. Inténtalo de nuevo."
-    },
     "logout": {
       "title": "¿Cerrar sesión?",
       "cancel": "Cancelar",
@@ -825,7 +827,8 @@
       "ticket-expired": "Ha pasado demasiado tiempo desde que comprobaste tu email. Pide un código nuevo.",
       "registration-failed": "No se ha podido registrar la llave de acceso. Inténtalo otra vez.",
       "prf-check-incomplete": "No se ha registrado la llave de acceso porque no se completó la comprobación. Puedes volver a intentarlo o guardarla en otro sitio.",
-      "generic": "No se ha podido completar la operación. Inténtalo otra vez."
+      "generic": "No se ha podido completar la operación. Inténtalo otra vez.",
+      "key-already-here": "Ya tienes una llave de acceso en este equipo. Entra con ella."
     },
     "ticket": {
       "redeeming": "Comprobando tu enlace…",
@@ -846,12 +849,22 @@
       "back": "Volver"
     },
     "not-me": {
-      "title": "¿No has creado tú esta cuenta?",
-      "body": "Cerraremos todas sus sesiones, quitaremos la llave de acceso que se creó y avisaremos a tu organización.",
+      "title": "¿No has sido tú?",
+      "body": "Desharemos el cambio del que te avisamos por correo y avisaremos a tu organización.",
       "confirm": "No he sido yo",
       "cancel": "Cancelar",
-      "done": "Hecho. Si quieres usar la cartera, entra con tu email.",
+      "done-passkey": "Hecho. Si quieres usar la cartera, entra con tu email.",
+      "done-email": "Hecho. Hemos quitado ese correo de la cuenta.",
+      "done-device": "Hecho. Hemos desvinculado ese dispositivo y cerrado sus sesiones.",
+      "done-none": "No hemos quitado ese correo porque es el que recibe los avisos de la cuenta. Hemos avisado a tu organización.",
+      "done-unknown": "Hemos recibido tu aviso.",
+      "done-issuer": "Si no pediste una copia de una credencial, pide a su emisor que la revoque.",
       "invalid": "Este enlace ya no es válido."
+    },
+    "ticket-return": {
+      "banner": "Ya tienes una cartera. Entra para guardar tu acreditación.",
+      "first-time-prompt": "¿No has usado tu cartera aquí?",
+      "first-time-button": "Es la primera vez en este equipo"
     }
   },
   "device-registration": {
@@ -900,5 +913,72 @@
     "mac": "Touch ID o la contraseña de tu Mac",
     "windows": "Windows Hello (tu PIN, tu huella o tu cara)",
     "other": "tu huella, tu cara o tu PIN"
+  },
+  "passkeys": {
+    "back-to-settings": "Volver a Ajustes",
+    "title": "Llaves de acceso",
+    "subtitle": "Con cada llave puedes abrir tu cartera.",
+    "default-name": "Llave de acceso",
+    "this-key": "Esta llave",
+    "added": "Añadida",
+    "last-used": "Último uso",
+    "full-permissions": "Podrá gestionar la cuenta desde",
+    "loading": "Cargando tus llaves de acceso",
+    "load-error": "No se han podido cargar tus llaves de acceso.",
+    "retry": "Reintentar",
+    "unavailable": "Las llaves de acceso solo están disponibles cuando la cartera usa una cuenta de servidor.",
+    "menu-aria": "Opciones de {{name}}",
+    "remove": "Quitar",
+    "cancel": "Cancelar",
+    "remove-header": "¿Quitar esta llave de acceso?",
+    "remove-message": "Esta llave dejará de abrir tu cartera.",
+    "remove-message-custody": "Esta llave dejará de abrir tu cartera. Lo que guardaste con ella se perderá y tendrás que pedirlo otra vez.",
+    "remove-current-message": "Es la llave de esta sesión: se cerrará tu sesión ahora.",
+    "remove-confirm": "Quitar llave",
+    "errors": {
+      "last": "No puedes quitar tu única llave de acceso.",
+      "failed": "No se ha podido quitar la llave de acceso."
+    }
+  },
+  "passkey-lock": {
+    "title-passkeys": "Aún no puedes quitar otras llaves",
+    "title-devices": "Aún no puedes quitar otros dispositivos",
+    "title-emails": "Aún no puedes cambiar los correos",
+    "message": "Añadiste esta llave hace menos de 7 días. Hazlo desde tu otra llave o espera al {{date}}.",
+    "message-no-date": "Añadiste esta llave hace menos de 7 días. Hazlo desde tu otra llave o espera unos días.",
+    "ok": "Entendido"
+  },
+  "account-emails": {
+    "back-to-settings": "Volver a Ajustes",
+    "title": "Mis correos",
+    "subtitle": "Con estos correos puedes entrar en tu cartera.",
+    "notices-badge": "Recibe los avisos",
+    "added": "Añadido",
+    "loading": "Cargando tus correos",
+    "load-error": "No se han podido cargar tus correos.",
+    "retry": "Reintentar",
+    "unavailable": "Los correos de la cuenta no están disponibles ahora.",
+    "menu-aria": "Opciones de {{name}}",
+    "add": "Añadir un correo",
+    "cancel": "Cancelar",
+    "add-title": "Añadir un correo",
+    "add-subtitle": "Te enviaremos un código de 6 cifras para comprobar que es tuyo.",
+    "email-label": "Correo electrónico",
+    "send-code": "Enviarme un código",
+    "code-title": "Escribe el código",
+    "code-subtitle": "Hemos enviado un código de 6 cifras a {{email}}.",
+    "code-label": "Código de 6 cifras",
+    "add-confirm": "Añadir correo",
+    "make-notices": "Usar para los avisos",
+    "remove": "Quitar",
+    "remove-confirm": "Quitar correo",
+    "remove-header": "¿Quitar este correo?",
+    "remove-message": "Ya no podrás entrar en tu cartera con {{email}}.",
+    "errors": {
+      "in-use": "Este correo ya se usa en otra cuenta. Escribe otro.",
+      "notices-email": "Este correo recibe los avisos. Elige antes otro correo para los avisos.",
+      "invalid-email": "Escribe un correo válido.",
+      "failed": "No se ha podido completar la operación. Inténtalo otra vez."
+    }
   }
 }

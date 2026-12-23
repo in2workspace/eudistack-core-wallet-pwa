@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (copy of the credential and account of the wallet, contract C4)
+
+- **Return with a ticket**: when the redemption has `hasPasskeys: true` AND a registration ticket, the access screen shows "Abre tu cartera" with the banner "Ya tienes una cartera. Entra para guardar tu acreditación.", the sign-in button (the ticket is passed) and "¿No has usado tu cartera aquí? Es la primera vez en este equipo", which opens Crear passkey with the same ticket. The pending offer and the device registration go on as before. If the authenticator says the key already exists on this device (`excludeCredentials`), the holder goes back to sign in with a message. `hasPasskeys: true` without a ticket is unchanged (new entry `ticket-return`).
+- **Crear passkey from a ticket is shorter**: "Protege tu cartera", "Entrarás con tu huella, tu cara o tu PIN.", "Crear llave de acceso". The notice "Aquí no verás lo que guardaste con otra llave." shows only with passkey custody and when the account has other keys. The shared-computer tip shows only on a computer. The tour is now the help link "¿Necesitas ayuda?". The route with email and code keeps its texts.
+- **"Llaves de acceso"** (menu): each key with the device names or "Llave de acceso", the date it was added, "Esta llave" and "Permisos completos: dd/mm/aaaa". Remove asks for confirmation; with passkey custody it says that what was saved with that key is lost and has to be requested again. Errors `last_passkey` and `passkey_locked`. Removing the current key goes to the access screen. The Signal API gets the new list (it needs the user handle of a sign-in of this app run; after a reload it signals nothing). `PasskeyApiService.deletePasskey`, new fields `current`, `fullPermissionsAt`, `deviceNames`.
+- **"Mis correos"** (menu): the emails of the account, the badge "Recibe los avisos", add an email (email, then the code, with `app-otp-input`), use one for the notices, remove with confirmation. Errors `email_in_use`, `notices_email` and the code errors. A 404 to the list (an older service) hides the entry. `AccountEmailsService`.
+- **Lock notice** for any 403 `passkey_locked` (devices, keys, emails): "Aún no puedes quitar otras llaves" / "Añadiste esta llave hace menos de 7 días. Hazlo desde tu otra llave o espera al dd/mm/aaaa." / "Entendido". The title follows what was tried. Nothing is removed from the screen (`PasskeyLockAlertService`).
+- **Fields of the credential card per type (optional)**: the tenant's `theme.json` can have `cardFields`, a map from credential type to the ordered claim names shown on the card. A claim name is the last segment of the claim path in the issuer metadata, or the whole path with dots. Without the block, for a type that is not in it, or when no named claim exists in the credential, the card shows the first 3 claims as before. A block with the wrong shape is ignored (`ThemeService.cardFieldsFor`). Example for the tenant's `theme.json`:
+
+  ```json
+  "cardFields": { "DoctorID": ["fullName", "collegeName", "membershipNumber"] }
+  ```
+
+- **"No he sido yo" says what was undone**: the text follows `undone` of the answer (`PASSKEY`, `EMAIL`, `DEVICE`). When the service does not say it (an older one answers 204) or says a kind this version does not know, the page says "Hemos recibido tu aviso." instead of "Hecho", so it never claims a change that may not have been undone (`wallet-access.not-me.done-unknown`, es, ca and en).
+- Texts in es, ca and en: `wallet-access.ticket-return.*`, `wallet-access.create-passkey.{ticket-subtitle,other-key-notice,help-link}`, `wallet-access.errors.key-already-here`, `passkeys.*`, `account-emails.*`, `passkey-lock.*`, `menu.passkeys`, `menu.emails`.
+
+### Removed (copy of the credential and account of the wallet)
+
+- **The "Otras sesiones" screen**, for every tenant: the step after adding a key to an account that had one ("Has añadido una llave de acceso", close the other sessions) is gone, and so are `RemoteAuthService.endOtherSessions()` and the keys `wallet-access.other-sessions.*`. The service endpoint stays. Other sessions are closed from "Dispositivos"; the service now sends the email about the new key at once, and the 7-day lock protects the other keys.
+
 ## [3.24.0] - 2026-12-22
 
 ### Changed (hotfix/cgcom-ux-improvements, pending client approval)

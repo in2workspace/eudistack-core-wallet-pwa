@@ -33,7 +33,6 @@ describe('AccessPage (EUD-8)', () => {
     registerPasskey: jest.Mock;
     requestEmailCode: jest.Mock;
     verifyEmailCode: jest.Mock;
-    endOtherSessions: jest.Mock;
     leaveEmailFlow: jest.Mock;
     sessionDataReady: jest.Mock;
     completeRegistration: jest.Mock;
@@ -78,7 +77,6 @@ describe('AccessPage (EUD-8)', () => {
       registerPasskey: jest.fn().mockResolvedValue(undefined),
       requestEmailCode: jest.fn().mockReturnValue(of(undefined)),
       verifyEmailCode: jest.fn().mockReturnValue(of({ hasPasskeys: false })),
-      endOtherSessions: jest.fn().mockReturnValue(of(undefined)),
       leaveEmailFlow: jest.fn(),
       sessionDataReady: jest.fn().mockResolvedValue(undefined),
       completeRegistration: jest.fn(async (resume: () => Promise<unknown>) => { await resume(); }),
@@ -552,12 +550,16 @@ describe('AccessPage (EUD-8)', () => {
       expect(text()).not.toContain('wallet-access.create-passkey.attestations-warning');
     });
 
-    it('has no shared-device tip when the doctor comes from the onboarding link: the portal already warned', async () => {
+    it('shows the shared-device tip from an onboarding ticket only on a computer', async () => {
       await reachCreate(false);
       page.ticketFlow.set(true);
+      Object.defineProperty(page, 'isComputer', { value: false });
       fixture.detectChanges();
-
       expect(text()).not.toContain('wallet-access.create-passkey.shared-device-tip');
+
+      Object.defineProperty(page, 'isComputer', { value: true });
+      fixture.detectChanges();
+      expect(text()).toContain('wallet-access.create-passkey.shared-device-tip');
     });
 
     it('warns about the attestations only when the account had passkeys and the tenant has passkey custody', async () => {
@@ -606,13 +608,12 @@ describe('AccessPage (EUD-8)', () => {
       expect(TestBed.inject(PasskeyPrfOnboardingService).isAccepted()).toBe(true);
     });
 
-    it('offers to close the other sessions after adding a passkey to an account that had one (FR-11)', async () => {
+    it('opens the wallet after adding a passkey to an account that had one: there is no other-sessions step', async () => {
       await reachCreate(true);
 
       await page.createPasskey();
 
-      expect(page.screen()).toBe('other-sessions');
-      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials');
     });
 
     it('goes to Passkey no compatible without PRF, and "Try another one" comes back (FR-08)', async () => {
@@ -681,38 +682,6 @@ describe('AccessPage (EUD-8)', () => {
       await page.createPasskey();
 
       expect(page.errorMessage()).toBe('wallet-access.errors.registration-failed');
-    });
-  });
-
-  describe('Otras sesiones', () => {
-    beforeEach(async () => {
-      await create();
-      page['goTo']('other-sessions');
-    });
-
-    it('closes the other sessions and opens the wallet', async () => {
-      page.closeOtherSessions();
-      await settle();
-
-      expect(auth.endOtherSessions).toHaveBeenCalled();
-      expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials');
-    });
-
-    it('keeps them and opens the wallet', async () => {
-      page.keepOtherSessions();
-      await settle();
-
-      expect(auth.endOtherSessions).not.toHaveBeenCalled();
-      expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials');
-    });
-
-    it('stays and says so when they could not be closed', () => {
-      auth.endOtherSessions.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-
-      page.closeOtherSessions();
-
-      expect(page.screen()).toBe('other-sessions');
-      expect(page.errorMessage()).toBe('wallet-access.other-sessions.failed');
     });
   });
 
@@ -789,6 +758,140 @@ describe('AccessPage (EUD-8)', () => {
       await page.signInWithPasskey();
 
       expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials?credential_offer_uri=x');
+    });
+
+    it('shows the shorter Crear passkey of a ticket: its own subtitle, the help link and no step texts', async () => {
+      accessEntry.mockReturnValue('ticket-create-passkey');
+      await create();
+
+      expect(text()).toContain('auth.passkey.setup-title');
+      expect(text()).toContain('wallet-access.create-passkey.ticket-subtitle');
+      expect(text()).toContain('wallet-access.create-passkey.help-link');
+      expect(text()).not.toContain('passkey-tour.open-link');
+    });
+
+    it('keeps the texts of the email and code route: no ticket subtitle, the tour link and the email button', async () => {
+      await create();
+      expect(text()).toContain('wallet-access.access.email-button');
+      page.startEmailFlow();
+      page.createNewPasskey();
+      fixture.detectChanges();
+
+      expect(page.screen()).toBe('create-passkey');
+      expect(text()).not.toContain('wallet-access.create-passkey.ticket-subtitle');
+      expect(text()).toContain('passkey-tour.open-link');
+    });
+
+    describe('return with a ticket and a registration ticket (C4)', () => {
+      beforeEach(async () => {
+        accessEntry.mockReturnValue('ticket-return');
+        await create();
+      });
+
+      const clickButton = (label: string): void => {
+        const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+          .find(b => b.textContent?.includes(label)) as HTMLButtonElement;
+        button.click();
+        fixture.detectChanges();
+      };
+
+      it('shows "Abre tu cartera" with the banner, the sign-in button and the first-time link', () => {
+        expect(page.screen()).toBe('ticket-return');
+        expect(auth.leaveEmailFlow).not.toHaveBeenCalled();
+        expect(text()).toContain('wallet-access.ticket-return.banner');
+        expect(text()).toContain('wallet-access.access.title');
+        expect(text()).toContain('wallet-access.ticket-return.first-time-prompt');
+        expect(text()).toContain('wallet-access.ticket-return.first-time-button');
+        expect(text()).not.toContain('wallet-access.access.email-button');
+      });
+
+      it('signs in and resumes the pending offer as today', async () => {
+        sessionStorage.setItem(PENDING_DEEP_LINK_KEY, '/tabs/credentials?credential_offer_uri=x');
+
+        await page.signInWithTicket();
+
+        expect(auth.signInWithPasskey).toHaveBeenCalled();
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials?credential_offer_uri=x');
+      });
+
+      it('goes to Crear passkey with the ticket from "first time on this device"', () => {
+        clickButton('wallet-access.ticket-return.first-time-button');
+
+        expect(page.screen()).toBe('create-passkey');
+        expect(page.ticketFlow()).toBe(true);
+        expect(text()).toContain('wallet-access.create-passkey.ticket-subtitle');
+      });
+
+      it('says the other keys\' saved credentials are not seen here only with passkey custody', () => {
+        custody.mockReturnValue(true);
+        page.startFirstTimeHere();
+        fixture.detectChanges();
+        expect(text()).toContain('wallet-access.create-passkey.other-key-notice');
+        expect(text()).not.toContain('wallet-access.create-passkey.attestations-warning');
+      });
+
+      it('does not say it without passkey custody', () => {
+        page.startFirstTimeHere();
+        fixture.detectChanges();
+
+        expect(text()).not.toContain('wallet-access.create-passkey.other-key-notice');
+      });
+
+      it('opens the wallet and resumes the offer after creating the key', async () => {
+        sessionStorage.setItem(PENDING_DEEP_LINK_KEY, '/tabs/credentials?credential_offer_uri=x');
+        page.startFirstTimeHere();
+
+        await page.createPasskey();
+
+        expect(auth.registerPasskey).toHaveBeenCalled();
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials?credential_offer_uri=x');
+      });
+
+      it('sends the holder to sign in with a clear message when the key already exists on this device', async () => {
+        auth.registerPasskey.mockRejectedValue(new PasskeyError('passkey_already_registered', 'create'));
+        page.startFirstTimeHere();
+
+        await page.createPasskey();
+
+        expect(page.screen()).toBe('ticket-return');
+        expect(page.errorMessage()).toBe('wallet-access.errors.key-already-here');
+      });
+
+      it('goes back from Crear passkey to "Abre tu cartera"', () => {
+        page.startFirstTimeHere();
+
+        page.goBack();
+
+        expect(page.screen()).toBe('ticket-return');
+        expect(page.ticketFlow()).toBe(false);
+      });
+
+      it('goes to Ticket no válido when the registration ticket expired while signing in', async () => {
+        auth.signInWithPasskey.mockRejectedValue(new WalletAuthError('invalid_ticket'));
+
+        await page.signInWithTicket();
+
+        expect(page.screen()).toBe('invalid-ticket');
+        expect(page.ticketReturn()).toBe(false);
+      });
+
+      it('comes back here after a rejected attempt', async () => {
+        auth.signInWithPasskey.mockRejectedValue(new WalletAuthError('authentication_failed'));
+
+        await page.signInWithTicket();
+        expect(page.screen()).toBe('rejected');
+        page.retryAfterRejection();
+
+        expect(page.screen()).toBe('ticket-return');
+      });
+    });
+
+    it('keeps today\'s Acceso, with the email entry, for a ticket without a registration ticket', async () => {
+      accessEntry.mockReturnValue('ticket-has-wallet');
+      await create();
+
+      expect(page.screen()).toBe('access');
+      expect(text()).toContain('wallet-access.access.email-button');
     });
 
     it('skips the install screen after a ticket', async () => {

@@ -8,6 +8,7 @@ import { ActivatedRoute, NavigationEnd, NavigationStart, Router } from '@angular
 import { of, Subject } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
+import { AccountEmailsAvailability, AccountEmailsService } from 'src/app/core/services/account-emails.service';
 import { WalletDiscoverySnapshot } from 'src/app/core/models/wallet-discovery.model';
 
 describe('MenuComponent', () => {
@@ -32,6 +33,9 @@ describe('MenuComponent', () => {
 
   const mockAlertController = { create: jest.fn() };
 
+  const emailsAvailability = signal<AccountEmailsAvailability>('available');
+  const mockAccountEmails = { availability: emailsAvailability.asReadonly(), list: jest.fn(() => of([])) };
+
   const discoverySnapshot = signal<WalletDiscoverySnapshot | null>(null);
   const mockDiscovery = { snapshot: () => discoverySnapshot };
 
@@ -48,6 +52,7 @@ describe('MenuComponent', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     discoverySnapshot.set(null);
+    emailsAvailability.set('available');
 
     await TestBed.configureTestingModule({
       imports: [MenuComponent, IonicModule.forRoot(), TranslateModule.forRoot() ],
@@ -57,6 +62,7 @@ describe('MenuComponent', () => {
         { provide: ActivatedRoute, useValue: {} },
         { provide: WalletDiscoveryService, useValue: mockDiscovery },
         { provide: AlertController, useValue: mockAlertController },
+        { provide: AccountEmailsService, useValue: mockAccountEmails },
       ],
     })
     .overrideProvider(PopoverController, { useValue: popoverController })
@@ -102,11 +108,40 @@ describe('MenuComponent', () => {
     });
   });
 
+  describe('"Mis correos" entry', () => {
+    it('is hidden when the service answered 404 to the list (an older service)', () => {
+      emailsAvailability.set('unavailable');
+      fixture.detectChanges();
+
+      expect(menuItemByLabel('menu.emails')).toBeFalsy();
+      expect(menuItemByLabel('menu.passkeys')).toBeTruthy();
+    });
+
+    it('asks the service once whether it has the emails while that is unknown', () => {
+      mockAccountEmails.list.mockClear();
+      emailsAvailability.set('unknown');
+
+      TestBed.createComponent(MenuComponent);
+
+      expect(mockAccountEmails.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask again once the service answered', () => {
+      mockAccountEmails.list.mockClear();
+
+      TestBed.createComponent(MenuComponent);
+
+      expect(mockAccountEmails.list).not.toHaveBeenCalled();
+    });
+  });
+
   describe('navigation items', () => {
     const navigationItems = [
       { label: 'menu.activity', route: '/tabs/activity' },
       { label: 'menu.settings', route: '/tabs/settings' },
       { label: 'menu.connected-devices', route: '/tabs/devices' },
+      { label: 'menu.passkeys', route: '/tabs/passkeys' },
+      { label: 'menu.emails', route: '/tabs/emails' },
     ];
 
     it.each(navigationItems)('should render the $label entry', ({ label }) => {

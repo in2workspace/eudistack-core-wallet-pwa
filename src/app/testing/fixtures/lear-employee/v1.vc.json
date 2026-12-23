@@ -1,0 +1,59 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://trust-framework.dome-marketplace.eu/credentials/learcredentialemployee/v1"
+  ],
+  "id": "567f6b16-56b8-4fbc-b186-c6739dbcfccf",
+  "type": [
+    "LEARCredentialEmployee",
+    "VerifiableCredential"
+  ],
+  "credentialSubject": {
+    "mandate": {
+      "id": "078d6425-785c-477f-95ef-2f33cdecf69d",
+      "life_span": {
+        "end_date_time": "2025-11-26T07:30:38.543579678Z",
+        "start_date_time": "2024-11-26T07:30:38.543579678Z"
+      },
+      "mandatee": {
+        "id": "did:key:zDnaebjrf5H91Ec2dNcRo3eW8i82o5FyvYYBFopTmvEzJYMF7",
+        "email": "mandatee@example.org",
+        "first_name": "Joe",
+        "last_name": "DoeTest",
+        "mobile_phone": "+34 600 000 000"
+      },
+      "mandator": {
+        "commonName": "Joe Doe",
+        "country": "ES",
+        "emailAddress": "mandator@example.org",
+        "organization": "OLIMPO",
+        "organizationIdentifier": "VATEST123",
+        "serialNumber": "IDCES-00000000T"
+      },
+      "power": [
+        {
+          "id": "73f4f82e-af77-4da6-8e35-ab863038355e",
+          "tmf_action": [
+            "Create",
+            "Update",
+            "Delete"
+          ],
+          "tmf_domain": "DOME",
+          "tmf_function": "ProductOffering",
+          "tmf_type": "Domain"
+        }
+      ],
+      "signer": {
+        "commonName": "56565656P Jesus Ruiz",
+        "country": "ES",
+        "emailAddress": "mandator@example.org",
+        "organization": "DOME Credential Issuer",
+        "organizationIdentifier": "VATES-Q0000000J",
+        "serialNumber": "IDCES-00000000T"
+      }
+    }
+  },
+  "issuer": "did:elsi:VATES-Q0000000J",
+  "validFrom": "2024-11-26T07:30:38.543579678Z",
+  "validUntil": "2025-11-26T07:30:38.543579678Z"
+}

@@ -35,6 +35,16 @@ const routes: Routes = [
           import('../devices/devices.page').then((m) => m.DevicesPage),
       },
       {
+        path: 'passkeys',
+        loadComponent: () =>
+          import('../passkeys/passkeys.page').then((m) => m.PasskeysPage),
+      },
+      {
+        path: 'emails',
+        loadComponent: () =>
+          import('../account-emails/account-emails.page').then((m) => m.AccountEmailsPage),
+      },
+      {
         path: 'logs',
         canActivate: [logsEnabledGuard],
         loadComponent: () =>

@@ -14,7 +14,9 @@
     "about": "Sobre",
     "logout": "Tancar sessió",
     "install": "Instal·lar app",
-    "wallet": "Cartera"
+    "wallet": "Cartera",
+    "passkeys": "Claus d'accés",
+    "emails": "Els meus correus"
   },
   "camera-selector": {
     "device-label": "Càmera",
@@ -78,6 +80,11 @@
   },
   "faqs": {
     "title": "Faqs"
+  },
+  "credential-duplicate": {
+    "title": "Ja tens aquesta credencial en aquesta cartera",
+    "message": "No la desarem una altra vegada.",
+    "button": "Entès"
   },
   "home": {
     "ok-msg": "Acreditació desada",
@@ -795,7 +802,10 @@
     },
     "create-passkey": {
       "attestations-warning": "Si crees una clau d'accés nova, hauràs de tornar a demanar les teves acreditacions.",
-      "shared-device-tip": "Una altra persona fa servir el teu mateix usuari en aquest ordinador? Desa la clau d'accés al teu mòbil."
+      "shared-device-tip": "Una altra persona fa servir el teu mateix usuari en aquest ordinador? Desa la clau d'accés al teu mòbil.",
+      "ticket-subtitle": "Entraràs amb la teva empremta, la teva cara o el teu PIN.",
+      "other-key-notice": "Aquí no veuràs el que vas desar amb una altra clau.",
+      "help-link": "Necessites ajuda?"
     },
     "passkey-incompatible": {
       "title": "Aquesta clau d'accés no serveix",
@@ -808,14 +818,6 @@
       "body": "El teu navegador necessita que confirmis una vegada més per comprovar que aquesta clau d'accés pot protegir les teves claus.",
       "button": "Comprovar clau d'accés"
     },
-    "other-sessions": {
-      "title": "Has afegit una clau d'accés",
-      "email-sent": "T'hem enviat un avís per correu.",
-      "body": "Si no reconeixes algun mòbil o ordinador amb la teva cartera oberta, tanca les altres sessions.",
-      "keep": "Mantenir-les",
-      "close": "Tancar les altres sessions",
-      "failed": "No s'han pogut tancar les altres sessions. Torna-ho a provar."
-    },
     "logout": {
       "title": "Vols tancar la sessió?",
       "cancel": "Cancel·lar",
@@ -825,7 +827,8 @@
       "ticket-expired": "Ha passat massa temps des que vas comprovar el teu email. Demana un codi nou.",
       "registration-failed": "No s'ha pogut registrar la clau d'accés. Torna-ho a provar.",
       "prf-check-incomplete": "No s'ha registrat la clau d'accés perquè no s'ha completat la comprovació. Pots tornar-ho a provar o desar-la en un altre lloc.",
-      "generic": "No s'ha pogut completar l'operació. Torna-ho a provar."
+      "generic": "No s'ha pogut completar l'operació. Torna-ho a provar.",
+      "key-already-here": "Ja tens una clau d'accés en aquest equip. Entra-hi."
     },
     "ticket": {
       "redeeming": "Comprovant el teu enllaç…",
@@ -846,12 +849,22 @@
       "back": "Tornar"
     },
     "not-me": {
-      "title": "No has creat tu aquest compte?",
-      "body": "Tancarem totes les seves sessions, traurem la clau d'accés que es va crear i avisarem la teva organització.",
+      "title": "No has estat tu?",
+      "body": "Desfarem el canvi del qual t'hem avisat per correu i avisarem la teva organització.",
       "confirm": "No he estat jo",
       "cancel": "Cancel·lar",
-      "done": "Fet. Si vols fer servir la cartera, entra amb el teu email.",
+      "done-passkey": "Fet. Si vols fer servir la cartera, entra amb el teu email.",
+      "done-email": "Fet. Hem tret aquest correu del compte.",
+      "done-device": "Fet. Hem desvinculat aquest dispositiu i hem tancat les seves sessions.",
+      "done-none": "No hem tret aquest correu perquè és el que rep els avisos del compte. Hem avisat la teva organització.",
+      "done-unknown": "Hem rebut el teu avís.",
+      "done-issuer": "Si no vas demanar una còpia d'una credencial, demana al seu emissor que la revoqui.",
       "invalid": "Aquest enllaç ja no és vàlid."
+    },
+    "ticket-return": {
+      "banner": "Ja tens una cartera. Entra per desar la teva acreditació.",
+      "first-time-prompt": "No has fet servir la teva cartera aquí?",
+      "first-time-button": "És la primera vegada en aquest equip"
     }
   },
   "device-registration": {
@@ -900,5 +913,72 @@
     "mac": "Touch ID o la contrasenya del teu Mac",
     "windows": "Windows Hello (el teu PIN, la teva empremta o la teva cara)",
     "other": "la teva empremta, la teva cara o el teu PIN"
+  },
+  "passkeys": {
+    "back-to-settings": "Tornar a Configuració",
+    "title": "Claus d'accés",
+    "subtitle": "Amb cada clau pots obrir la teva cartera.",
+    "default-name": "Clau d'accés",
+    "this-key": "Aquesta clau",
+    "added": "Afegida",
+    "last-used": "Últim ús",
+    "full-permissions": "Podrà gestionar el compte des de",
+    "loading": "Carregant les teves claus d'accés",
+    "load-error": "No s'han pogut carregar les teves claus d'accés.",
+    "retry": "Tornar-ho a provar",
+    "unavailable": "Les claus d'accés només estan disponibles quan la cartera fa servir un compte de servidor.",
+    "menu-aria": "Opcions de {{name}}",
+    "remove": "Treure",
+    "cancel": "Cancel·lar",
+    "remove-header": "Vols treure aquesta clau d'accés?",
+    "remove-message": "Aquesta clau ja no obrirà la teva cartera.",
+    "remove-message-custody": "Aquesta clau ja no obrirà la teva cartera. El que vas desar amb ella es perdrà i ho hauràs de tornar a demanar.",
+    "remove-current-message": "És la clau d'aquesta sessió: es tancarà la teva sessió ara.",
+    "remove-confirm": "Treure la clau",
+    "errors": {
+      "last": "No pots treure la teva única clau d'accés.",
+      "failed": "No s'ha pogut treure la clau d'accés."
+    }
+  },
+  "passkey-lock": {
+    "title-passkeys": "Encara no pots treure altres claus",
+    "title-devices": "Encara no pots treure altres dispositius",
+    "title-emails": "Encara no pots canviar els correus",
+    "message": "Vas afegir aquesta clau fa menys de 7 dies. Fes-ho des de la teva altra clau o espera al {{date}}.",
+    "message-no-date": "Vas afegir aquesta clau fa menys de 7 dies. Fes-ho des de la teva altra clau o espera uns dies.",
+    "ok": "Entesos"
+  },
+  "account-emails": {
+    "back-to-settings": "Tornar a Configuració",
+    "title": "Els meus correus",
+    "subtitle": "Amb aquests correus pots entrar a la teva cartera.",
+    "notices-badge": "Rep els avisos",
+    "added": "Afegit",
+    "loading": "Carregant els teus correus",
+    "load-error": "No s'han pogut carregar els teus correus.",
+    "retry": "Tornar-ho a provar",
+    "unavailable": "Els correus del compte no estan disponibles ara.",
+    "menu-aria": "Opcions de {{name}}",
+    "add": "Afegir un correu",
+    "cancel": "Cancel·lar",
+    "add-title": "Afegir un correu",
+    "add-subtitle": "T'enviarem un codi de 6 xifres per comprovar que és teu.",
+    "email-label": "Correu electrònic",
+    "send-code": "Envia'm un codi",
+    "code-title": "Escriu el codi",
+    "code-subtitle": "Hem enviat un codi de 6 xifres a {{email}}.",
+    "code-label": "Codi de 6 xifres",
+    "add-confirm": "Afegir correu",
+    "make-notices": "Fer-lo servir per als avisos",
+    "remove": "Treure",
+    "remove-confirm": "Treure el correu",
+    "remove-header": "Vols treure aquest correu?",
+    "remove-message": "Ja no podràs entrar a la teva cartera amb {{email}}.",
+    "errors": {
+      "in-use": "Aquest correu ja s'usa en un altre compte. Escriu-ne un altre.",
+      "notices-email": "Aquest correu rep els avisos. Tria abans un altre correu per als avisos.",
+      "invalid-email": "Escriu un correu vàlid.",
+      "failed": "No s'ha pogut completar l'operació. Torna-ho a provar."
+    }
   }
 }

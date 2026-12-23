@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EventEmitter, NO_ERRORS_SCHEMA } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { ModalController, PopoverController } from '@ionic/angular';
 import { LangChangeEvent, TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -11,6 +12,7 @@ import { RenameDeviceModalComponent } from './rename-device-modal/rename-device-
 import { RemoteAuthService } from 'src/app/core/services/auth.service';
 import { WalletInstance, WalletInstanceService } from 'src/app/core/services/wallet-instance.service';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
+import { PasskeyLockAlertService } from 'src/app/shared/services/passkey-lock-alert.service';
 
 const translate = {
   currentLang: 'es',
@@ -49,6 +51,7 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
   let lastModal: { component: unknown; componentProps: Record<string, unknown>; cssClass?: string } | undefined;
   let modalOutcome: 'confirm' | 'cancel';
   let popoverRole: string | undefined;
+  let lockAlert: { showIfLocked: jest.Mock };
 
   async function create(mode: 'server' | 'browser' = 'server'): Promise<void> {
     // IonicModule provides its controllers on the component: they are replaced there.
@@ -71,6 +74,7 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
         { provide: PopoverController, useValue: popovers },
         { provide: Router, useValue: { navigate: jest.fn() } },
         { provide: WalletDiscoveryService, useValue: { mode: () => mode } },
+        { provide: PasskeyLockAlertService, useValue: lockAlert },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(DevicesPage);
@@ -118,6 +122,7 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
     };
     auth = { accountId: jest.fn().mockReturnValue('sub-1'), forceLogout: jest.fn() };
     lastModal = undefined;
+    lockAlert = { showIfLocked: jest.fn().mockResolvedValue(true) };
     modalOutcome = 'confirm';
     popoverRole = undefined;
     modals = { create: jest.fn().mockImplementation(async options => fakeModal(options)) };
@@ -301,9 +306,23 @@ describe('DevicesPage (EUD-15 "Dispositivos")', () => {
       await create();
       await page.revoke(CURRENT);
 
+      expect(lockAlert.showIfLocked).not.toHaveBeenCalled();
       expect(auth.forceLogout).not.toHaveBeenCalled();
       expect(instances.forget).not.toHaveBeenCalled();
       expect(page.devices().map(d => d.id)).toContain('wi-1');
+    });
+
+    it('shows the lock notice and removes nothing when the service answers 403 passkey_locked', async () => {
+      instances.revoke.mockReturnValue(throwError(() => new HttpErrorResponse({
+        status: 403, error: { type: 'passkey_locked', status: 403, availableAt: '2026-12-25T12:00:00Z' },
+      })));
+      await create();
+      await page.revoke(MAC);
+
+      expect(instances.revoke).toHaveBeenCalledWith('wi-2');
+      expect(lockAlert.showIfLocked).toHaveBeenCalledWith(expect.any(HttpErrorResponse), 'devices');
+      expect(page.devices().map(d => d.id)).toContain('wi-2');
+      expect(auth.forceLogout).not.toHaveBeenCalled();
     });
   });
 });

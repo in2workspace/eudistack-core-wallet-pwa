@@ -52,6 +52,40 @@ describe('ThemeService', () => {
     root.removeAttribute('style');
   });
 
+  describe('cardFieldsFor', () => {
+    const withCardFields = (cardFields: unknown): void => {
+      (service as unknown as { theme$: { next: (theme: Theme) => void } }).theme$.next(
+        { ...buildTheme(), cardFields } as unknown as Theme
+      );
+    };
+
+    it('returns the claim names configured for the credential type', () => {
+      withCardFields({ DoctorID: ['fullName', 'collegeName'] });
+
+      expect(service.cardFieldsFor(['VerifiableCredential', 'DoctorID'])).toEqual(['fullName', 'collegeName']);
+    });
+
+    it('returns null without the block, for a type that is not in it or when the block has the wrong shape', () => {
+      expect(service.cardFieldsFor(['DoctorID'])).toBeNull();
+
+      withCardFields({ DoctorID: ['fullName'] });
+      expect(service.cardFieldsFor(['Other'])).toBeNull();
+      expect(service.cardFieldsFor(undefined)).toBeNull();
+
+      withCardFields(['DoctorID']);
+      expect(service.cardFieldsFor(['DoctorID'])).toBeNull();
+
+      withCardFields({ DoctorID: 'fullName' });
+      expect(service.cardFieldsFor(['DoctorID'])).toBeNull();
+    });
+
+    it('does not read inherited properties as types', () => {
+      withCardFields({ DoctorID: ['fullName'] });
+
+      expect(service.cardFieldsFor(['toString'])).toBeNull();
+    });
+  });
+
   describe('ready', () => {
     const stubLoadTheme = (impl: () => Promise<void>): void => {
       jest.spyOn(service as unknown as { loadTheme: () => Promise<void> }, 'loadTheme').mockImplementation(impl);

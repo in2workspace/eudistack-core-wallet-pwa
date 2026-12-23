@@ -3,6 +3,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { IssuerMetadataCacheService } from './issuer-metadata-cache.service';
 import { CredentialMetadata, ClaimDefinition, MetadataDisplay } from '../models/dto/CredentialIssuerMetadata';
 import { VerifiableCredential } from '../models/verifiable-credential';
+import { ThemeService } from './theme.service';
 import { DisplayField, DisplayFieldItem, DisplaySection } from '../models/display-field.model';
 
 @Injectable({ providedIn: 'root' })
@@ -10,6 +11,7 @@ export class CredentialDisplayService {
 
   private readonly issuerMetadataCache = inject(IssuerMetadataCacheService);
   private readonly translate = inject(TranslateService);
+  private readonly theme = inject(ThemeService);
 
   private resolveDisplayName(displays: MetadataDisplay[] | undefined, fallback: string): string {
     if (displays?.length) {
@@ -44,36 +46,59 @@ export class CredentialDisplayService {
 
     const fields: DisplayField[] = [];
     for (const claim of meta.claims) {
-      const value = resolveByPath(subject, claim.path);
-      if (isEmptyValue(value)) continue;
-
-      const label = this.resolveDisplayName(claim.display, claim.path[claim.path.length - 1]);
-
-      // Array of objects (e.g. powers) → structured items
-      if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'object') {
-        fields.push({
-          label,
-          value: '',
-          structured: value.map((item: Record<string, unknown>) => this.formatObjectItem(item)),
-        });
-        continue;
-      }
-
-      fields.push({ label, value: stringifyValue(value) });
+      const field = this.fieldFromClaim(subject, claim);
+      if (field) fields.push(field);
     }
     return fields;
   }
 
+  private fieldFromClaim(subject: any, claim: ClaimDefinition): DisplayField | null {
+    const value = resolveByPath(subject, claim.path);
+    if (isEmptyValue(value)) return null;
+
+    const label = this.resolveDisplayName(claim.display, claim.path[claim.path.length - 1]);
+
+    // Array of objects (e.g. powers) → structured items
+    if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'object') {
+      return {
+        label,
+        value: '',
+        structured: value.map((item: Record<string, unknown>) => this.formatObjectItem(item)),
+      };
+    }
+
+    return { label, value: stringifyValue(value) };
+  }
+
   // ── Card view ────────────────────────────────────────
 
-  /** Returns 2-3 summary fields for the card view (scalar values only). */
+  /**
+   * Returns the summary fields for the card view (scalar values only): the claims the tenant configures for the
+   * credential type (`cardFields` of theme.json), in that order, or else the first 3 claims of the metadata. When
+   * the configuration names no claim that the credential has, the default applies.
+   */
   async getCardFields(credential: VerifiableCredential): Promise<DisplayField[]> {
     const meta = await this.resolveMetadata(credential);
     if (!meta?.claims?.length) return [];
 
+    const configured = this.configuredCardFields(credential, meta);
+    if (configured.length > 0) return configured;
+
     return this.buildFieldsFromClaims(credential.credentialSubject, meta)
       .filter(f => !f.structured && !!f.value)
       .slice(0, 3);
+  }
+
+  private configuredCardFields(credential: VerifiableCredential, meta: CredentialMetadata): DisplayField[] {
+    const names = this.theme.cardFieldsFor(credential.type);
+    if (!names || !credential.credentialSubject) return [];
+    const fields: DisplayField[] = [];
+    for (const name of names) {
+      const claim = meta.claims?.find(c => c.path[c.path.length - 1] === name || c.path.join('.') === name);
+      const field = claim ? this.fieldFromClaim(credential.credentialSubject, claim) : null;
+      if (field && !field.structured && field.value) fields.push(field);
+    }
+    return fields;
   }
 
   // ── Detail view ──────────────────────────────────────

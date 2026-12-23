@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CredentialDisplayService } from './credential-display.service';
 import { IssuerMetadataCacheService } from './issuer-metadata-cache.service';
+import { ThemeService } from './theme.service';
 import { CredentialMetadata } from '../models/dto/CredentialIssuerMetadata';
 import { VerifiableCredential } from '../models/verifiable-credential';
 
@@ -47,12 +48,13 @@ function buildLabelLevelMetadata(): CredentialMetadata {
   };
 }
 
-function setup(findCredentialMetadata: jest.Mock) {
+function setup(findCredentialMetadata: jest.Mock, cardFields: string[] | null = null) {
   TestBed.configureTestingModule({
     imports: [TranslateModule.forRoot()],
     providers: [
       CredentialDisplayService,
       { provide: IssuerMetadataCacheService, useValue: { findCredentialMetadata } },
+      { provide: ThemeService, useValue: { cardFieldsFor: jest.fn().mockReturnValue(cardFields) } },
     ],
   });
   return TestBed.inject(CredentialDisplayService);
@@ -296,6 +298,36 @@ describe('CredentialDisplayService', () => {
     it('summarises the scalar claims in metadata order', async () => {
       const findCredentialMetadata = jest.fn().mockResolvedValue(buildLabelLevelMetadata());
       const service = setup(findCredentialMetadata);
+
+      const fields = await service.getCardFields(buildCredential());
+
+      expect(fields).toEqual([
+        { label: 'Label Level', value: 'P' },
+        { label: 'Engine Version', value: '1.0' },
+      ]);
+    });
+
+    it('shows the claims the tenant configures, in the configured order', async () => {
+      const service = setup(jest.fn().mockResolvedValue(buildLabelLevelMetadata()), ['gx:engineVersion', 'gx:labelLevel']);
+
+      const fields = await service.getCardFields(buildCredential());
+
+      expect(fields).toEqual([
+        { label: 'Engine Version', value: '1.0' },
+        { label: 'Label Level', value: 'P' },
+      ]);
+    });
+
+    it('skips a configured claim the credential does not have', async () => {
+      const service = setup(jest.fn().mockResolvedValue(buildLabelLevelMetadata()), ['unknown', 'gx:labelLevel']);
+
+      const fields = await service.getCardFields(buildCredential());
+
+      expect(fields).toEqual([{ label: 'Label Level', value: 'P' }]);
+    });
+
+    it('falls back to the first claims when no configured claim exists in the credential', async () => {
+      const service = setup(jest.fn().mockResolvedValue(buildLabelLevelMetadata()), ['unknown']);
 
       const fields = await service.getCardFields(buildCredential());
 

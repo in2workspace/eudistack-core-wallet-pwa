@@ -10,6 +10,8 @@ import { RemoteAuthService } from 'src/app/core/services/auth.service';
 import { WalletInstance, WalletInstanceService } from 'src/app/core/services/wallet-instance.service';
 import { WalletDiscoveryService } from 'src/app/core/services/wallet-discovery.service';
 import { ConfirmModalComponent } from 'src/app/shared/components/confirm-modal/confirm-modal.component';
+import { PasskeyLockAlertService } from 'src/app/shared/services/passkey-lock-alert.service';
+import { isPasskeyLocked } from 'src/app/core/models/error/WalletAuthError';
 import { deviceTypeIcon } from './device-type-icon';
 import { DeviceMenuComponent } from './device-menu/device-menu.component';
 import { RenameDeviceModalComponent } from './rename-device-modal/rename-device-modal.component';
@@ -47,6 +49,7 @@ export class DevicesPage implements OnInit {
   private readonly injector = inject(Injector);
   private readonly modalController = inject(ModalController);
   private readonly popoverController = inject(PopoverController);
+  private readonly lockAlert = inject(PasskeyLockAlertService);
   private readonly router = inject(Router);
   private readonly discovery = inject(WalletDiscoveryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -136,6 +139,7 @@ export class DevicesPage implements OnInit {
    */
   public async revoke(device: WalletInstance): Promise<void> {
     const current = device.current;
+    let lockedError: unknown = null;
     const modal = await this.modalController.create({
       component: ConfirmModalComponent,
       componentProps: {
@@ -148,7 +152,15 @@ export class DevicesPage implements OnInit {
         actionVariant: 'danger',
         busyKey: 'devices.revoking',
         errorKey: 'devices.revoke-failed',
-        action: () => firstValueFrom(this.walletInstances.revoke(device.id), { defaultValue: undefined }),
+        action: async () => {
+          try {
+            await firstValueFrom(this.walletInstances.revoke(device.id), { defaultValue: undefined });
+          } catch (err: unknown) {
+            // 403 `passkey_locked`: the key of the session is new. The modal closes and the lock notice is shown.
+            if (!isPasskeyLocked(err)) throw err;
+            lockedError = err;
+          }
+        },
       },
       cssClass: 'confirm-modal',
       backdropDismiss: false,
@@ -157,6 +169,11 @@ export class DevicesPage implements OnInit {
     await modal.present();
     const { role } = await modal.onDidDismiss();
     if (role !== 'confirm') return;
+    if (lockedError) {
+      // Nothing was revoked: the list stays as it is.
+      await this.lockAlert.showIfLocked(lockedError, 'devices');
+      return;
+    }
     if (current) {
       await this.leaveRevokedDevice();
     } else {
