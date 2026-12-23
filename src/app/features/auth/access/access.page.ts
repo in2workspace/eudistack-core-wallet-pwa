@@ -58,6 +58,9 @@ const INSTALL_HELP_FAQS = [
  */
 type CodeState = 'active' | 'expired' | 'exhausted';
 
+/** Screens a passkey sign-in starts from, and the one its "Retry" goes back to. */
+type SignInOrigin = Extract<AccessScreen, 'access' | 'choose-passkey' | 'ticket-return'>;
+
 /**
  * A 429 + Retry-After from the service: until `until` no new code can be sent
  * to `email` and, when it came from verify-email, no code can be checked either.
@@ -170,7 +173,7 @@ export class AccessPage implements OnDestroy {
   readonly emailMaxLength = EMAIL_MAX_LENGTH;
 
   /** Screen the "Retry" of a rejected sign-in goes back to. */
-  private rejectedFrom: 'access' | 'choose-passkey' | 'ticket-return' = 'access';
+  private rejectedFrom: SignInOrigin = 'access';
   private focusTimer: ReturnType<typeof setTimeout> | null = null;
   /** Registration waiting for a tap to run its PRF check (Safari, see checkCreatedPasskey). */
   private pendingPrfCheck: (() => Promise<PasskeySession>) | null = null;
@@ -550,7 +553,7 @@ export class AccessPage implements OnDestroy {
 
   // --- Private helpers ---
 
-  private async signIn(origin: 'access' | 'choose-passkey' | 'ticket-return'): Promise<void> {
+  private async signIn(origin: SignInOrigin): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.errorMessage.set('');
@@ -564,7 +567,7 @@ export class AccessPage implements OnDestroy {
     }
   }
 
-  private handleSignInError(err: unknown, origin: 'access' | 'choose-passkey' | 'ticket-return'): void {
+  private handleSignInError(err: unknown, origin: SignInOrigin): void {
     if (err instanceof PasskeyError && err.isUserAbort) {
       return;
     }
