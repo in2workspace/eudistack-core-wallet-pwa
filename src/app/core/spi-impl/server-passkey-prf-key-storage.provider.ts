@@ -16,6 +16,8 @@ import { PASSKEY_PRF_HKDF_INFO } from 'src/app/features/passkey-prf-keymanager/p
  */
 @Injectable()
 export class ServerPasskeyPrfKeyStorageProvider extends KeyStorageProvider {
+  override readonly asksForPasskey = true;
+
   private readonly server = inject(ServerKeyStorageProvider);
   private readonly saltApi = inject(PrfSaltApi);
   private readonly holderKey = inject(PasskeyPrfHolderKeyService);

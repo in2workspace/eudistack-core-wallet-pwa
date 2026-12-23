@@ -20,11 +20,12 @@ import {
 import { deviceTypeIcon } from 'src/app/features/devices/device-type-icon';
 
 /**
- * "Registrar este dispositivo" (EUD-15 wireframes, FR-01, FR-03, FR-04, FR-06): its own step after the passkey,
- * never inside it, without a step indicator. The name is proposed from the equipment and the browser (or the
- * installed app) and the user can change it; Continue registers the device, binds the session to it and goes on
- * with the saved offer or to the wallet. Leaving it keeps the session without a device: the screen comes back on
- * the next entry, and the saved offer waits until then.
+ * "Registrar este dispositivo" (EUD-15 FR-01, FR-03, FR-04, FR-06): its own step after the passkey. The device is
+ * registered on its own with the proposed name (the equipment and the browser, or the installed app), so the user
+ * sees only "Preparando tu cartera…"; the name can be changed later in the list of devices. Only when registering
+ * fails does the screen show the name, to change it and try again. Registering binds the session to the device and
+ * goes on with the saved offer or to the wallet. Leaving it keeps the session without a device: the step comes back
+ * on the next entry, and the saved offer waits until then.
  */
 @Component({
   selector: 'app-register-device',
@@ -41,6 +42,8 @@ export class RegisterDevicePage implements OnInit {
   });
   public readonly busy = signal(false);
   public readonly failed = signal(false);
+  /** Registering on its own with the proposed name: the form shows only once that fails. */
+  public readonly preparing = signal(true);
   public readonly maxLength = DEVICE_NAME_MAX_LENGTH;
   public readonly icon = computed(() => deviceTypeIcon(this.proposal.type));
   public readonly length = computed(() => [...this.name()].length);
@@ -63,6 +66,7 @@ export class RegisterDevicePage implements OnInit {
         if (name.pristine) {
           name.setValue(deviceName(this.proposal, installedApp));
         }
+        void this.register();
       });
     // The field never holds more than the maximum: what is typed or pasted beyond it is dropped (EUD-334 QA).
     this.form.controls.name.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => {
@@ -75,7 +79,10 @@ export class RegisterDevicePage implements OnInit {
   }
 
   public async register(): Promise<void> {
-    if (!this.canContinue()) return;
+    if (!this.canContinue()) {
+      this.preparing.set(false);
+      return;
+    }
     const account = this.auth.accountId();
     if (!account) {
       await this.router.navigateByUrl(ACCESS_ROUTE, { replaceUrl: true });
@@ -90,6 +97,7 @@ export class RegisterDevicePage implements OnInit {
     } catch (err) {
       console.error('[RegisterDevicePage] Could not register the device', err);
       this.failed.set(true);
+      this.preparing.set(false);
     } finally {
       this.busy.set(false);
     }

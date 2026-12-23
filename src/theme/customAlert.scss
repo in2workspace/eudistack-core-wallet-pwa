@@ -332,3 +332,25 @@ ion-modal.activity-detail-modal {
   from { opacity: 1; transform: translateX(-50%) translateY(0); }
   to   { opacity: 0; transform: translateX(-50%) translateY(-100%); }
 }
+
+/* Radio options (choose a credential to share): Ionic paints the label with
+   --ion-color-step-850 and the checked mark with the brand primary, which are the
+   card surface and white in some tenants. Label = text colour; mark = action colour,
+   the same as the confirm button. Long labels wrap instead of being cut. */
+ion-alert .alert-radio-label.sc-ion-alert-md,
+ion-alert .alert-radio-label.sc-ion-alert-ios {
+  color: var(--text-primary) !important;
+  white-space: normal;
+}
+
+ion-alert [aria-checked=true] .alert-radio-icon.sc-ion-alert-md {
+  border-color: var(--alert-action-color) !important;
+}
+
+ion-alert .alert-radio-inner.sc-ion-alert-md {
+  background-color: var(--alert-action-color) !important;
+}
+
+ion-alert [aria-checked=true] .alert-radio-inner.sc-ion-alert-ios {
+  border-color: var(--alert-action-color) !important;
+}

@@ -28,6 +28,8 @@ const SINGLE_INSTANCE_I18N: Record<string, string> = {
   'single-instance.close-button': 'Cerrar esta {{type}}',
   'single-instance.title-continued': 'Continúa en EUDI Wallet',
   'single-instance.subtitle-continued': 'Hemos seguido en la {{type}} de EUDI Wallet que ya tenías abierta. Ve a ella para continuar.',
+  'single-instance.title-moved': 'Tu cartera sigue en otra {{type}}',
+  'single-instance.subtitle-moved': 'Has abierto tu cartera en otra {{type}} y sigue allí. Puedes cerrar esta.',
 };
 
 function setStandaloneMedia(value: boolean): void {
@@ -636,21 +638,207 @@ describe('SingleInstanceService', () => {
       expect((service as any).isLeader).toBe(false);
     });
 
-    it('still hands a deep link off to a leader that holds the lock', async () => {
-      window.history.pushState({}, '', '/wallet/protocol/callback?credential_offer_uri=abc');
+    describe('a tab opened on a link takes the wallet over (UX CGCOM)', () => {
+      const OFFER = '/wallet/protocol/callback?credential_offer_uri=abc';
+
+      /** A leader that holds the lock and, if asked, steps down by releasing it. */
+      function installLeaderThatStepsDown(stepsDown: boolean, received: SentMessage[]): void {
+        installFakeLeader(received, { ackOutcome: 'navigated' });
+        const leader = new BroadcastChannelMock('wallet-single-instance');
+        leader.onmessage = (ev: MessageEvent) => {
+          if ((ev.data as SentMessage)['type'] === 'TAKEOVER' && stepsDown) {
+            void Promise.resolve().then(() => locks.release());
+          }
+        };
+      }
+
+      it('becomes the leader when the open wallet steps down: the offer opens in this tab', async () => {
+        window.history.pushState({}, '', OFFER);
+        locks.held = true;
+        installLeaderThatStepsDown(true, sentToLeader);
+
+        const election = settled(service.elect());
+        await flushMicrotasks();
+
+        expect(election.value).toBe(true);
+        expect((service as any).isLeader).toBe(true);
+        expect(sentToLeader).toContainEqual({ type: 'TAKEOVER', tabId: (service as any).tabId });
+        expect(sentToLeader.some((m) => m['type'] === 'NAVIGATE')).toBe(false);
+        expect(authServiceMock.dispose).not.toHaveBeenCalled();
+        expect(document.body.innerHTML).not.toContain('Credencial lista para aprobar');
+      });
+
+      it('takes over also on an onboarding ticket, keeping the ticket in its own address', async () => {
+        window.history.pushState({}, '', '/wallet/t#Zk3q9Xw2Lp7Rt4Vb8Nc1Ha');
+        locks.held = true;
+        installLeaderThatStepsDown(true, sentToLeader);
+
+        const election = settled(service.elect());
+        await flushMicrotasks();
+
+        expect(election.value).toBe(true);
+        expect(window.location.hash).toBe('#Zk3q9Xw2Lp7Rt4Vb8Nc1Ha');
+        await expect(service.whenLeaderDecided()).resolves.toBe(true);
+      });
+
+      it('hands the link off as before when the open wallet does not step down in time', async () => {
+        window.history.pushState({}, '', OFFER);
+        locks.held = true;
+        installLeaderThatStepsDown(false, sentToLeader);
+
+        const election = settled(service.elect());
+        await flushMicrotasks();
+        expect(election.value).toBeUndefined();
+
+        jest.advanceTimersByTime(3000);
+        await flushMicrotasks();
+
+        expect(election.value).toBe(false);
+        expect(sentToLeader).toContainEqual({ type: 'NAVIGATE', tabId: (service as any).tabId, url: OFFER });
+        expect(document.body.innerHTML).toContain('Credencial lista para aprobar');
+      });
+
+      it('ignores a lock granted after it already fell back to the hand-off', async () => {
+        window.history.pushState({}, '', OFFER);
+        locks.held = true;
+        installLeaderThatStepsDown(false, sentToLeader);
+        const election = settled(service.elect());
+        await flushMicrotasks();
+        jest.advanceTimersByTime(3000);
+        await flushMicrotasks();
+
+        locks.release();
+        await flushMicrotasks();
+
+        expect(election.value).toBe(false);
+        expect((service as any).isLeader).toBe(false);
+        expect(locks.held).toBe(false);
+      });
+
+      it('does not take over from a plain new tab: it only says the wallet is open', async () => {
+        locks.held = true;
+        installLeaderThatStepsDown(true, sentToLeader);
+
+        const election = settled(service.elect());
+        await flushMicrotasks();
+
+        expect(election.value).toBe(false);
+        expect(sentToLeader.some((m) => m['type'] === 'TAKEOVER')).toBe(false);
+      });
+    });
+
+    describe('the open wallet steps down for a newer tab', () => {
+      let reloadSpy: jest.SpyInstance;
+
+      beforeEach(() => {
+        reloadSpy = jest.spyOn(SingleInstanceService as any, 'reloadAt').mockImplementation(() => undefined);
+      });
+
+      it('stops its session work, releases the lock and reloads on the wallet root', async () => {
+        void service.elect();
+        await flushMicrotasks();
+        const newTab = new BroadcastChannelMock('wallet-single-instance');
+
+        newTab.postMessage({ type: 'TAKEOVER', tabId: 'new-tab' });
+        await flushMicrotasks();
+
+        expect(authServiceMock.dispose).toHaveBeenCalled();
+        expect((service as any).isLeader).toBe(false);
+        expect(locks.held).toBe(false);
+        expect(sessionStorage.getItem('wallet_moved_to_other_tab')).toBe('1');
+        expect(reloadSpy).toHaveBeenCalledWith('/wallet/');
+      });
+
+      it('says, after the reload, that the wallet continues in the other tab', async () => {
+        sessionStorage.setItem('wallet_moved_to_other_tab', '1');
+        locks.held = true;
+        installFakeLeader(sentToLeader, { ackOutcome: null });
+
+        const election = settled(service.elect());
+        await flushMicrotasks();
+
+        expect(election.value).toBe(false);
+        expect(document.body.innerHTML).toContain('Tu cartera sigue en otra pestaña');
+        expect(document.body.innerHTML).toContain('Puedes cerrar esta');
+        expect(sessionStorage.getItem('wallet_moved_to_other_tab')).toBeNull();
+      });
+
+      it('forgets the flag when it leads again because the other tab is gone', async () => {
+        sessionStorage.setItem('wallet_moved_to_other_tab', '1');
+
+        await service.elect();
+        await flushMicrotasks();
+
+        expect((service as any).isLeader).toBe(true);
+        expect(sessionStorage.getItem('wallet_moved_to_other_tab')).toBeNull();
+      });
+
+      it('keeps leading while a page holds work, so the newer tab hands the link over', async () => {
+        void service.elect();
+        await flushMicrotasks();
+        service.holdLeadership('credential-offer');
+        const newTab = new BroadcastChannelMock('wallet-single-instance');
+
+        newTab.postMessage({ type: 'TAKEOVER', tabId: 'new-tab' });
+        await flushMicrotasks();
+
+        expect((service as any).isLeader).toBe(true);
+        expect(authServiceMock.dispose).not.toHaveBeenCalled();
+        expect(locks.held).toBe(true);
+        expect(reloadSpy).not.toHaveBeenCalled();
+      });
+
+      it('steps down again once the work is released', async () => {
+        void service.elect();
+        await flushMicrotasks();
+        service.holdLeadership('credential-offer');
+        service.releaseLeadership('credential-offer');
+        const newTab = new BroadcastChannelMock('wallet-single-instance');
+
+        newTab.postMessage({ type: 'TAKEOVER', tabId: 'new-tab' });
+        await flushMicrotasks();
+
+        expect(reloadSpy).toHaveBeenCalledWith('/wallet/');
+      });
+
+      it('keeps leading when it has no lock to hand over (message election)', () => {
+        (service as any).isLeader = true;
+        (service as any).channel = new BroadcastChannelMock('wallet-single-instance');
+
+        (service as any).handleMessage({ type: 'TAKEOVER', tabId: 'new-tab' });
+
+        expect((service as any).isLeader).toBe(true);
+        expect(reloadSpy).not.toHaveBeenCalled();
+      });
+    });
+
+    it('handles a presentation request in its own tab while another tab leads: no hand-off', async () => {
+      window.history.pushState({}, '', '/wallet/protocol/callback?authorization_request=openid4vp%3A%2F%2Fx');
       locks.held = true;
       installFakeLeader(sentToLeader, { ackOutcome: 'navigated' });
 
       const election = settled(service.elect());
       await flushMicrotasks();
 
-      expect(election.value).toBe(false);
-      expect(sentToLeader).toContainEqual({
-        type: 'NAVIGATE',
-        tabId: (service as any).tabId,
-        url: '/wallet/protocol/callback?credential_offer_uri=abc',
-      });
-      expect(document.body.innerHTML).toContain('Credencial lista para aprobar');
+      expect(election.value).toBe(true);
+      expect(sentToLeader.some((m) => m['type'] === 'NAVIGATE')).toBe(false);
+      expect(authServiceMock.dispose).not.toHaveBeenCalled();
+      expect((service as any).isLeader).toBe(false);
+      expect(document.body.innerHTML).not.toContain('Credencial lista para aprobar');
+    });
+
+    it('handles a presentation request in its own tab also when the leader has no session', async () => {
+      authServiceMock.isLoggedIn.mockReturnValue(false);
+      window.history.pushState({}, '', '/wallet/protocol/callback?authorization_request=openid4vp%3A%2F%2Fx');
+      locks.held = true;
+      installFakeLeader(sentToLeader, { ackOutcome: 'pending-login' });
+
+      const election = settled(service.elect());
+      await flushMicrotasks();
+
+      expect(election.value).toBe(true);
+      expect(sentToLeader.some((m) => m['type'] === 'NAVIGATE')).toBe(false);
+      expect(sessionStorage.getItem('wallet_pending_deep_link')).toBeNull();
     });
 
     it('falls back to the message election when the browser refuses the lock', async () => {

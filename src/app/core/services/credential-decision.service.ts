@@ -2,9 +2,11 @@ import { inject, Injectable } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../models/credential-preview';
+import { DECISION_WINDOW_MS } from '../constants/credential-offer.constants';
 import { CredentialConfirmationModalComponent } from '../../shared/components/credential-confirmation-modal/credential-confirmation-modal.component';
 
-export type DecisionResult = 'ACCEPTED' | 'REJECTED' | 'TIMEOUT';
+/** DEFERRED: the holder closed the panel without deciding; the offer can be reopened until the deadline. */
+export type DecisionResult = 'ACCEPTED' | 'REJECTED' | 'TIMEOUT' | 'DEFERRED';
 
 @Injectable({ providedIn: 'root' })
 export class CredentialDecisionService {
@@ -12,12 +14,14 @@ export class CredentialDecisionService {
   private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
 
-  async showDecisionDialog(preview: CredentialPreview, timeoutSeconds = 80): Promise<DecisionResult> {
+  async showDecisionDialog(preview: CredentialPreview, deadline = Date.now() + DECISION_WINDOW_MS): Promise<DecisionResult> {
+    if (Date.now() >= deadline) return 'TIMEOUT';
     const modal = await this.modalController.create({
       component: CredentialConfirmationModalComponent,
-      componentProps: { preview, timeoutSeconds },
+      componentProps: { preview, deadline },
       backdropDismiss: false,
-      showBackdrop: false,
+      // The page behind is dimmed, as behind the presentation request: the eye goes to the credential.
+      showBackdrop: true,
       cssClass: 'credential-confirmation-modal',
     });
 
@@ -27,6 +31,7 @@ export class CredentialDecisionService {
 
     if (role === 'confirm') return 'ACCEPTED';
     if (role === 'cancel') return 'REJECTED';
+    if (role === 'close') return 'DEFERRED';
     return 'TIMEOUT';
   }
 

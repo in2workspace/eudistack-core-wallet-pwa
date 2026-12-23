@@ -27,3 +27,11 @@
   text-align: right;
   color: var(--ion-color-medium-shade);
 }
+
+.register-device__spinner {
+  align-self: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+  color: var(--ion-color-primary);
+}

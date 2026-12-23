@@ -84,31 +84,32 @@
             }
 
             <h1 #heading class="auth-title" tabindex="-1">{{ 'wallet-access.access.title' | translate }}</h1>
-            <p class="auth-subtitle">{{ 'wallet-access.access.subtitle' | translate }}</p>
 
             <button type="button" class="auth-button" [disabled]="busy()" (click)="signInWithPasskey()">
-              {{ 'wallet-access.access.passkey-button' | translate }}
+              {{ passkeyButtonKey | translate }}
             </button>
 
             <p class="auth-subtitle access-secondary">
               {{ (restrictedMode() ? 'wallet-access.access.restricted-email-prompt' : 'wallet-access.access.email-prompt') | translate }}
+              <button type="button" class="auth-link-button access-inline-link" [disabled]="busy()" (click)="startEmailFlow()">
+                {{ 'wallet-access.access.email-button' | translate }}
+              </button>
             </p>
-            <button type="button" class="auth-link-button" [disabled]="busy()" (click)="startEmailFlow()">
-              {{ 'wallet-access.access.email-button' | translate }}
-            </button>
 
             @if (restrictedMode()) {
-              <aside class="auth-notice access-signup" aria-labelledby="access-signup-title">
-                <p class="auth-notice__title" id="access-signup-title">{{ 'wallet-access.access.restricted-title' | translate }}</p>
-                @if (signupUrl()) {
-                  <p class="auth-notice__text">{{ 'wallet-access.access.restricted-text' | translate: { site: signupSite() } }}</p>
-                  <button type="button" class="auth-notice__link" (click)="openSignup(signupUrl())">
+              @if (signupUrl()) {
+                <p class="auth-subtitle access-secondary">
+                  {{ 'wallet-access.access.restricted-title' | translate }}
+                  <button type="button" class="auth-link-button access-inline-link" (click)="openSignup(signupUrl())">
                     {{ 'wallet-access.access.restricted-button' | translate }}
                   </button>
-                } @else {
-                  <p class="auth-notice__text">{{ 'wallet-access.access.restricted-text-no-url' | translate }}</p>
-                }
-              </aside>
+                </p>
+              } @else {
+                <p class="auth-subtitle access-secondary">
+                  {{ 'wallet-access.access.restricted-title' | translate }}
+                  {{ 'wallet-access.access.restricted-text-no-url' | translate }}
+                </p>
+              }
             }
           }
 
@@ -227,7 +228,7 @@
             @if (ticketFlow()) {
               <!-- Onboarding ticket (FR-27): no email was verified and there is no step indicator. -->
               <h1 #heading class="auth-title" tabindex="-1">{{ 'auth.passkey.setup-title' | translate }}</h1>
-              <p class="auth-subtitle">{{ 'auth.passkey.setup-subtitle' | translate }}</p>
+              <p class="auth-subtitle">{{ setupSubtitleKey | translate }}</p>
             } @else {
               <h1 #heading class="auth-title" tabindex="-1">
                 {{ 'auth.passkey.verified-title' | translate }}<br />
@@ -235,7 +236,7 @@
               </h1>
               <p class="auth-subtitle">
                 {{ 'auth.passkey.verified-subtitle' | translate }}<br />
-                {{ 'auth.passkey.setup-subtitle' | translate }}
+                {{ setupSubtitleKey | translate }}
               </p>
             }
 
@@ -246,14 +247,24 @@
               </p>
             }
 
-            <p class="access-callout access-callout--tip">
-              <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
-              <span>{{ 'wallet-access.create-passkey.shared-device-tip' | translate }}</span>
-            </p>
+            @if (!ticketFlow()) {
+              <!-- From the issuance portal the doctor already read this warning when choosing "En este ordenador". -->
+              <p class="access-callout access-callout--tip">
+                <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+                <span>{{ 'wallet-access.create-passkey.shared-device-tip' | translate }}</span>
+              </p>
+            }
 
             <button type="button" class="auth-button" [disabled]="busy()" (click)="createPasskey()">
               {{ 'auth.passkey.register-button' | translate }}
             </button>
+
+            <!-- How the system window looks on this equipment: the step users find hardest. -->
+            <button type="button" class="auth-link-button access-tour-link" (click)="showPasskeyTour.set(true)">
+              <ion-icon name="play-circle-outline" aria-hidden="true"></ion-icon>
+              {{ 'passkey-tour.open-link' | translate }}
+            </button>
+
           }
 
           @case ('passkey-incompatible') {
@@ -333,6 +344,17 @@
       <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
     </output>
   }
+
+  <ion-modal class="auth-help-modal" [isOpen]="showPasskeyTour()" (didDismiss)="showPasskeyTour.set(false)">
+    <ng-template>
+      <dialog class="help-modal" open aria-labelledby="passkey-tour-title">
+        <button type="button" class="help-modal__close" (click)="showPasskeyTour.set(false)" [attr.aria-label]="'passkey-tour.close' | translate">
+          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <app-passkey-tour [platform]="passkeyPlatform" (closed)="showPasskeyTour.set(false)"></app-passkey-tour>
+      </dialog>
+    </ng-template>
+  </ion-modal>
 
   <ion-modal class="auth-help-modal" [isOpen]="showIosSteps()" (didDismiss)="showIosSteps.set(false)">
     <ng-template>

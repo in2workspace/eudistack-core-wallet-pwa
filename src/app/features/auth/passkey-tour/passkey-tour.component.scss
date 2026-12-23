@@ -1,0 +1,299 @@
+@use 'responsive' as *;
+
+// Drawings of the system windows: theme tokens only, so they follow each tenant's brand and the dark theme.
+// `--tour-ink` is the text colour: the brand colours of a tenant may be too light to draw with.
+:host {
+  display: block;
+  --tour-ink: var(--text-primary, var(--auth-ink));
+}
+
+.passkey-tour__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 220px;
+  margin: 8px 0 16px;
+  border-radius: var(--radius-md);
+  background: var(--auth-tint);
+  overflow: hidden;
+}
+
+.passkey-tour__scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 88%;
+  text-align: center;
+  animation: passkey-tour-in 0.4s ease;
+}
+
+.passkey-tour__label {
+  font-size: 14px;
+  color: var(--auth-ink-muted);
+}
+
+.passkey-tour__fake-button {
+  padding: 10px 24px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-color);
+  color: var(--primary-contrast-color);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+}
+
+.passkey-tour__pointer {
+  margin: -8px 0 0 110px;
+  font-size: 28px;
+  color: var(--tour-ink);
+}
+
+.passkey-tour__window {
+  gap: 8px;
+  width: 280px;
+  padding: 18px;
+  border: 1px solid var(--auth-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-card, #fff);
+  color: var(--tour-ink);
+  font-size: 13px;
+  box-shadow: var(--shadow-md);
+
+  strong {
+    font-size: 15px;
+  }
+}
+
+.passkey-tour__window-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+
+  span {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--auth-border);
+  }
+
+  span + span {
+    width: 70%;
+  }
+}
+
+.passkey-tour__window-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.passkey-tour__window-option {
+  font-size: 12px;
+  color: var(--auth-ink-muted);
+}
+
+.passkey-tour__window-button {
+  padding: 6px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--tour-ink);
+  color: var(--surface-card, #fff);
+  font-weight: 600;
+}
+
+.passkey-tour__window--windows {
+  align-items: flex-start;
+  text-align: left;
+  background: var(--tour-ink);
+  color: var(--surface-card, #fff);
+  border-color: var(--tour-ink);
+  border-radius: var(--radius-sm);
+}
+
+.passkey-tour__window-caption {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.passkey-tour__pin {
+  display: flex;
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.passkey-tour__pin-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.passkey-tour__pin-dot--typing {
+  animation: passkey-tour-pin 2.4s steps(1) infinite;
+
+  @for $i from 2 through 4 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{($i - 1) * 0.3}s;
+    }
+  }
+}
+
+.passkey-tour__finger {
+  font-size: 30px;
+  color: var(--tour-ink);
+  border-radius: 50%;
+}
+
+.passkey-tour__finger--big {
+  font-size: 72px;
+}
+
+.passkey-tour__keyboard {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  width: 280px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--auth-border);
+}
+
+.passkey-tour__key {
+  height: 28px;
+  border-radius: 4px;
+  background: var(--surface-card, #fff);
+}
+
+.passkey-tour__key--touch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tour-ink);
+  color: var(--surface-card, #fff);
+}
+
+.passkey-tour__ring {
+  animation: passkey-tour-ring 1.4s ease-out infinite;
+}
+
+.passkey-tour__pulse {
+  animation: passkey-tour-pulse 1.4s ease-in-out infinite;
+}
+
+.passkey-tour__done {
+  font-size: 64px;
+  color: var(--status-success, var(--tour-ink));
+}
+
+.passkey-tour__caption {
+  margin: 0;
+  min-height: 2.9em; // two lines, so the dots do not jump when the line changes
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.passkey-tour__dots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+// The button is the 24 px target; the dot is drawn inside it.
+.passkey-tour__dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--auth-border);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tour-ink);
+    outline-offset: 1px;
+    border-radius: 50%;
+  }
+}
+
+.passkey-tour__dot--on::before {
+  background: var(--tour-ink);
+}
+
+.passkey-tour__tip {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--auth-tint);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.passkey-tour__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+
+  .auth-link-button {
+    margin: 0;
+    text-decoration: underline;
+    @include touch-target(44px);
+  }
+
+  .auth-button {
+    width: auto;
+    min-width: 120px;
+    margin: 0 0 0 auto;
+    @include touch-target(44px);
+  }
+}
+
+@keyframes passkey-tour-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes passkey-tour-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes passkey-tour-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tour-ink) 45%, transparent); }
+  100% { box-shadow: 0 0 0 16px transparent; }
+}
+
+@keyframes passkey-tour-pin {
+  0%, 20% { background: transparent; }
+  30%, 100% { background: currentColor; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .passkey-tour__scene,
+  .passkey-tour__ring,
+  .passkey-tour__pulse,
+  .passkey-tour__pin-dot--typing {
+    animation: none;
+  }
+
+  .passkey-tour__pin-dot--typing {
+    background: currentColor;
+  }
+}

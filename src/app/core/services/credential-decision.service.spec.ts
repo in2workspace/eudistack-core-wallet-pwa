@@ -51,6 +51,14 @@ describe('CredentialDecisionService', () => {
       expect(result).toBe('ACCEPTED');
     });
 
+    it('dims the page behind the offer panel and keeps it open on a tap outside', async () => {
+      await setupModal('confirm');
+      await service.showDecisionDialog(mockPreview);
+      expect(modalControllerSpy.create).toHaveBeenCalledWith(
+        expect.objectContaining({ showBackdrop: true, backdropDismiss: false }),
+      );
+    });
+
     it('should return REJECTED when role is cancel', async () => {
       await setupModal('cancel');
       const result = await service.showDecisionDialog(mockPreview);
@@ -60,6 +68,18 @@ describe('CredentialDecisionService', () => {
     it('should return TIMEOUT for other roles', async () => {
       await setupModal('timeout');
       const result = await service.showDecisionDialog(mockPreview);
+      expect(result).toBe('TIMEOUT');
+    });
+
+    it('should return DEFERRED when the panel is only closed', async () => {
+      await setupModal('close');
+      const result = await service.showDecisionDialog(mockPreview);
+      expect(result).toBe('DEFERRED');
+    });
+
+    it('should return TIMEOUT without opening the panel once the deadline has passed', async () => {
+      await setupModal('confirm');
+      const result = await service.showDecisionDialog(mockPreview, Date.now() - 1);
       expect(result).toBe('TIMEOUT');
     });
   });

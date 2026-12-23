@@ -1,0 +1,89 @@
+<h2 class="help-modal__title" id="passkey-tour-title">{{ 'passkey-tour.title-' + shown() | translate }}</h2>
+
+<div class="passkey-tour__stage" aria-hidden="true">
+  @switch (step()) {
+    @case (0) {
+      <div class="passkey-tour__scene">
+        <span class="passkey-tour__label">{{ 'passkey-tour.in-wallet' | translate }}</span>
+        <span class="passkey-tour__fake-button passkey-tour__pulse">{{ 'auth.passkey.register-button' | translate }}</span>
+        <ion-icon class="passkey-tour__pointer" name="hand-left-outline"></ion-icon>
+      </div>
+    }
+    @case (1) {
+      <!-- The first window depends on the browser (Safari: the system; Chrome and Edge: their own
+           password manager, often in the browser's language), so it is drawn generic. -->
+      <div class="passkey-tour__scene passkey-tour__window">
+        <strong>{{ 'passkey-tour.browser-window' | translate }}</strong>
+        <span class="passkey-tour__window-lines" aria-hidden="true"><span></span><span></span></span>
+        <span class="passkey-tour__window-actions">
+          <span class="passkey-tour__window-option">{{ 'passkey-tour.browser-other' | translate }}</span>
+          <span class="passkey-tour__window-button passkey-tour__pulse">{{ 'passkey-tour.browser-create' | translate }}</span>
+        </span>
+      </div>
+    }
+    @case (2) {
+      @if (shown() === 'windows') {
+        <div class="passkey-tour__scene passkey-tour__window passkey-tour__window--windows">
+          <span class="passkey-tour__window-caption">{{ 'passkey-tour.windows-security' | translate }}</span>
+          <strong>{{ 'passkey-tour.windows-hello' | translate }}</strong>
+          <span class="passkey-tour__pin">
+            @for (d of dots; track d) { <span class="passkey-tour__pin-dot passkey-tour__pin-dot--typing"></span> }
+          </span>
+        </div>
+      } @else if (shown() === 'mac') {
+        <div class="passkey-tour__scene">
+          <span class="passkey-tour__keyboard">
+            @for (k of [0, 1, 2, 3, 4, 5, 6]; track k) { <span class="passkey-tour__key"></span> }
+            <span class="passkey-tour__key passkey-tour__key--touch passkey-tour__ring">
+              <ion-icon name="finger-print-outline"></ion-icon>
+            </span>
+          </span>
+          <span class="passkey-tour__label">{{ 'passkey-tour.touch-id-key' | translate }}</span>
+        </div>
+      } @else {
+        <div class="passkey-tour__scene">
+          <ion-icon class="passkey-tour__finger passkey-tour__finger--big passkey-tour__ring" name="finger-print-outline"></ion-icon>
+        </div>
+      }
+    }
+    @default {
+      <div class="passkey-tour__scene">
+        <ion-icon class="passkey-tour__done" name="checkmark-circle-outline"></ion-icon>
+        <strong>{{ 'passkey-tour.done-title' | translate }}</strong>
+      </div>
+    }
+  }
+</div>
+
+<p class="passkey-tour__caption" [attr.aria-live]="playing() ? 'off' : 'polite'">
+  {{ 'passkey-tour.step-' + step() + '-' + shown() | translate }}
+</p>
+
+<div class="passkey-tour__dots">
+  @for (d of dots; track d) {
+    <button
+      type="button"
+      class="passkey-tour__dot"
+      [class.passkey-tour__dot--on]="d === step()"
+      [attr.aria-current]="d === step() ? 'step' : null"
+      [attr.aria-label]="'passkey-tour.go-to' | translate: { n: d + 1, total: dots.length }"
+      (click)="goTo(d)"
+    ></button>
+  }
+</div>
+
+<p class="passkey-tour__tip">
+  <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+  <span>{{ 'passkey-tour.qr-tip' | translate }}</span>
+</p>
+
+<div class="passkey-tour__actions">
+  @if (other(); as switchTo) {
+    <button type="button" class="auth-link-button passkey-tour__switch" (click)="switchPlatform()">
+      {{ 'passkey-tour.switch-to-' + switchTo | translate }}
+    </button>
+  }
+  <button type="button" class="auth-button passkey-tour__next" (click)="close()">
+    {{ 'passkey-tour.understood' | translate }}
+  </button>
+</div>

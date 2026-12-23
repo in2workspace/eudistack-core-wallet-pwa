@@ -54,6 +54,19 @@ export function proposeDevice(env: DeviceEnvironment = currentDeviceEnvironment(
   };
 }
 
+/** The system window that will ask for the passkey gesture: Touch ID on a Mac, Windows Hello on Windows, other. */
+export type PasskeyPlatform = 'mac' | 'windows' | 'other';
+
+/**
+ * Which system window this equipment shows to create a passkey. A Mac may have no Touch ID: the texts for `mac`
+ * name the Mac password too.
+ */
+export function passkeyPlatform(proposal: DeviceProposal = proposeDevice()): PasskeyPlatform {
+  if (proposal.equipment === 'Mac') return 'mac';
+  if (proposal.equipment === 'Windows') return 'windows';
+  return 'other';
+}
+
 /** The proposed name, with the text the Wallet App shows for the installed app (translated by the caller). */
 export function deviceName(proposal: DeviceProposal, installedAppLabel: string): string {
   return limitDeviceName(`${proposal.equipment} · ${proposal.browser ?? installedAppLabel}`);

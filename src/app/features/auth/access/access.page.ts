@@ -21,6 +21,8 @@ import { IosInstallService } from 'src/app/shared/services/ios-install.service';
 import { OtpInputComponent } from 'src/app/shared/components/otp-input/otp-input.component';
 import { ThemeService } from 'src/app/core/services/theme.service';
 import { WatermarkShape, watermarkStyle } from '../auth-watermark';
+import { PasskeyTourComponent } from '../passkey-tour/passkey-tour.component';
+import { PasskeyPlatform, passkeyPlatform } from 'src/app/core/utils/device-proposal';
 
 /** Screens of the access flow (EUD-8 `annex/wireframes.md`). `checking` is the passkey support check. */
 export type AccessScreen =
@@ -115,7 +117,7 @@ export function hasEmailFormat(email: string): boolean {
   selector: 'app-access',
   templateUrl: './access.page.html',
   styleUrls: ['../login/login.page.scss', './access.page.scss'],
-  imports: [FormsModule, IonicModule, OtpInputComponent, TranslateModule],
+  imports: [FormsModule, IonicModule, OtpInputComponent, PasskeyTourComponent, TranslateModule],
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix
 export class AccessPage implements OnDestroy {
@@ -197,7 +199,6 @@ export class AccessPage implements OnDestroy {
   /** EUD-315, FR-36: onboarding mode of the tenant, from its metadata. */
   readonly restrictedMode = computed(() => this.discovery.snapshot()()?.onboardingMode === 'restricted');
   readonly signupUrl = computed(() => this.discovery.snapshot()()?.signupUrl ?? null);
-  readonly signupSite = computed(() => signupSiteName(this.signupUrl()));
   readonly noWalletSignupSite = computed(() => signupSiteName(this.noWalletSignupUrl()));
 
   /** Screens with the top-left back button (see goBack). */
@@ -219,6 +220,16 @@ export class AccessPage implements OnDestroy {
   });
 
   /** Passkey custody (FR-09): a new passkey cannot open the attestations obtained with another one. */
+  /** The system window this equipment shows for the passkey: the texts and the tour follow it. */
+  readonly passkeyPlatform: PasskeyPlatform = passkeyPlatform();
+  readonly setupSubtitleKey = this.passkeyPlatform === 'other'
+    ? 'auth.passkey.setup-subtitle'
+    : `auth.passkey.setup-subtitle-${this.passkeyPlatform}`;
+  /** The sign-in button names the system's own unlock (Touch ID, Windows Hello) when the equipment is known. */
+  readonly passkeyButtonKey = this.passkeyPlatform === 'other'
+    ? 'wallet-access.access.passkey-button'
+    : `wallet-access.access.passkey-button-${this.passkeyPlatform}`;
+  readonly showPasskeyTour = signal(false);
   readonly showAttestationsWarning = computed(() => this.accountHadPasskeys() && this.ceremony.hasPasskeyCustody());
 
   private readonly activeRateLimit = computed(() => {

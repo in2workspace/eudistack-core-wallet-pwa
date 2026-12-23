@@ -12,8 +12,7 @@ export const passkeyPrfOnboardingGuard: CanActivateFn = (_route, state) => {
 
   const snap = discovery.snapshot()();
   if (snap?.keyManager === 'passkey-prf' && !passkeyPrfOnboarding.isAccepted()) {
-    // The acceptance lives in sessionStorage, so every cold start lands here: keep the
-    // original target (e.g. an incoming credential offer) to resume it once accepted.
+    // Keep the original target (e.g. an incoming credential offer) to resume it once accepted.
     if (state?.url && state.url !== '/') {
       sessionStorage.setItem(PENDING_DEEP_LINK_KEY, state.url);
     }

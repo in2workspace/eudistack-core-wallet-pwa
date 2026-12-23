@@ -15,7 +15,7 @@ import {
 type DeepLinkOutcome = 'navigated' | 'pending-login' | 'continued';
 
 interface SingleInstanceMessage {
-  type: 'NEW_TAB' | 'LEADER_ACK' | 'NAVIGATE' | 'NAVIGATE_ACK';
+  type: 'NEW_TAB' | 'LEADER_ACK' | 'NAVIGATE' | 'NAVIGATE_ACK' | 'TAKEOVER';
   tabId: string;
   url?: string;
   replyTo?: string;
@@ -36,6 +36,10 @@ const LEADER_LOCK_NAME = 'wallet-single-instance';
 const LEADER_LOCK_WAIT_MS = 1000;
 const ELECTION_TIMEOUT_MS = 300;
 const NAVIGATE_ACK_TIMEOUT_MS = 500;
+// How long a tab opened on a link waits for the leader to step down before it falls back to the hand-off.
+const TAKEOVER_WAIT_MS = 3000;
+// Set by a leader that stepped down for a newer tab, read once by the same tab after it reloads.
+const MOVED_FLAG_KEY = 'wallet_moved_to_other_tab';
 
 const DUPLICATE_TAB_COPY = {
   navigated: {
@@ -57,6 +61,10 @@ const DUPLICATE_TAB_COPY = {
   continued: {
     title: 'single-instance.title-continued',
     subtitle: 'single-instance.subtitle-continued',
+  },
+  moved: {
+    title: 'single-instance.title-moved',
+    subtitle: 'single-instance.subtitle-moved',
   },
 } as const;
 
@@ -81,6 +89,9 @@ export class SingleInstanceService implements OnDestroy {
   private channel: BroadcastChannel | null = null;
   private readonly tabId = crypto.randomUUID();
   private isLeader = false;
+  /** Lets go of the leader lock; set while this tab holds it. */
+  private releaseLock: (() => void) | null = null;
+  private readonly holds = new Set<string>();
   private titleBeforeFlag: string | null = null;
   /**
    * Fragment of the address the tab was opened with, read when the app starts: the onboarding ticket and
@@ -99,6 +110,14 @@ export class SingleInstanceService implements OnDestroy {
    */
   public whenLeaderDecided(): Promise<boolean> {
     return this.leadership;
+  }
+
+  public holdLeadership(reason: string): void {
+    this.holds.add(reason);
+  }
+
+  public releaseLeadership(reason: string): void {
+    this.holds.delete(reason);
   }
 
   /** Resolves `true` if this tab becomes the leader, `false` if one already exists. */
@@ -144,13 +163,36 @@ export class SingleInstanceService implements OnDestroy {
     return new Promise<boolean>((resolve) => {
       const currentUrl = this.openedUrl();
       let decided = false;
+      let takingOver = false;
+      let takeoverTimeout: ReturnType<typeof setTimeout> | undefined;
 
-      const becomeFollower = () => {
-        if (decided) return;
+      const handOff = () => {
         decided = true;
-        clearTimeout(waitTimeout);
         void this.handOffToLeader(currentUrl);
         resolve(false);
+      };
+
+      const becomeFollower = () => {
+        if (decided || takingOver) return;
+        clearTimeout(waitTimeout);
+        if (SingleInstanceService.isPresentationLink(currentUrl)) {
+          decided = true;
+          this.presentLocally();
+          resolve(true);
+          return;
+        }
+        if (SingleInstanceService.takesOver(currentUrl)) {
+          // UX CGCOM: a link opens the wallet in this tab. The leader steps down and releases the lock, which
+          // this tab's queued request then gets; a leader that does not step down gets the link as before.
+          takingOver = true;
+          this.postTakeover();
+          takeoverTimeout = setTimeout(() => {
+            takingOver = false;
+            handOff();
+          }, TAKEOVER_WAIT_MS);
+          return;
+        }
+        handOff();
       };
       const waitTimeout = setTimeout(becomeFollower, LEADER_LOCK_WAIT_MS);
 
@@ -168,11 +210,15 @@ export class SingleInstanceService implements OnDestroy {
           return undefined;
         }
         decided = true;
+        takingOver = false;
         clearTimeout(waitTimeout);
+        clearTimeout(takeoverTimeout);
         this.becomeLeader();
         resolve(true);
-        // Never settles: the lock is held for the whole life of the tab.
-        return new Promise<void>(() => undefined);
+        // Settles only when this tab steps down for a newer one: otherwise the lock is held for its whole life.
+        return new Promise<void>((release) => {
+          this.releaseLock = release;
+        });
       }).catch(() => {
         if (decided) return;
         // The browser refused the lock (e.g. site storage blocked).
@@ -201,6 +247,11 @@ export class SingleInstanceService implements OnDestroy {
         if (ev.data.type === 'LEADER_ACK') {
           clearTimeout(timeout);
           this.channel!.onmessage = originalHandler;
+          if (SingleInstanceService.isPresentationLink(currentUrl)) {
+            this.presentLocally();
+            resolve(true);
+            return;
+          }
           void this.handOffToLeader(currentUrl);
           resolve(false);
         } else {
@@ -208,6 +259,10 @@ export class SingleInstanceService implements OnDestroy {
         }
       };
     });
+  }
+
+  private postTakeover(): void {
+    this.channel!.postMessage({ type: 'TAKEOVER', tabId: this.tabId } satisfies SingleInstanceMessage);
   }
 
   private postNewTab(url: string): void {
@@ -220,11 +275,23 @@ export class SingleInstanceService implements OnDestroy {
 
   private becomeLeader(): void {
     this.isLeader = true;
+    sessionStorage.removeItem(MOVED_FLAG_KEY);
     if (this.channel) {
       this.channel.onmessage = (ev: MessageEvent<SingleInstanceMessage>) => {
         this.handleMessage(ev.data);
       };
     }
+  }
+
+  /**
+   * A presentation request is handled in the tab where it arrives (OpenID4VP 1.0 §8.2: the Verifier's
+   * redirect must come back to the tab that started it). The tab runs the app but is not the leader: it
+   * ignores the leader messages, and the lock request it left queued is released on a late grant. Auth
+   * stays alive: without a session the access screen keeps the link in this tab's sessionStorage.
+   */
+  private presentLocally(): void {
+    this.isLeader = false;
+    this.channel!.onmessage = () => undefined;
   }
 
   private async handOffToLeader(currentUrl: string): Promise<void> {
@@ -339,6 +406,11 @@ export class SingleInstanceService implements OnDestroy {
         } satisfies SingleInstanceMessage);
         break;
 
+      case 'TAKEOVER':
+        if (this.holds.size > 0) break;
+        this.stepDown();
+        break;
+
       case 'NAVIGATE': {
         window.focus();
         // Strip the base href from the raw pathname+search sent by the follower.
@@ -391,6 +463,30 @@ export class SingleInstanceService implements OnDestroy {
   }
 
   /**
+   * A newer tab opened on a link takes over (UX CGCOM): this tab stops its session work, lets go of the lock and
+   * reloads on the wallet root. It comes back as a duplicate tab that says the wallet continues in the other tab.
+   * The reload drops every pending request and timer of this tab, so the two never write the storage together.
+   */
+  private stepDown(): void {
+    if (!this.releaseLock) {
+      return; // without the lock there is nothing to hand over (message election): keep leading
+    }
+    this.isLeader = false;
+    this.authService.dispose();
+    this.channel?.close();
+    this.channel = null;
+    sessionStorage.setItem(MOVED_FLAG_KEY, '1');
+    this.releaseLock();
+    this.releaseLock = null;
+    SingleInstanceService.reloadAt(document.querySelector('base')?.getAttribute('href') ?? '/');
+  }
+
+  /** Own method so the tests can replace the navigation, which jsdom does not implement. */
+  private static reloadAt(url: string): void {
+    window.location.replace(url);
+  }
+
+  /**
    * Browsers do not let a background tab bring itself to the front, so when an offer lands
    * while this tab is hidden its title is prefixed until the user comes back to it.
    */
@@ -424,9 +520,12 @@ export class SingleInstanceService implements OnDestroy {
     const type = this.translate.instant(typeKey);
     const params = { type };
 
-    const scenario = ack?.outcome ?? (isDeepLink ? 'sent' : 'already-open');
+    const moved = sessionStorage.getItem(MOVED_FLAG_KEY) !== null;
+    sessionStorage.removeItem(MOVED_FLAG_KEY);
+    const fallbackScenario = moved ? 'moved' : 'already-open';
+    const scenario = ack?.outcome ?? (isDeepLink ? 'sent' : fallbackScenario);
     const copy = DUPLICATE_TAB_COPY[scenario];
-    const title = this.translate.instant(copy.title);
+    const title = this.translate.instant(copy.title, params);
     document.title = title;
     const subtitle = this.translate.instant(copy.subtitle, params);
     const displayMode = isStandalone ? 'standalone' : 'tab';
@@ -486,6 +585,23 @@ export class SingleInstanceService implements OnDestroy {
       await this.navController.navigateRoot('/', { skipLocationChange: true });
     }
     await this.navController.navigateRoot(appRelative);
+  }
+
+  /**
+   * `/protocol/callback?authorization_request=...` (a presentation request). The same path carries offers
+   * (`credential_offer_uri`), which keep going to the leader.
+   */
+  private static isPresentationLink(url: string): boolean {
+    const appRelative = SingleInstanceService.stripBase(url);
+    if (!appRelative.startsWith('/protocol/')) return false;
+    const query = new URLSearchParams(appRelative.split('#')[0].split('?')[1] ?? '');
+    return query.has('authorization_request') && !query.has('credential_offer_uri');
+  }
+
+  /** A tab opened on an offer, a ticket or another wallet link takes the wallet over; a plain new tab does not. */
+  private static takesOver(url: string): boolean {
+    const appRelative = SingleInstanceService.stripBase(url);
+    return SingleInstanceService.isDeepLinkPath(appRelative) || SingleInstanceService.isFragmentLinkPath(appRelative);
   }
 
   private static isDeepLinkPath(appRelative: string): boolean {

@@ -1,3 +1,4 @@
+import { PasskeyPrfOnboardingService } from 'src/app/core/services/passkey-prf-onboarding.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
@@ -543,7 +544,7 @@ describe('AccessPage (EUD-8)', () => {
       fixture.detectChanges();
     }
 
-    it('always shows the shared-device tip, and no attestation warning on a new account', async () => {
+    it('shows the shared-device tip outside the onboarding link, and no attestation warning on a new account', async () => {
       custody.mockReturnValue(true);
       await reachCreate(false);
 
@@ -551,11 +552,39 @@ describe('AccessPage (EUD-8)', () => {
       expect(text()).not.toContain('wallet-access.create-passkey.attestations-warning');
     });
 
+    it('has no shared-device tip when the doctor comes from the onboarding link: the portal already warned', async () => {
+      await reachCreate(false);
+      page.ticketFlow.set(true);
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('wallet-access.create-passkey.shared-device-tip');
+    });
+
     it('warns about the attestations only when the account had passkeys and the tenant has passkey custody', async () => {
       custody.mockReturnValue(true);
       await reachCreate(true);
 
       expect(text()).toContain('wallet-access.create-passkey.attestations-warning');
+    });
+
+    it('has no notice of the passkey custody on a first passkey: the warning comes when another passkey is created', async () => {
+      custody.mockReturnValue(true);
+      await reachCreate(false);
+
+      expect(text()).not.toContain('passkey-prf-onboarding');
+      expect(text()).not.toContain('wallet-access.create-passkey.attestations-warning');
+    });
+
+    it('offers the tour of the system window, and the text names the window of this equipment', async () => {
+      await reachCreate(false);
+
+      expect(text()).toContain('passkey-tour.open-link');
+      const key = page.passkeyPlatform === 'other' ? 'auth.passkey.setup-subtitle' : `auth.passkey.setup-subtitle-${page.passkeyPlatform}`;
+      expect(page.setupSubtitleKey).toBe(key);
+      const link = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+        .find(b => b.textContent?.includes('passkey-tour.open-link')) as HTMLButtonElement;
+      link.click();
+      expect(page.showPasskeyTour()).toBe(true);
     });
 
     it('does not warn without passkey custody', async () => {
@@ -573,6 +602,8 @@ describe('AccessPage (EUD-8)', () => {
       expect(auth.registerPasskey).toHaveBeenCalledWith();
       expect(text()).not.toContain('auth.passkey.device-name-label');
       expect(router.navigateByUrl).toHaveBeenCalledWith('/tabs/credentials');
+      // The notice screen is gone: the warning shows when another passkey is created (attestations-warning).
+      expect(TestBed.inject(PasskeyPrfOnboardingService).isAccepted()).toBe(true);
     });
 
     it('offers to close the other sessions after adding a passkey to an account that had one (FR-11)', async () => {
@@ -806,13 +837,35 @@ describe('AccessPage (EUD-8)', () => {
       expect(text()).toContain('wallet-access.access.restricted-email-prompt');
       expect(text()).not.toContain('wallet-access.access.email-prompt');
       expect(text()).toContain('wallet-access.access.restricted-title');
-      expect(page.signupSite()).toBe('portal.example.org');
+      expect(text()).not.toContain('portal.example.org');
 
       const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
         .find(b => b.textContent?.includes('wallet-access.access.restricted-button'));
       button?.click();
 
       expect(open).toHaveBeenCalledWith('https://www.portal.example.org/alta', '_blank', 'noopener');
+    });
+
+    it('names the unlock of this equipment on the sign-in button, with no subtitle repeating it', async () => {
+      await create();
+
+      const key = page.passkeyPlatform === 'other'
+        ? 'wallet-access.access.passkey-button'
+        : `wallet-access.access.passkey-button-${page.passkeyPlatform}`;
+      expect(page.passkeyButtonKey).toBe(key);
+      expect(text()).toContain(key);
+      expect(text()).not.toContain('wallet-access.access.subtitle');
+    });
+
+    it('puts each link on the line of its question', async () => {
+      setOnboarding('restricted', 'https://www.portal.example.org/alta');
+      await create();
+
+      const lines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('p.access-secondary'));
+      expect(lines.map(p => p.querySelector('button.access-inline-link')?.textContent?.trim())).toEqual([
+        'wallet-access.access.email-button',
+        'wallet-access.access.restricted-button',
+      ]);
     });
 
     it('shows the notice without the button when there is no signup address (EC-09)', async () => {

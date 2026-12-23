@@ -1,8 +1,9 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonicModule, ModalController } from '@ionic/angular';
+import { AlertController, IonicModule, ModalController } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CredentialPreview } from '../../../core/models/credential-preview';
+import { DECISION_WINDOW_MS } from '../../../core/constants/credential-offer.constants';
 
 @Component({
   selector: 'app-credential-confirmation-modal',
@@ -20,28 +21,19 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
           <button
             type="button"
             class="drawer-close"
-            (click)="onReject()"
-            [attr.aria-label]="'confirmation.decline' | translate"
+            (click)="onClose()"
+            [attr.aria-label]="'confirmation.offer.close' | translate"
           >
             <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
           </button>
 
-          <h2>{{ 'confirmation.new-credential-title' | translate }}</h2>
+          <h2>{{ 'confirmation.new-credential-title' | translate: { name: preview.displayName } }}</h2>
 
-          <div class="countdown-section" *ngIf="remainingSeconds > 0">
-            <div class="countdown-bar-track">
-              <div class="countdown-bar-fill" [style.width.%]="countdownPercent"></div>
-            </div>
-            <span class="countdown-text">
-              {{ 'confirmation.review-within' | translate: { time: formattedRemaining } }}
-            </span>
-          </div>
     </ion-header>
 
     <ion-content class="drawer-body modal-content" [attr.translate]="'no'">
       <div class="credential-head">
             <span class="credential-name" [attr.translate]="'no'">{{ preview.displayName }}</span>
-            <span class="format-badge" *ngIf="preview.format">{{ formatLabel }}</span>
           </div>
 
           <section class="section-block" *ngFor="let section of preview.sections">
@@ -55,7 +47,7 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
                     <div class="structured-item" *ngFor="let item of field.structured">
                       <span class="structured-entry">
                         <span class="structured-key" [attr.translate]="'no'">{{ item.label }}</span>
-                        <span class="structured-val" [attr.translate]="'no'">{{ item.value }}</span>
+                        <span class="structured-val" [attr.translate]="'no'">{{ displayValue(item.value) }}</span>
                       </span>
                     </div>
                   </div>
@@ -64,7 +56,7 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
                 <ng-template #simpleField>
                   <div class="field-row">
                     <span class="field-label" [attr.translate]="'no'">{{ field.label }}</span>
-                    <span class="field-value" [attr.translate]="'no'">{{ field.value }}</span>
+                    <span class="field-value" [attr.translate]="'no'">{{ displayValue(field.value) }}</span>
                   </div>
                 </ng-template>
               </ng-container>
@@ -78,11 +70,11 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
     </ion-content>
 
     <ion-footer class="drawer-footer">
-      <button type="button" class="btn btn-link" (click)="onReject()">
-        {{ 'confirmation.decline' | translate }}
+      <button type="button" class="btn btn-link" (click)="askReject()">
+        {{ 'confirmation.offer.not-mine' | translate }}
       </button>
       <button type="button" class="btn btn-primary" (click)="onAccept()">
-        {{ 'confirmation.accept-credential' | translate }}
+        {{ 'confirmation.offer.save' | translate }}
       </button>
     </ion-footer>
   `,
@@ -119,18 +111,6 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
       color: var(--text-primary, #1A1A2E);
     }
 
-    .countdown-section { margin-top: 12px; }
-    .countdown-bar-track {
-      height: 4px; border-radius: 2px;
-      background: var(--surface-muted, #E8ECF1);
-      overflow: hidden; margin-bottom: 6px;
-    }
-    .countdown-bar-fill {
-      height: 100%; border-radius: 2px;
-      background: var(--status-success, #059669);
-      transition: width 1s linear;
-    }
-    .countdown-text { font-size: 12px; color: var(--text-secondary, #6B7280); }
 
     /* ── Body ────────────────────────────────────────── */
 
@@ -148,11 +128,6 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
       margin-bottom: 20px;
     }
     .credential-name { font-size: 17px; font-weight: 700; color: var(--text-primary); }
-    .format-badge {
-      font-size: 11px; font-weight: 600; text-transform: uppercase;
-      padding: 3px 8px; border-radius: 6px;
-      background: var(--surface-muted, #E8ECF1); color: var(--text-primary);
-    }
 
     .section-block { margin-bottom: 22px; }
     .section-title {
@@ -248,60 +223,74 @@ import { CredentialPreview } from '../../../core/models/credential-preview';
 export class CredentialConfirmationModalComponent {
 
   @Input() preview!: CredentialPreview;
-  @Input() timeoutSeconds = 80;
+  /** Epoch ms after which the offer is treated as not decided (dismissed with role 'timeout'). */
+  @Input() deadline = Date.now() + DECISION_WINDOW_MS;
 
   animateIn = false;
-  remainingSeconds = 0;
   formattedExpiration = '';
-  formatLabel = '';
+  private rejectAlert: HTMLIonAlertElement | undefined;
 
-  private interval: ReturnType<typeof setInterval> | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private modalCtrl: ModalController,
+    private alertCtrl: AlertController,
     private translate: TranslateService,
   ) {}
 
-  get countdownPercent(): number {
-    if (this.timeoutSeconds <= 0) return 0;
-    return (this.remainingSeconds / this.timeoutSeconds) * 100;
-  }
-
-  get formattedRemaining(): string {
-    const total = Math.max(0, this.remainingSeconds);
-    const minutes = Math.floor(total / 60);
-    const seconds = total % 60;
-    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  }
-
   ionViewDidEnter(): void {
     this.animateIn = true;
-    this.formatLabel = this.resolveFormatLabel(this.preview.format);
     this.formattedExpiration = this.formatDate(this.preview.expirationDate);
-    this.remainingSeconds = this.timeoutSeconds;
-    this.startCountdown();
+    this.startDeadline();
   }
 
   ionViewWillLeave(): void {
-    this.clearCountdown();
+    this.clearDeadline();
+    void this.rejectAlert?.dismiss(null, 'timeout');
   }
 
-  onAccept(): void {
-    this.clearCountdown();
-    this.modalCtrl.dismiss(null, 'confirm');
+  /** Booleans and empty values as a person reads them, not as the credential stores them. */
+  displayValue(value: unknown): string {
+    if (value === null || value === undefined) return this.translate.instant('confirmation.offer.not-stated');
+    const text = (typeof value === 'string' ? value : JSON.stringify(value) ?? '').trim();
+    if (text === '') return this.translate.instant('confirmation.offer.not-stated');
+    if (text.toLowerCase() === 'true') return this.translate.instant('confirmation.offer.yes');
+    if (text.toLowerCase() === 'false') return this.translate.instant('confirmation.offer.no');
+    return text;
+  }
+
+  async onAccept(): Promise<void> {
+    this.clearDeadline();
+    await this.modalCtrl.dismiss(null, 'confirm');
+  }
+
+  /** The X only closes: the offer stays pending and can be reopened until the deadline. */
+  async onClose(): Promise<void> {
+    this.clearDeadline();
+    await this.modalCtrl.dismiss(null, 'close');
+  }
+
+  /** The same dialog as the share confirmation, over the panel. Closing it in any other way keeps the offer. */
+  async askReject(): Promise<void> {
+    if (this.rejectAlert) return;
+    const alert = await this.alertCtrl.create({
+      header: this.translate.instant('confirmation.offer.reject-title', { name: this.preview.displayName }),
+      message: this.translate.instant('confirmation.offer.reject-body'),
+      buttons: [
+        { text: this.translate.instant('confirmation.offer.back'), role: 'cancel' },
+        { text: this.translate.instant('confirmation.offer.reject-confirm'), role: 'destructive' },
+      ],
+    });
+    this.rejectAlert = alert;
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    this.rejectAlert = undefined;
+    if (role === 'destructive') this.onReject();
   }
 
   onReject(): void {
-    this.clearCountdown();
+    this.clearDeadline();
     this.modalCtrl.dismiss(null, 'cancel');
-  }
-
-  private resolveFormatLabel(format: string): string {
-    if (!format) return '';
-    const lower = format.toLowerCase();
-    if (lower.includes('sd-jwt') || lower.includes('sd_jwt') || lower.includes('vc+sd-jwt')) return 'SD-JWT';
-    if (lower.includes('jwt') || lower.includes('jwt_vc')) return 'JWT';
-    return format.toUpperCase();
   }
 
   private formatDate(dateStr: string): string {
@@ -313,21 +302,19 @@ export class CredentialConfirmationModalComponent {
     });
   }
 
-  private startCountdown(): void {
-    if (this.timeoutSeconds <= 0) return;
-    this.interval = globalThis.setInterval(() => {
-      this.remainingSeconds--;
-      if (this.remainingSeconds <= 0) {
-        this.clearCountdown();
-        this.modalCtrl.dismiss(null, 'timeout');
-      }
-    }, 1000);
+  private startDeadline(): void {
+    const ms = this.deadline - Date.now();
+    if (ms <= 0) {
+      this.modalCtrl.dismiss(null, 'timeout');
+      return;
+    }
+    this.timer = globalThis.setTimeout(() => this.modalCtrl.dismiss(null, 'timeout'), ms);
   }
 
-  private clearCountdown(): void {
-    if (this.interval != null) {
-      globalThis.clearInterval(this.interval);
-      this.interval = undefined;
+  private clearDeadline(): void {
+    if (this.timer != null) {
+      globalThis.clearTimeout(this.timer);
+      this.timer = undefined;
     }
   }
 }
