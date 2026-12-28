@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (EUD-394, version 3.25.0)
+
+- **Empty data reads "No consta" instead of being hidden**: the review of an attestation and its detail show every datum the issuer describes, and one with no value reads "No consta" (Spanish and Catalan) or "Not provided" (English), muted and in italics. Before, an absent, null or blank datum, or an empty list, was left out; this includes an empty list of compliant credentials of a label.
+- **One rule decides what is empty**: absent or null, blank text, an empty list or one whose elements are all empty, and an object without properties. `false` and `0` are data.
+- **The cards of the list still leave out the empty data**, so the holder's name is never "No consta".
+- The English text of `confirmation.offer.not-stated` is now "Not provided" (was "Not stated").
+
+### Tests (EUD-394)
+
+- Unit tests for the empty rule, the claim sections, the card fields, the review of the attestation and its detail.
+
 ### Added (copy of the credential and account of the wallet, contract C4)
 
 - **Return with a ticket**: when the redemption has `hasPasskeys: true` AND a registration ticket, the access screen shows "Abre tu cartera" with the banner "Ya tienes una cartera. Entra para guardar tu acreditación.", the sign-in button (the ticket is passed) and "¿No has usado tu cartera aquí? Es la primera vez en este equipo", which opens Crear passkey with the same ticket. The pending offer and the device registration go on as before. If the authenticator says the key already exists on this device (`excludeCredentials`), the holder goes back to sign in with a message. `hasPasskeys: true` without a ticket is unchanged (new entry `ticket-return`).
@@ -102,20 +113,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Unit tests for `WalletInstanceService`, the device proposal, the device guards, `RegisterDevicePage`, the new `DevicesPage`, the device state of `RemoteAuthService` and the interceptor (`instance_required` retry, `Accept-Language`).
 - QA review: the 50-character cap of both name fields, `RenameDeviceModalComponent`, `DeviceMenuComponent`, `ConfirmModalComponent` (action, busy, error) and the hand-over of `/tabs/devices` between tabs.
-
-### Changed (EUD-394, version 3.24.0)
-
-- **Empty data reads "No consta" (EUD-394)**: the review of an attestation and its detail show every datum the issuer describes, and one with no value reads "No consta" (Spanish and Catalan) or "Not provided" (English), muted and in italics. Before, a missing, null or blank datum was hidden and an empty list left a blank box.
-- **One rule decides what is empty**: absent or null, blank text, an empty list or one whose elements are all empty, and an object without properties. `false` and `0` are data.
-- **The cards of the list are unchanged**: they still leave out the empty data, and the holder's name is never "No consta".
-
-### Added (EUD-394)
-
-- Text `vc-fields.emptyValue` in Spanish, Catalan and English.
-
-### Tests (EUD-394)
-
-- Unit tests for the empty rule, the claim sections, the card fields, the review of the attestation and its detail.
 
 ## [3.22.0] - 2026-12-01
 

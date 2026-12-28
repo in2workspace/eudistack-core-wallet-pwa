@@ -1233,8 +1233,8 @@ describe('VcViewComponent detail claim rows', () => {
       },
     ]);
     const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('es', { 'vc-fields': { emptyValue: 'No consta' } });
-    translate.setTranslation('en', { 'vc-fields': { emptyValue: 'Not provided' } });
+    translate.setTranslation('es', { confirmation: { offer: { 'not-stated': 'No consta' } } });
+    translate.setTranslation('en', { confirmation: { offer: { 'not-stated': 'Not provided' } } });
     translate.use('es');
 
     fixture = TestBed.createComponent(VcViewComponent);
