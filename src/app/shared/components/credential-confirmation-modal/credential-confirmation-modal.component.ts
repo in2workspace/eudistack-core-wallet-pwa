@@ -56,7 +56,7 @@ import { DECISION_WINDOW_MS } from '../../../core/constants/credential-offer.con
                 <ng-template #simpleField>
                   <div class="field-row">
                     <span class="field-label" [attr.translate]="'no'">{{ field.label }}</span>
-                    <span class="field-value" [attr.translate]="'no'">{{ displayValue(field.value) }}</span>
+                    <span class="field-value" [class.field-value--empty]="field.empty" [attr.translate]="'no'">{{ displayValue(field.value) }}</span>
                   </div>
                 </ng-template>
               </ng-container>
@@ -153,6 +153,12 @@ import { DECISION_WINDOW_MS } from '../../../core/constants/credential-offer.con
       background: var(--surface-muted, #E8ECF1);
       font-size: 14px; color: var(--text-primary, #1A1A2E);
       line-height: 1.35; word-break: break-word;
+    }
+    /* No grey fill: on it the secondary text drops below a 4.5:1 contrast. */
+    .field-value--empty {
+      background: var(--surface-card, #FFF);
+      color: var(--text-secondary, #6B7280);
+      font-style: italic;
     }
 
     .field-row--structured {
