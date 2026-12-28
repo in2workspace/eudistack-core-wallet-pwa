@@ -1,4 +1,5 @@
-:host { display: block; }
+// No display on :host: the ModalController gives it Ionic's `.ion-page` (a full-height flex
+// column), which ion-content needs to scroll. `display: block` here cut the list of attributes.
 
 .modal-toolbar {
   --background: var(--surface-card, #FFF);

@@ -7,6 +7,8 @@ import { WalletDiscoveryService } from './wallet-discovery.service';
 
 const STORAGE_KEY = 'wallet_activity';
 const MAX_ENTRIES = 200;
+// Tabs share this storage: the read-modify-write of `log` runs under a lock so two tabs never lose an entry.
+const ACTIVITY_LOCK = 'wallet-activity-log';
 
 @Injectable({ providedIn: 'root' })
 export class ActivityService {
@@ -20,6 +22,21 @@ export class ActivityService {
   }
 
   async log(
+    type: ActivityType,
+    credentialName: string,
+    counterparty: string,
+    details?: string,
+    sharedAttributes?: string[],
+  ): Promise<void> {
+    const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+    if (locks) {
+      await locks.request(ACTIVITY_LOCK, () => this.appendEntry(type, credentialName, counterparty, details, sharedAttributes));
+    } else {
+      await this.appendEntry(type, credentialName, counterparty, details, sharedAttributes);
+    }
+  }
+
+  private async appendEntry(
     type: ActivityType,
     credentialName: string,
     counterparty: string,

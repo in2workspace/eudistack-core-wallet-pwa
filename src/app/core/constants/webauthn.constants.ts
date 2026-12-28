@@ -14,8 +14,10 @@
  * array is not always the right choice:
  *
  * - `WEBAUTHN_CREATE_HINTS` — registration (`create()`, no
- *   `authenticatorAttachment`). Prefers hybrid/QR first so Edge doesn't jump
- *   straight to the Windows Hello prompt.
+ *   `authenticatorAttachment`). Prefers this device first (Touch ID, Windows
+ *   Hello): with hybrid first, Chromium opened the phone/QR picker and users
+ *   did not know they had to go back to use this computer. The phone stays
+ *   in the list, second.
  * - `WEBAUTHN_ASSERTION_HINTS` — assertion of an already-known local
  *   credential (`get()` with `allowCredentials`): login, PRF detection, PRF
  *   wrap key derivation. That credential normally lives on this device, so
@@ -26,5 +28,5 @@
  * (WebAuthn L3, lib.dom.d.ts lag) — call sites need a `@ts-expect-error` to
  * attach it to `PublicKeyCredentialCreationOptions` / `RequestOptions`.
  */
-export const WEBAUTHN_CREATE_HINTS: readonly string[] = ['hybrid', 'security-key', 'client-device'];
+export const WEBAUTHN_CREATE_HINTS: readonly string[] = ['client-device', 'hybrid', 'security-key'];
 export const WEBAUTHN_ASSERTION_HINTS: readonly string[] = ['client-device'];

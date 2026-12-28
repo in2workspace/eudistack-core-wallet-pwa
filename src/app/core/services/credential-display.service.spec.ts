@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CredentialDisplayService } from './credential-display.service';
 import { IssuerMetadataCacheService } from './issuer-metadata-cache.service';
+import { ThemeService } from './theme.service';
 import { CredentialMetadata } from '../models/dto/CredentialIssuerMetadata';
 import { VerifiableCredential } from '../models/verifiable-credential';
 
@@ -67,12 +68,13 @@ const EMPTY_VALUES: [string, unknown][] = [
   ['an object without properties', {}],
 ];
 
-function setup(findCredentialMetadata: jest.Mock) {
+function setup(findCredentialMetadata: jest.Mock, cardFields: string[] | null = null) {
   TestBed.configureTestingModule({
     imports: [TranslateModule.forRoot()],
     providers: [
       CredentialDisplayService,
       { provide: IssuerMetadataCacheService, useValue: { findCredentialMetadata } },
+      { provide: ThemeService, useValue: { cardFieldsFor: jest.fn().mockReturnValue(cardFields) } },
     ],
   });
   return TestBed.inject(CredentialDisplayService);
@@ -252,7 +254,51 @@ describe('CredentialDisplayService', () => {
 
       const [field] = service.buildFieldsFromClaims(subject, buildPowersMetadata());
 
-      expect(field.structured).toEqual([{ label: 'Name', value: 'Alice — Admin' }]);
+      expect(field.structured).toEqual([{
+        label: 'Name',
+        value: 'Alice — Admin',
+        entries: [
+          { label: 'Type', value: 'x' },
+          { label: 'Name', value: 'Alice' },
+          { label: 'Role', value: 'Admin' },
+        ],
+      }]);
+    });
+
+    it('describes each compliant credential of a label with its id, type and digest, without the namespace', () => {
+      const service = setupWithLanguage('en');
+      const meta = { claims: [{ path: ['credentialSubject', 'gx:compliantCredentials'], display: [] }] } as any;
+      const subject = {
+        'gx:compliantCredentials': [
+          { 'gx:digestSRI': 'sha256-a', type: 'gx:DataProtection', id: 'urn:criteria:dp-1' },
+          { id: 'urn:criteria:dp-2', type: '', 'gx:digestSRI': 'sha256-b' },
+        ],
+      };
+
+      const [section] = service.createSectionsFromClaims(subject, meta);
+
+      expect(section.fields[0].structured?.map(item => item.entries)).toEqual([
+        [
+          { label: 'ID', value: 'urn:criteria:dp-1' },
+          { label: 'Type', value: 'gx:DataProtection' },
+          { label: 'Digest SRI', value: 'sha256-a' },
+        ],
+        [
+          { label: 'ID', value: 'urn:criteria:dp-2' },
+          { label: 'Digest SRI', value: 'sha256-b' },
+        ],
+      ]);
+    });
+
+    it('shows an empty list of objects as an empty field, without object entries', () => {
+      const service = setupWithLanguage('en');
+      const meta = { claims: [{ path: ['credentialSubject', 'gx:compliantCredentials'], display: [] }] } as any;
+      const subject = { 'gx:compliantCredentials': [] };
+
+      const [section] = service.createSectionsFromClaims(subject, meta);
+
+      expect(section.fields).toEqual([{ label: 'gx:compliantCredentials', value: '', empty: true }]);
+      expect(service.buildFieldsFromClaims(subject, meta)).toEqual([]);
     });
   });
 
@@ -274,6 +320,36 @@ describe('CredentialDisplayService', () => {
     it('summarises the scalar claims in metadata order', async () => {
       const findCredentialMetadata = jest.fn().mockResolvedValue(buildLabelLevelMetadata());
       const service = setup(findCredentialMetadata);
+
+      const fields = await service.getCardFields(buildCredential());
+
+      expect(fields).toEqual([
+        { label: 'Label Level', value: 'P' },
+        { label: 'Engine Version', value: '1.0' },
+      ]);
+    });
+
+    it('shows the claims the tenant configures, in the configured order', async () => {
+      const service = setup(jest.fn().mockResolvedValue(buildLabelLevelMetadata()), ['gx:engineVersion', 'gx:labelLevel']);
+
+      const fields = await service.getCardFields(buildCredential());
+
+      expect(fields).toEqual([
+        { label: 'Engine Version', value: '1.0' },
+        { label: 'Label Level', value: 'P' },
+      ]);
+    });
+
+    it('skips a configured claim the credential does not have', async () => {
+      const service = setup(jest.fn().mockResolvedValue(buildLabelLevelMetadata()), ['unknown', 'gx:labelLevel']);
+
+      const fields = await service.getCardFields(buildCredential());
+
+      expect(fields).toEqual([{ label: 'Label Level', value: 'P' }]);
+    });
+
+    it('falls back to the first claims when no configured claim exists in the credential', async () => {
+      const service = setup(jest.fn().mockResolvedValue(buildLabelLevelMetadata()), ['unknown']);
 
       const fields = await service.getCardFields(buildCredential());
 
@@ -305,6 +381,16 @@ describe('CredentialDisplayService', () => {
       const meta = buildMetadata(['blank'], ['emptyList'], ['nullList'], ['missing'], ['givenName']);
       const service = setup(jest.fn().mockResolvedValue(meta));
       const credentialSubject = { blank: '   ', emptyList: [], nullList: [null], givenName: 'Ana' } as any;
+
+      const fields = await service.getCardFields(buildCredential({ credentialSubject }));
+
+      expect(fields).toEqual([{ label: 'givenName', value: 'Ana' }]);
+    });
+
+    it('leaves out a configured card claim that has no data', async () => {
+      const meta = buildMetadata(['speciality'], ['givenName']);
+      const service = setup(jest.fn().mockResolvedValue(meta), ['speciality', 'givenName']);
+      const credentialSubject = { speciality: ['  '], givenName: 'Ana' } as any;
 
       const fields = await service.getCardFields(buildCredential({ credentialSubject }));
 
@@ -468,7 +554,7 @@ describe('CredentialDisplayService', () => {
     ])('%s bundle words an empty claim as "%s"', (lang, expected) => {
       const bundle = JSON.parse(readFileSync(join(__dirname, `../../../assets/i18n/${lang}.json`), 'utf-8'));
 
-      expect(bundle['vc-fields']?.emptyValue).toBe(expected);
+      expect(bundle.confirmation?.offer?.['not-stated']).toBe(expected);
     });
   });
 

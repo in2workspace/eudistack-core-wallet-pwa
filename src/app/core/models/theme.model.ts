@@ -48,4 +48,29 @@ export interface Theme {
     defaultLang: string;
     available: string[];
   };
+  /**
+   * Optional. Claims shown on the card of each credential type, in this order: credential type -> claim names.
+   * A claim name is the last segment of its path in the issuer metadata (`firstName`) or the whole path with dots
+   * (`mandatee.firstName`). Without the block, for a type that is not in it, or when no named claim exists in the
+   * credential, the card shows the first claims of the metadata.
+   * Example: `"cardFields": { "DoctorID": ["fullName", "collegeName", "membershipNumber"] }`.
+   */
+  cardFields?: Record<string, string[]>;
+}
+
+/**
+ * The `cardFields` block of a theme, or `null` when it is missing or has the wrong shape. Entries that are not a
+ * non-empty list of claim names are dropped, so one wrong entry does not hide the others.
+ */
+export function sanitizeCardFields(raw: unknown): Record<string, string[]> | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const result: Record<string, string[]> = {};
+  for (const [type, names] of Object.entries(raw)) {
+    if (!Array.isArray(names)) continue;
+    const valid = names.filter((name): name is string => typeof name === 'string' && name.trim() !== '');
+    if (valid.length > 0 && valid.length === names.length) {
+      result[type] = valid.map(name => name.trim());
+    }
+  }
+  return Object.keys(result).length > 0 ? result : null;
 }

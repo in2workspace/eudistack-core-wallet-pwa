@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { authProblemType, noAccountSignupUrl } from './WalletAuthError';
+import { authProblemType, isPasskeyLocked, noAccountSignupUrl, passkeyLockedAvailableAt } from './WalletAuthError';
 
 describe('authProblemType', () => {
   it('reads the RFC 9457 type', () => {
@@ -37,5 +37,31 @@ describe('noAccountSignupUrl (EUD-315)', () => {
     expect(noAccountSignupUrl(new HttpErrorResponse({ status: 401, error: { type: 'invalid_code', signupUrl: 'https://x.example/' } })))
       .toBeNull();
     expect(noAccountSignupUrl(new Error('x'))).toBeNull();
+  });
+});
+
+describe('passkey_locked', () => {
+  const locked = (body: Record<string, unknown>, status = 403) =>
+    new HttpErrorResponse({ status, error: { type: 'passkey_locked', status, ...body } });
+
+  it('is recognised in a 403 problem', () => {
+    expect(isPasskeyLocked(locked({}))).toBe(true);
+  });
+
+  it('is not recognised in another status, another problem or a plain error', () => {
+    expect(isPasskeyLocked(locked({}, 409))).toBe(false);
+    expect(isPasskeyLocked(new HttpErrorResponse({ status: 403, error: { type: 'instance_required' } }))).toBe(false);
+    expect(isPasskeyLocked(new Error('x'))).toBe(false);
+  });
+
+  it('reads availableAt as a date', () => {
+    expect(passkeyLockedAvailableAt(locked({ availableAt: '2026-12-25T10:00:00Z' }))?.toISOString())
+      .toBe('2026-12-25T10:00:00.000Z');
+  });
+
+  it('returns null when availableAt is missing, not a string or not a date', () => {
+    expect(passkeyLockedAvailableAt(locked({}))).toBeNull();
+    expect(passkeyLockedAvailableAt(locked({ availableAt: 12 }))).toBeNull();
+    expect(passkeyLockedAvailableAt(locked({ availableAt: 'soon' }))).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { take } from 'rxjs';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { PasskeyPrfOnboardingService } from 'src/app/core/services/passkey-prf-onboarding.service';
 import { PasskeyPrfService } from 'src/app/core/services/passkey-prf.service';
 import { takePendingDeepLink } from 'src/app/shared/helpers/pending-deep-link';
 import { ThemeService } from 'src/app/core/services/theme.service';
@@ -63,6 +64,7 @@ export class LoginPage implements OnDestroy {
 
   private readonly authService = inject(AuthService);
   private readonly prfService = inject(PasskeyPrfService);
+  private readonly passkeyNotice = inject(PasskeyPrfOnboardingService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -217,6 +219,7 @@ export class LoginPage implements OnDestroy {
     this.clearMessages();
     try {
       await (this.authService as LocalAuthService).setupPasskey();
+      this.passkeyNotice.requireNotice();
       this.navigateHome();
     } catch (err: unknown) {
       this.showPasskeyFailure(err);

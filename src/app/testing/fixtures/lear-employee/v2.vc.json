@@ -1,0 +1,61 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://www.dome-marketplace.eu/2025/credentials/learcredentialemployee/v2"
+  ],
+  "id": "535c52db-ea02-4380-9375-3aff51379c41",
+  "type": [
+    "LEARCredentialEmployee",
+    "VerifiableCredential"
+  ],
+  "description": "Verifiable Credential for employees of an organization",
+  "credentialSubject": {
+    "mandate": {
+      "id": "340e8d1f-a77e-4027-ae10-132e612ffaa8",
+      "mandatee": {
+        "id": "did:key:zDnaeZ9oWG8gGSKs2kLKJZUGe2xNrw6fbEiQXetBNZhdTixB4",
+        "email": "mandatee@example.org",
+        "firstName": "tee",
+        "lastName": "three-as-sign",
+        "nationality": "AL"
+      },
+      "mandator": {
+        "commonName": "rog mir",
+        "country": "ES",
+        "emailAddress": "mandator@example.org",
+        "organization": "IN2 INGENIERIA DE LA INFORMACION SOCIEDAD LIMITADA",
+        "organizationIdentifier": "VATES-B60645900"
+      },
+      "power": [
+        {
+          "id": "8996d5c0-431b-4f0f-a6df-1ca4e3949bb9",
+          "action": [
+            "Execute"
+          ],
+          "domain": "DOME",
+          "function": "Onboarding",
+          "type": "domain"
+        }
+      ]
+    }
+  },
+  "issuer": {
+    "id": "did:elsi:VATES-B60645900",
+    "organizationIdentifier": "VATES-B60645900",
+    "organization": "IN2",
+    "country": "ES",
+    "commonName": "Seal Signature Credentials in SBX for testing",
+    "emailAddress": "mandator@example.org",
+    "serialNumber": "IDCES-00000000T"
+  },
+  "validFrom": "2025-09-12T11:48:48.852794358Z",
+  "validUntil": "2026-09-12T11:48:48.852794358Z",
+  "credentialStatus": {
+    "id": "https://issuer.dome-marketplace-sbx.org/backoffice/v1/credentials/status/1#R1Fj4ULzTHS9uKtPuj62QQ",
+    "type": "PlainListEntity",
+    "statusPurpose": "revocation",
+    "statusListIndex": "R1Fj4ULzTHS9uKtPuj62QQ",
+    "statusListCredential": "https://issuer.dome-marketplace-sbx.org/backoffice/v1/credentials/status/1"
+  },
+  "jti": "8a4676ed-323c-45b2-ac2b-4576a4151963"
+}

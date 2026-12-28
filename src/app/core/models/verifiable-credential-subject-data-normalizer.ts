@@ -1,4 +1,4 @@
-import { Mandatee, Power, CredentialSubject, CredentialType } from './verifiable-credential';
+import { Mandatee, Mandator, Power, CredentialSubject, CredentialType } from './verifiable-credential';
 
 // Interfaces for the raw JSON of Mandatee and Power
 interface RawMandatee {
@@ -8,6 +8,11 @@ interface RawMandatee {
   last_name?: string;
   email?: string;
   nationality?: string;
+}
+
+interface RawMandator {
+  email?: string;
+  emailAddress?: string;
 }
 
 interface RawPower {
@@ -74,6 +79,10 @@ export class VerifiableCredentialSubjectDataNormalizer {
       mandate.mandatee = this.normalizeMandatee(mandate.mandatee);
     }
 
+    if (mandate.mandator) {
+      mandate.mandator = this.normalizeMandator(mandate.mandator);
+    }
+
     if (mandate.power && Array.isArray(mandate.power)) {
       mandate.power = mandate.power.map((p: RawPower) => this.normalizePower(p));
     }
@@ -91,6 +100,14 @@ private normalizeMandatee(data: RawMandatee): Mandatee {
     lastName: data.lastName ?? data.last_name,
     email: data.email
   };
+}
+
+/**
+ * The oldest credentials name the email of the mandator "emailAddress"; the metadata describes it as "email".
+ */
+private normalizeMandator(data: RawMandator): Mandator {
+  const email = data.email ?? data.emailAddress;
+  return <Mandator>(email == null ? { ...data } : { ...data, email });
 }
 
 /**

@@ -1,11 +1,7 @@
-<ion-content [fullscreen]="true" class="vc-selector-content" [scrollEvents]="true" (ionScroll)="onContentScroll()">
-  @if (isScrollable) {
-    <div slot="fixed" class="scroll-indicator" aria-hidden="true">
-      <div class="scroll-indicator-track">
-        <div class="scroll-indicator-thumb" [style.height.%]="thumbHeightPct" [style.top.%]="thumbTopPct"></div>
-      </div>
-    </div>
-  }
+@if (done()) {
+  <app-presentation-done (continue)="goToCredentials()"></app-presentation-done>
+} @else {
+<ion-content [fullscreen]="true" class="vc-selector-content">
   <div class="vc-selector-header">
     @if (clientLogo) {
       <div [class.header-logo-fallback]="needsFallback">
@@ -16,25 +12,40 @@
         <ion-icon name="shield-checkmark-outline"></ion-icon>
       </div>
     }
-    @if (clientName) {
-      <!--
-        EUD-142 (AD-3/AD-4): the requester name (clientName) is credential-provenance
-        content per AD-3 — shielded like credential content, never fed to the runtime
-        translator nor left translatable by the browser's page translation. Uses
-        [attr.translate] rather than the plain translate="no" attribute: see the gap
-        note in technical-design.md §3.2 (collision with @ngx-translate's [translate]
-        directive selector).
-      -->
-      <h2 class="header-title" [attr.translate]="'no'">{{ clientName }}</h2>
-      <h2 class="header-subtitle">{{ "vc-selector.presentation-request-verifier" | translate }}</h2>
+    @switch (view) {
+      @case ('empty') {
+        @if (clientName) {
+          <!--
+            EUD-142 (AD-3/AD-4): the requester name (clientName) is credential-provenance
+            content per AD-3 — shielded like credential content, never fed to the runtime
+            translator nor left translatable by the browser's page translation. Uses
+            [attr.translate] rather than the plain translate="no" attribute: see the gap
+            note in technical-design.md §3.2 (collision with @ngx-translate's [translate]
+            directive selector).
+          -->
+          <h1 class="header-title" [attr.translate]="'no'">{{ clientName }}</h1>
+          <p class="header-subtitle">{{ "vc-selector.no-valid-credential" | translate }}</p>
+        } @else {
+          <h1 class="header-title">{{ "vc-selector.presentation-request" | translate }}</h1>
+          <p class="header-subtitle">{{ "vc-selector.no-valid-credential" | translate }}</p>
+        }
+      }
+      @case ('request') {
+        <h1 class="header-title"><ng-container *ngTemplateOutlet="titleTpl"></ng-container></h1>
+      }
     }
-    @else {
-      <h2 class="header-title">{{ "vc-selector.presentation-request" | translate }}</h2>
-      <p class="header-subtitle">{{ "vc-selector.select-instruction" | translate }}</p>
-    }
-    @if (credList.length > 1) {
-      <p class="credential-count" [innerHTML]="('vc-selector.credentials-count' | translate) | highlightPlaceholder: '{{count}}' : credList.length : 'credential-count-value'"></p>
-    }
+    <ng-template #titleTpl>
+      <ng-container *ngTemplateOutlet="partsTpl; context: { $implicit: titleParts }"></ng-container>
+    </ng-template>
+    <ng-template #partsTpl let-parts>
+      @for (part of parts; track $index) {
+        @if (part.shield) {
+          <span [attr.translate]="'no'">{{ part.text }}</span>
+        } @else {
+          <ng-container>{{ part.text }}</ng-container>
+        }
+      }
+    </ng-template>
     <div class="legal-links">
       @if (clientUri) {
         <a [href]="clientUri" target="_blank" class="legal-link">{{ "vc-selector.official-site" | translate }}</a>
@@ -50,22 +61,13 @@
     </div>
   </div>
 
-  <div class="credential-list" (animationend)="onEntranceAnimationEnd()">
-    @for (cred of credList; track cred) {
-      <div role="button" class="selectable-card" tabindex="0" (click)="sendCred(cred)" (keydown.enter)="sendCred(cred)" (keydown.space)="$event.preventDefault()" (keyup.space)="sendCred(cred)" [attr.aria-label]="'vc-selector.select-cred' | translate">
-        <app-vc-view [credentialInput$]="cred" [enableDetailView$]="false"></app-vc-view>
-        <div class="card-action-hint">
-          <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
-        </div>
-      </div>
-    }
-  </div>
 </ion-content>
 
 <ion-footer [translucent]="false">
   <ion-toolbar>
-    <ion-button expand="block" fill="outline" color="medium" (click)="goBack()" class="cancel-button">
+    <ion-button expand="block" fill="outline" color="medium" (click)="cancel()" class="cancel-button">
       {{ "vc-selector.cancel" | translate }}
     </ion-button>
   </ion-toolbar>
 </ion-footer>
+}

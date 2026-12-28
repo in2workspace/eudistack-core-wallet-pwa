@@ -1,0 +1,77 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://credentials.eudistack.eu/.well-known/credentials/lear_credential_employee/w3c/v3"
+  ],
+  "credentialStatus": {
+    "id": "https://issuer.dome-marketplace-dev2.org/backoffice/v1/credentials/status/1#I8UOYYwzSey20XiOa-IQ-A",
+    "statusListCredential": "https://issuer.dome-marketplace-dev2.org/backoffice/v1/credentials/status/1",
+    "statusListIndex": "I8UOYYwzSey20XiOa-IQ-A",
+    "statusPurpose": "revocation",
+    "type": "PlainListEntity"
+  },
+  "credentialSubject": {
+    "mandate": {
+      "mandatee": {
+        "email": "mandatee@example.org",
+        "firstName": "mandatee-inn",
+        "id": "did:key:zDnaeWVZo9x7JMaXty8cdivQrJQmiecjVWWSFstN7eCMEA1Tx",
+        "lastName": "mandator-altia"
+      },
+      "mandator": {
+        "commonName": "test manda",
+        "country": "ES",
+        "email": "mandatee@example.org",
+        "id": "did:elsi:VATES-B60645900",
+        "organization": "IN2 INGENIERIA DE LA INFORMACION SOCIEDAD LIMITADA",
+        "organizationIdentifier": "VATES-B60645900",
+        "serialNumber": "IDCES-00000000T"
+      },
+      "power": [
+        {
+          "action": [
+            "Execute"
+          ],
+          "domain": "DOME",
+          "function": "Onboarding",
+          "type": "domain"
+        },
+        {
+          "action": [
+            "Create",
+            "Update",
+            "Delete"
+          ],
+          "domain": "DOME",
+          "function": "ProductOffering",
+          "type": "domain"
+        },
+        {
+          "action": [
+            "Upload",
+            "Attest"
+          ],
+          "domain": "DOME",
+          "function": "Certification",
+          "type": "domain"
+        }
+      ]
+    }
+  },
+  "description": "Verifiable Credential for employees of an organization",
+  "id": "urn:uuid:47a52def-3b92-4b6d-8577-833bb2485999",
+  "issuer": {
+    "commonName": "Seal Signature Credentials in SBX for testing",
+    "country": "ES",
+    "id": "did:elsi:VATES-B60645900",
+    "organization": "IN2",
+    "organizationIdentifier": "VATES-B60645900",
+    "serialNumber": "IDCES-00000000T"
+  },
+  "type": [
+    "LEARCredentialEmployee",
+    "VerifiableCredential"
+  ],
+  "validFrom": "2025-10-15T10:16:44.012867826Z",
+  "validUntil": "2026-10-15T10:16:44.012867826Z"
+}

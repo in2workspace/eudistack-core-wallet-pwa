@@ -5,25 +5,33 @@ describe('PasskeyPrfOnboardingService', () => {
   let service: PasskeyPrfOnboardingService;
 
   beforeEach(() => {
-    sessionStorage.clear();
+    localStorage.clear();
     TestBed.configureTestingModule({ providers: [PasskeyPrfOnboardingService] });
     service = TestBed.inject(PasskeyPrfOnboardingService);
   });
 
-  afterEach(() => sessionStorage.clear());
+  afterEach(() => localStorage.clear());
 
-  it('returns false when acceptance has not been recorded', () => {
-    expect(service.isAccepted()).toBe(false);
+  it('is not due when no passkey was created on this browser (sign-in)', () => {
+    expect(service.isAccepted()).toBe(true);
   });
 
-  it('returns true after markAccepted()', () => {
+  it('is due after a passkey is created, also for another tab', () => {
+    service.requireNotice();
+    expect(service.isAccepted()).toBe(false);
+    expect(new PasskeyPrfOnboardingService().isAccepted()).toBe(false);
+  });
+
+  it('is not due again once accepted', () => {
+    service.requireNotice();
     service.markAccepted();
     expect(service.isAccepted()).toBe(true);
   });
 
-  it('persists acceptance across service instances within the same session', () => {
+  it('is due again when another passkey is created', () => {
+    service.requireNotice();
     service.markAccepted();
-    const second = new PasskeyPrfOnboardingService();
-    expect(second.isAccepted()).toBe(true);
+    service.requireNotice();
+    expect(service.isAccepted()).toBe(false);
   });
 });

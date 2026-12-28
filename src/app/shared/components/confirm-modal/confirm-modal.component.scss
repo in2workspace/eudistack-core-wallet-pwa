@@ -52,8 +52,12 @@ h2 {
   font-size: 0.9rem; font-weight: 600;
   cursor: pointer; border: none; outline: none;
   transition: background 0.2s, transform 0.1s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
 
   &:active { transform: scale(0.97); }
+  &:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+  ion-spinner { flex: none; width: 1.1em; height: 1.1em; color: currentColor; }
 }
 
 .btn-outline {
@@ -63,12 +67,41 @@ h2 {
 }
 
 .btn-primary {
-  background: var(--primary-color);
-  color: var(--primary-contrast-color);
+  // The action color, not the tenant primary: the primary is for the header and may be the color of the card
+  // (CGCOM's is white: a white button on a white modal; EUD-334 QA).
+  background: var(--action-color);
+  color: var(--action-contrast-color);
   box-shadow: var(--shadow-md);
 }
 
+// White on the error color in every tenant: the tenant contrast color goes with its primary, not with red.
 .btn-danger {
   background: var(--status-error);
-  color: var(--primary-contrast-color);
+  color: #FFF;
+}
+
+.close-btn:disabled { opacity: 0.4; cursor: default; }
+
+.icon-wrapper--danger {
+  background: rgb(220 38 38 / 0.12);
+
+  ion-icon { color: var(--status-error); }
+}
+
+.modal-error {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: -8px 0 16px; padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(220 38 38 / 0.08);
+  color: var(--status-error);
+  font-size: 0.85rem; line-height: 1.4; text-align: start;
+
+  ion-icon { flex: none; font-size: 18px; }
+}
+
+// The error red is too dark on the dark card (3.6:1): a lighter one keeps the message readable.
+// Opaque background (#F87171 at 12% over the dark card #1A1D27), so the contrast can be checked: 5.1:1.
+:host-context(.dark-theme) .modal-error {
+  color: #F87171;
+  background: #352730;
 }

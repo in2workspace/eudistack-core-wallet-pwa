@@ -20,6 +20,13 @@ export const AUTH_PROBLEM_TYPE = {
   RATE_LIMITED: 'rate_limited',
   /** EUD-315: valid code, restricted onboarding mode and the email has no account. */
   NO_ACCOUNT: 'no_account',
+  /** The key of the session was added less than 7 days ago: it cannot change other keys, devices or emails. */
+  PASSKEY_LOCKED: 'passkey_locked',
+  /** The last passkey of the account cannot be removed. */
+  LAST_PASSKEY: 'last_passkey',
+  EMAIL_IN_USE: 'email_in_use',
+  /** The email that receives the notices cannot be removed. */
+  NOTICES_EMAIL: 'notices_email',
 } as const;
 
 /** Outcomes of a passkey ceremony against the service that the access screen shows differently. */
@@ -73,6 +80,22 @@ export function noAccountSignupUrl(err: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** Whether `err` is the 403 `passkey_locked` of a write that the key of the session may not make yet. */
+export function isPasskeyLocked(err: unknown): boolean {
+  return err instanceof HttpErrorResponse && err.status === 403 && authProblemType(err) === AUTH_PROBLEM_TYPE.PASSKEY_LOCKED;
+}
+
+/** `availableAt` of a 403 `passkey_locked` (RFC 3339), or `null` when absent or not a date. */
+export function passkeyLockedAvailableAt(err: unknown): Date | null {
+  if (!isPasskeyLocked(err)) return null;
+  const raw = err instanceof HttpErrorResponse ? err.error : null;
+  const body: unknown = typeof raw === 'string' ? safeJson(raw) : raw;
+  const value = body && typeof body === 'object' ? (body as Record<string, unknown>)['availableAt'] : undefined;
+  if (typeof value !== 'string') return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function safeJson(text: string): unknown {

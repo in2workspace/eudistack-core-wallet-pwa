@@ -177,6 +177,16 @@ describe('OnboardingTicketPage (EUD-315)', () => {
       expect(tickets.setAccessEntry).toHaveBeenCalledWith('ticket-has-wallet');
       expect(router.navigateByUrl).toHaveBeenCalledWith('/auth/access', { replaceUrl: true });
     });
+
+    it('keeps the registration ticket and the offer and goes to "Abre tu cartera" when the answer has both (C4)', async () => {
+      tickets.redeem.mockReturnValue(of(redemption({ hasPasskeys: true })));
+      await open();
+
+      expect(registrationTicket.get()).toBe('rt_9f2c4e1a7b');
+      expect(sessionStorage.getItem(PENDING_DEEP_LINK_KEY)).toBe(OFFER_LINK);
+      expect(tickets.setAccessEntry).toHaveBeenCalledWith('ticket-return');
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/auth/access', { replaceUrl: true });
+    });
   });
 
   describe('session open (AC-09, EC-02)', () => {

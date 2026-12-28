@@ -10,3 +10,10 @@ export const DEEP_LINK_PATH_PREFIXES = ['/protocol/', '/tabs/vc-selector', '/tab
  * Exact paths: `/t` must not match `/tabs/...`.
  */
 export const FRAGMENT_LINK_PATHS = ['/t', '/not-me'] as const;
+
+/**
+ * EUD-334 (QA): app-relative paths of wallet screens that emails link to, such as "Revisar mis dispositivos" of the
+ * "Nuevo dispositivo" email. A second tab forwards them to the leader tab, which opens the screen, or keeps it for
+ * after login when there is no session. Not offers: the second tab says only that it went on in the open wallet.
+ */
+export const SCREEN_LINK_PATH_PREFIXES = ['/tabs/devices'] as const;

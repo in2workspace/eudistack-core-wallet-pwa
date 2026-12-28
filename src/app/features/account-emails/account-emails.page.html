@@ -1,0 +1,150 @@
+<ion-content [fullscreen]="true" class="devices-page">
+  <div class="devices-container">
+    @switch (view()) {
+
+      @case ('list') {
+        <button type="button" class="back-link" (click)="backToSettings()">
+          <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon>
+          <span>{{ 'account-emails.back-to-settings' | translate }}</span>
+        </button>
+
+        <header class="devices-header">
+          <h1 #heading class="devices-title" tabindex="-1">{{ 'account-emails.title' | translate }}</h1>
+          <p class="devices-subtitle">{{ 'account-emails.subtitle' | translate }}</p>
+        </header>
+
+        @if (unavailable()) {
+          <div class="unavailable-state">
+            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+            <p>{{ 'account-emails.unavailable' | translate }}</p>
+            <ion-button fill="outline" (click)="backToSettings()">
+              {{ 'account-emails.back-to-settings' | translate }}
+            </ion-button>
+          </div>
+        } @else if (loading()) {
+          <div class="passkey-list" aria-busy="true" [attr.aria-label]="'account-emails.loading' | translate">
+            @for (placeholder of [1, 2]; track placeholder) {
+              <article class="device-card device-card--loading">
+                <ion-skeleton-text [animated]="true" style="width: 60%"></ion-skeleton-text>
+                <ion-skeleton-text [animated]="true" style="width: 40%"></ion-skeleton-text>
+              </article>
+            }
+          </div>
+        } @else if (error()) {
+          <div class="error-state" role="alert">
+            <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+            <p>{{ 'account-emails.load-error' | translate }}</p>
+            <ion-button fill="outline" (click)="load()">
+              {{ 'account-emails.retry' | translate }}
+            </ion-button>
+          </div>
+        } @else {
+          <ul class="passkey-list device-list">
+            @for (item of sortedEmails(); track item.id) {
+              <li class="device-card" [class.device-card--current]="item.notices">
+                <div class="device-card__head">
+                  <ion-icon class="device-card__icon" name="mail-outline" aria-hidden="true"></ion-icon>
+                  <div class="passkey-header">
+                    <h2 class="device-card__name" [attr.translate]="'no'">{{ item.email }}</h2>
+                    @if (item.notices) {
+                      <span class="this-device-badge">{{ 'account-emails.notices-badge' | translate }}</span>
+                    }
+                  </div>
+                  <button
+                    type="button"
+                    class="device-action device-menu"
+                    (click)="openMenu(item)"
+                    [attr.aria-label]="'account-emails.menu-aria' | translate: { name: item.email }"
+                  >
+                    <ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon>
+                  </button>
+                </div>
+
+                <dl class="device-meta">
+                  <div class="device-meta__cell">
+                    <dt>{{ 'account-emails.added' | translate }}</dt>
+                    <dd class="email-created">{{ item.createdAt | date: 'dd/MM/yyyy' }}</dd>
+                  </div>
+                </dl>
+              </li>
+            }
+          </ul>
+
+          <ion-button fill="outline" expand="block" class="email-add" style="text-transform: none; letter-spacing: 0; margin: 12px 0" (click)="startAdd()">
+            {{ 'account-emails.add' | translate }}
+          </ion-button>
+        }
+
+        @if (errorMessage()) {
+          <div class="error-state" role="alert">
+            <p>{{ errorMessage() }}</p>
+          </div>
+        }
+      }
+
+      @case ('email') {
+        <button type="button" class="back-link" [disabled]="busy()" (click)="cancelAdd()">
+          <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon>
+          <span>{{ 'account-emails.title' | translate }}</span>
+        </button>
+
+        <header class="devices-header">
+          <h1 #heading class="devices-title" tabindex="-1">{{ 'account-emails.add-title' | translate }}</h1>
+          <p class="devices-subtitle">{{ 'account-emails.add-subtitle' | translate }}</p>
+        </header>
+
+        <ion-input
+          fill="outline"
+          labelPlacement="stacked"
+          type="email"
+          inputmode="email"
+          autocomplete="email"
+          [label]="'account-emails.email-label' | translate"
+          [maxlength]="emailMaxLength"
+          [ngModel]="newEmail()"
+          (ngModelChange)="newEmail.set($event ?? '')"
+          (keydown.enter)="sendCode()"
+        ></ion-input>
+
+        @if (errorMessage()) {
+          <div class="error-state" role="alert">
+            <p>{{ errorMessage() }}</p>
+          </div>
+        }
+
+        <ion-button expand="block" style="text-transform: none; letter-spacing: 0; margin: 12px 0" [disabled]="!canSendCode()" (click)="sendCode()">
+          {{ 'account-emails.send-code' | translate }}
+        </ion-button>
+      }
+
+      @case ('code') {
+        <button type="button" class="back-link" [disabled]="busy()" (click)="startAdd()">
+          <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon>
+          <span>{{ 'account-emails.add-title' | translate }}</span>
+        </button>
+
+        <header class="devices-header">
+          <h1 #heading class="devices-title" tabindex="-1">{{ 'account-emails.code-title' | translate }}</h1>
+          <p class="devices-subtitle">{{ 'account-emails.code-subtitle' | translate: { email: newEmail().trim() } }}</p>
+        </header>
+
+        <span id="account-emails-code-label" class="sr-only">{{ 'account-emails.code-label' | translate }}</span>
+        <app-otp-input
+          #otpRef
+          role="group"
+          aria-labelledby="account-emails-code-label"
+          [length]="codeLength"
+          [autofocus]="true"
+          [error]="!!errorMessage()"
+          [errorMessage]="errorMessage()"
+          (changed)="onCodeChanged($event)"
+          (completed)="onCodeCompleted($event)"
+        ></app-otp-input>
+
+        <ion-button expand="block" style="text-transform: none; letter-spacing: 0; margin: 12px 0" [disabled]="!canAdd()" (click)="addEmail()">
+          {{ 'account-emails.add-confirm' | translate }}
+        </ion-button>
+      }
+    }
+  </div>
+</ion-content>

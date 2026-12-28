@@ -95,6 +95,7 @@ export interface Mandator {
   organizationIdentifier: string;
   organization: string;
   commonName: string;
+  email?: string;
   serialNumber: string;
   country: string;
 }

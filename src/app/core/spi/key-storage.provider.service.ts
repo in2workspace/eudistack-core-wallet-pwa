@@ -12,6 +12,9 @@ export interface OID4VCIKeyGenContext {
 }
 
 export abstract class KeyStorageProvider {
+  /** True when a signature can ask the holder for the passkey (PRF custody): the UI then says why. */
+  readonly asksForPasskey: boolean = false;
+
   abstract generateKeyPair(algorithm: RawKeyAlgorithm, keyId: string, context?: OID4VCIKeyGenContext): Promise<PublicKeyInfo>;
   abstract sign(keyId: string, data: Uint8Array): Promise<Uint8Array>;
   /** Server mode only: build a complete JWS for a presentation payload (EBW builds header+sig). */

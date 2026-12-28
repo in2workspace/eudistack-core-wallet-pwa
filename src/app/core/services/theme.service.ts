@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
-import { Theme } from '../models/theme.model';
+import { sanitizeCardFields, Theme } from '../models/theme.model';
 import { ColorService } from '../../shared/services/color-service.service';
 import { StorageService } from '../../shared/services/storage.service';
 import { FALLBACK_TENANT } from '../constants/tenants.constants';
@@ -92,6 +92,16 @@ export class ThemeService {
 
   get snapshot(): Theme | null {
     return this.theme$.value;
+  }
+
+  /**
+   * The claim names the tenant configures for the card of a credential of these types (`cardFields` of theme.json),
+   * or `null` when there is no valid block or none of the types is in it.
+   */
+  cardFieldsFor(types: readonly string[] | undefined): string[] | null {
+    const config = sanitizeCardFields(this.snapshot?.cardFields);
+    const type = config ? (types ?? []).find(candidate => Object.prototype.hasOwnProperty.call(config, candidate)) : undefined;
+    return config && type !== undefined ? config[type] : null;
   }
 
   get tenantDomain(): string | null {

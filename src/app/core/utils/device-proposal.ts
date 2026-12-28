@@ -54,10 +54,32 @@ export function proposeDevice(env: DeviceEnvironment = currentDeviceEnvironment(
   };
 }
 
+/** The system window that will ask for the passkey gesture: Touch ID on a Mac, Windows Hello on Windows, other. */
+export type PasskeyPlatform = 'mac' | 'windows' | 'other';
+
+/**
+ * Which system window this equipment shows to create a passkey. A Mac may have no Touch ID: the texts for `mac`
+ * name the Mac password too.
+ */
+export function passkeyPlatform(proposal: DeviceProposal = proposeDevice()): PasskeyPlatform {
+  if (proposal.equipment === 'Mac') return 'mac';
+  if (proposal.equipment === 'Windows') return 'windows';
+  return 'other';
+}
+
 /** The proposed name, with the text the Wallet App shows for the installed app (translated by the caller). */
 export function deviceName(proposal: DeviceProposal, installedAppLabel: string): string {
-  // By code points, as the validation and the Wallet Unit Service count: a UTF-16 cut could split a surrogate pair.
-  return [...`${proposal.equipment} · ${proposal.browser ?? installedAppLabel}`].slice(0, DEVICE_NAME_MAX_LENGTH).join('');
+  return limitDeviceName(`${proposal.equipment} · ${proposal.browser ?? installedAppLabel}`);
+}
+
+/**
+ * The name cut to {@link DEVICE_NAME_MAX_LENGTH} characters, so a name field never holds more than the maximum
+ * (EUD-334 QA). By code points, as the validation and the Wallet Unit Service count: an HTML `maxlength` counts
+ * UTF-16 units and would cut a valid name with emojis, and a UTF-16 cut could split a surrogate pair.
+ */
+export function limitDeviceName(name: string): string {
+  const characters = [...(name ?? '')];
+  return characters.length > DEVICE_NAME_MAX_LENGTH ? characters.slice(0, DEVICE_NAME_MAX_LENGTH).join('') : name ?? '';
 }
 
 /**

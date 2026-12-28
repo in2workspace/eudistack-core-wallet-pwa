@@ -33,7 +33,8 @@ export const TICKET_FREE_PATH = '/t';
  * nor in the Referer header (P18).
  * Not a screen of its own: a wait notice while the ticket is redeemed, then
  * - Crear passkey without the step indicator (email without account, or without passkeys),
- * - Acceso with the "you already have a wallet" notice (account with passkeys),
+ * - Acceso with the "you already have a wallet" notice (account with passkeys, no registration ticket),
+ * - "Abre tu cartera" with the registration ticket (account with passkeys in a tenant that allows another key),
  * - the wallet, resuming the offer (a session of the ticket's account is open),
  * - Ticket no válido (`invalid_ticket`).
  * The offer of the ticket is saved as a pending deep link in the three valid
@@ -143,7 +144,7 @@ export class OnboardingTicketPage implements OnInit {
       await firstValueFrom(auth.logout());
     }
     this.keepOffer(redemption);
-    if (redemption.hasPasskeys) {
+    if (redemption.hasPasskeys && redemption.registrationTicket === null) {
       await this.goToAccessWith('ticket-has-wallet');
       return;
     }
@@ -154,7 +155,8 @@ export class OnboardingTicketPage implements OnInit {
       return;
     }
     this.registrationTicket.set(redemption.registrationTicket, redemption.expiresIn);
-    await this.goToAccessWith('ticket-create-passkey');
+    // An account with passkeys and a ticket (C4): sign in or create a key here. Without keys: create the first one.
+    await this.goToAccessWith(redemption.hasPasskeys ? 'ticket-return' : 'ticket-create-passkey');
   }
 
   /** The ticket's offer is resumed once the session is open; without one, nothing is (EC-05). */
