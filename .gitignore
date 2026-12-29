@@ -71,6 +71,12 @@ testem.log
 Thumbs.db
 android/
 
+# Android signing material — never commit the corporate keystore or its passwords
+*.jks
+*.keystore
+*.jks.b64
+keystore.properties
+
 # Schemas copied from platform-dev at build time
 src/assets/schemas/*.json
 
